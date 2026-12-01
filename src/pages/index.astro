@@ -1,14 +1,16 @@
 ---
+import { Font } from 'astro:assets';
 import data from '../data/posts.json';
 
 const posts = data.posts;
 
-const postDateFmt = new Intl.DateTimeFormat('en-GB', {
+const postDateFmt = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
   month: 'short',
   timeZone: 'UTC',
 });
-const generatedFmt = new Intl.DateTimeFormat('en-GB', {
+
+const generatedFmt = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
   month: 'long',
   year: 'numeric',
@@ -84,25 +86,8 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
     <meta property="og:title" content="Webring Daily" />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical.href} />
-    <link rel="preload" href="/webring-daily/ibm-plex-mono-regular.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/webring-daily/ibm-plex-mono-medium.woff2" as="font" type="font/woff2" crossorigin />
+    <Font cssVariable="--font-ibm-plex-mono" preload />
     <style>
-      @font-face {
-        font-family: 'IBM Plex Mono';
-        src: url('/webring-daily/ibm-plex-mono-regular.woff2') format('woff2');
-        font-style: normal;
-        font-weight: 400;
-        font-display: swap;
-      }
-
-      @font-face {
-        font-family: 'IBM Plex Mono';
-        src: url('/webring-daily/ibm-plex-mono-medium.woff2') format('woff2');
-        font-style: normal;
-        font-weight: 500;
-        font-display: swap;
-      }
-
       :root {
         color-scheme: light dark;
         --bg: light-dark(#f6f7f2, #101612);
@@ -129,7 +114,7 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         margin: 0;
         background: var(--bg);
         color: var(--text);
-        font-family: 'IBM Plex Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+        font-family: var(--font-ibm-plex-mono);
         font-size: 0.875rem;
         line-height: 1.6;
       }
