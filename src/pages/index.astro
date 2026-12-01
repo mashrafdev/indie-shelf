@@ -5,34 +5,104 @@ const posts = data.posts;
 const generated = new Date(data.generatedAt);
 const fmtDate = (iso) =>
   iso
-    ? new Date(iso).toLocaleDateString('en-US', { day: 'numeric', month: 'short' })
+    ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
     : '';
-const generatedLabel = generated.toLocaleDateString('en-US', {
+const generatedLabel = generated.toLocaleDateString('en-GB', {
   day: 'numeric', month: 'long', year: 'numeric',
 });
 const lcpIndex = posts.findIndex((p) => p.image);
 const tagCounts = new Map();
 for (const p of posts) for (const t of p.tags) tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
 const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]);
+const safeHttpUrl = (value, base = '') => {
+  try {
+    const url = new URL(value, base || undefined);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
+  } catch {
+    return '';
+  }
+};
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="text-scale" content="scale" />
+    <meta name="color-scheme" content="dark light" />
     <title>Webring Daily</title>
     <meta name="description" content={`Latest posts from ${posts.length} personal blogs, refreshed daily.`} />
-    <style>
+    <link rel="preload" href="/webring-daily/ibm-plex-mono-regular.woff2" as="font" type="font/woff2" crossorigin />
+    <script is:inline>
+      try {
+        const savedTheme = localStorage.getItem('webring-daily-theme');
+        if (savedTheme === 'light' || savedTheme === 'dark') {
+          document.documentElement.dataset.theme = savedTheme;
+        }
+      } catch {
+        // If storage is unavailable, the system color preference remains in effect.
+      }
+    </script>
+      <style>
+      @font-face {
+        font-family: 'IBM Plex Mono';
+        src: url('/webring-daily/ibm-plex-mono-regular.woff2') format('woff2');
+        font-style: normal;
+        font-weight: 400;
+        font-display: swap;
+      }
+
+      @font-face {
+        font-family: 'IBM Plex Mono';
+        src: url('/webring-daily/ibm-plex-mono-medium.woff2') format('woff2');
+        font-style: normal;
+        font-weight: 500;
+        font-display: swap;
+      }
+
       :root {
-        color-scheme: light dark;
-        --bg: light-dark(oklch(98% 0.01 95), oklch(20% 0.02 260));
-        --surface: light-dark(oklch(100% 0 0), oklch(25% 0.02 260));
-        --text: light-dark(oklch(25% 0.02 260), oklch(92% 0.01 95));
-        --muted: light-dark(oklch(48% 0.02 260), oklch(70% 0.02 260));
-        --accent: light-dark(oklch(55% 0.15 250), oklch(75% 0.12 250));
-        --border: light-dark(oklch(90% 0.01 95), oklch(32% 0.02 260));
+        color-scheme: dark;
+        --bg: #101612;
+        --surface: #19221b;
+        --text: #f3f7f2;
+        --muted: #c8d2c9;
+        --link: #b0f0c4;
+        --border: #76867a;
+        --accent-bg: #2b5e3d;
+        --accent-text: #ffffff;
+        --focus: #c4ffd5;
+        --image-placeholder: #29342c;
+      }
+
+      @media (prefers-color-scheme: light) {
+        :root:not([data-theme]) {
+          color-scheme: light;
+          --bg: #f6f7f2;
+          --surface: #ffffff;
+          --text: #162018;
+          --muted: #435046;
+          --link: #0b5b2d;
+          --border: #68786c;
+          --accent-bg: #dcefe2;
+          --accent-text: #123a22;
+          --focus: #0b5b2d;
+          --image-placeholder: #e3e8e1;
+        }
+      }
+
+      :root[data-theme='light'] {
+        color-scheme: light;
+        --bg: #f6f7f2;
+        --surface: #ffffff;
+        --text: #162018;
+        --muted: #435046;
+        --link: #0b5b2d;
+        --border: #68786c;
+        --accent-bg: #dcefe2;
+        --accent-text: #123a22;
+        --focus: #0b5b2d;
+        --image-placeholder: #e3e8e1;
       }
 
       * { box-sizing: border-box; }
@@ -41,34 +111,99 @@ const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]);
         margin: 0;
         background: var(--bg);
         color: var(--text);
-        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-        line-height: 1.5;
+        font-family: 'IBM Plex Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+        font-size: 0.875rem;
+        line-height: 1.6;
       }
 
+      a { color: var(--link); }
+
+      .skip-link {
+        position: absolute;
+        inset-block-start: 0.5rem;
+        inset-inline-start: 0.5rem;
+        z-index: 5;
+        padding: 0.55rem 0.8rem;
+        color: var(--accent-text);
+        background: var(--accent-bg);
+        border: 2px solid currentColor;
+        transform: translateY(-160%);
+      }
+
+          .skip-link:focus { transform: translateY(0); }
+
       .page {
-        max-inline-size: 56rem;
+        max-inline-size: 68rem;
         margin-inline: auto;
-        padding: clamp(1rem, 0.5rem + 2vw, 2rem);
+        padding: clamp(1rem, 0.65rem + 2vw, 2rem);
+      }
+
+      .masthead {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1rem;
+        padding-block-end: 1rem;
+        border-block-end: 1px solid var(--border);
+      }
+
+      .eyebrow {
+        margin: 0 0 0.15rem;
+        color: var(--muted);
+        font-size: 0.75rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
       }
 
       h1 {
-        font-size: clamp(1.5rem, 1.1rem + 2vw, 2.25rem);
+        margin: 0;
+        font-size: clamp(1.4rem, 1.15rem + 1.5vw, 2rem);
+        font-weight: 500;
+        line-height: 1.25;
         text-wrap: balance;
-        margin: 0 0 0.25rem;
       }
 
       .subtitle {
+        max-inline-size: 58rem;
+        margin: 0.45rem 0 0;
         color: var(--muted);
-        margin: 0.2rem 0;
-        font-size: 0.95rem;
+        font-size: 0.82rem;
+        text-wrap: pretty;
       }
 
+      button, input { font: inherit; }
+
+      :where(a, button, input):focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 3px;
+      }
+
+      .theme-toggle {
+        flex: 0 0 auto;
+        min-block-size: 2.5rem;
+        padding: 0.4rem 0.7rem;
+        border: 1px solid var(--border);
+        border-radius: 0.25rem;
+        background: var(--surface);
+        color: var(--text);
+        cursor: pointer;
+        font-size: 0.76rem;
+      }
+
+      .theme-toggle:hover, .tag-filter:hover, .row .tag:hover {
+        border-color: var(--link);
+        color: var(--link);
+      }
+
+      .main-content { padding-block-start: 1rem; }
+
+      .filter-panel { margin-block-end: 1rem; }
+
       .controls {
-        margin-block: 1rem 0.5rem;
         display: flex;
         flex-wrap: wrap;
-        gap: 0.6rem;
         align-items: center;
+        gap: 0.65rem;
       }
 
       .controls label {
@@ -77,84 +212,83 @@ const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]);
         block-size: 1px;
         overflow: hidden;
         clip-path: inset(50%);
+        white-space: nowrap;
       }
 
       input[type='search'] {
-        inline-size: min(100%, 22rem);
-        padding: 0.45rem 0.8rem;
-        font: inherit;
-        font-size: 0.95rem;
-        color: inherit;
+        inline-size: min(100%, 32rem);
+        min-block-size: 2.75rem;
+        padding: 0.55rem 0.75rem;
+        color: var(--text);
         background: var(--surface);
         border: 1px solid var(--border);
-        border-radius: 0.5rem;
+        border-radius: 0.25rem;
       }
 
-      .count { color: var(--muted); font-size: 0.9rem; }
+      input[type='search']::placeholder { color: var(--muted); opacity: 1; }
+      .count { color: var(--muted); font-size: 0.8rem; }
 
       .tags {
         display: flex;
         flex-wrap: wrap;
         gap: 0.4rem;
-        margin-block: 0.5rem 1rem;
+        margin: 0.7rem 0 0;
         padding: 0;
         list-style: none;
       }
 
-      .tags button {
-        font: inherit;
-        font-size: 0.82rem;
-        padding: 0.2rem 0.65rem;
-        border-radius: 999px;
+      .tag-filter {
+        min-block-size: 2rem;
+        padding: 0.25rem 0.65rem;
         border: 1px solid var(--border);
+        border-radius: 0.25rem;
         background: var(--surface);
-        color: var(--muted);
+        color: var(--text);
         cursor: pointer;
+        font-size: 0.75rem;
       }
 
-      .tags button[aria-pressed='true'] {
-        background: var(--accent);
-        border-color: var(--accent);
-        color: var(--bg);
+      .tag-filter[aria-pressed='true'] {
+        border-color: var(--link);
+        background: var(--accent-bg);
+        color: var(--accent-text);
+        font-weight: 500;
       }
 
       .list {
-        list-style: none;
-        margin: 0;
-        padding: 0;
         display: flex;
         flex-direction: column;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        border-block-start: 1px solid var(--border);
       }
 
       .row {
-        display: flex;
-        gap: 0.8rem;
-        align-items: flex-start;
-        padding: 0.65rem 0.75rem;
-        border-block-end: 1px solid var(--border);
         position: relative;
+        display: flex;
+        align-items: flex-start;
+        gap: 0.9rem;
+        padding: 0.7rem 0.55rem;
+        border-block-end: 1px solid var(--border);
       }
 
       .row[hidden] { display: none; }
 
-      .row:first-child { border-block-start: 1px solid var(--border); }
-
-      /* Skip rendering work for rows far below the fold. */
       .row:nth-child(n + 31) {
         content-visibility: auto;
-        contain-intrinsic-size: auto none auto 4.5rem;
+        contain-intrinsic-size: auto none auto 5rem;
       }
 
-      .row:has(a.title:hover) { background: var(--surface); }
-
       .row img {
+        flex: 0 0 3.25rem;
         inline-size: 3.25rem;
         block-size: 3.25rem;
         aspect-ratio: 1;
         object-fit: cover;
-        border-radius: 0.45rem;
-        flex-shrink: 0;
-        background: var(--border);
+        border: 1px solid var(--border);
+        border-radius: 0.2rem;
+        background: var(--image-placeholder);
         margin-block-start: 0.1rem;
       }
 
@@ -162,152 +296,196 @@ const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]);
 
       .row h2 {
         margin: 0;
-        font-size: 0.99rem;
-        font-weight: 600;
-        line-height: 1.35;
+        font-size: 0.88rem;
+        font-weight: 500;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
       }
 
       .row a.title {
-        color: inherit;
+        color: var(--text);
         text-decoration: none;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 0.18em;
       }
 
       .row a.title::after {
-        content: '';
         position: absolute;
         inset: 0;
+        content: '';
       }
 
-      .row:has(a.title:hover) a.title { color: var(--accent); }
-
+      .row a.title:hover { color: var(--link); text-decoration: underline; }
       .row a.title:focus-visible { outline: none; }
-
-      .row:has(a.title:focus-visible) {
-        outline: 2px solid var(--accent);
-        outline-offset: -2px;
-        border-radius: 0.45rem;
-      }
+      .row:has(a.title:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
 
       .row .meta {
-        margin: 0.15rem 0 0;
-        color: var(--muted);
-        font-size: 0.8rem;
         display: flex;
         flex-wrap: wrap;
-        gap: 0.35rem;
         align-items: center;
+        gap: 0.3rem 0.45rem;
+        margin: 0.1rem 0 0;
+        color: var(--muted);
+        font-size: 0.75rem;
       }
 
       .row .meta a {
-        color: var(--accent);
-        text-decoration: none;
         position: relative;
         z-index: 1;
+        color: var(--link);
+        text-decoration: underline;
+        text-underline-offset: 0.16em;
       }
-
-      .row .meta a:hover { text-decoration: underline; }
 
       .row .tag {
-        font-size: 0.72rem;
-        padding: 0.05rem 0.5rem;
-        border-radius: 999px;
-        border: 1px solid var(--border);
-        color: var(--muted);
-        background: transparent;
-        font-family: inherit;
-        cursor: pointer;
         position: relative;
         z-index: 1;
+        min-block-size: 1.5rem;
+        padding: 0.1rem 0.4rem;
+        border: 1px solid var(--border);
+        border-radius: 0.2rem;
+        background: var(--bg);
+        color: var(--muted);
+        cursor: pointer;
+        font-size: 0.75rem;
       }
 
-      .row .tag:hover { border-color: var(--accent); color: var(--accent); }
-
       .row .desc {
+        display: -webkit-box;
+        overflow: hidden;
         margin: 0.2rem 0 0;
         color: var(--muted);
-        font-size: 0.87rem;
-        display: -webkit-box;
+        font-size: 0.76rem;
+        line-height: 1.5;
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 1;
         line-clamp: 1;
-        overflow: hidden;
+        overflow-wrap: anywhere;
+      }
+
+      .empty-state {
+        margin: 0;
+        padding: 1.25rem 0.55rem;
+        color: var(--muted);
+        border-block-end: 1px solid var(--border);
       }
 
       footer.site-footer {
-        margin-block: 2rem 1rem;
+        margin-block: 1.5rem 0.5rem;
+        padding-block-start: 0.8rem;
+        border-block-start: 1px solid var(--border);
         color: var(--muted);
-        font-size: 0.85rem;
+        font-size: 0.74rem;
       }
 
-      footer.site-footer a { color: var(--accent); }
+      footer.site-footer p { margin: 0; }
+      footer.site-footer a { text-underline-offset: 0.16em; }
+
+      @media (pointer: coarse) {
+        .tag-filter { min-block-size: 2.5rem; padding-inline: 0.75rem; }
+        .row .tag { min-block-size: 2rem; padding-inline: 0.55rem; }
+        .theme-toggle, .tag-filter { min-inline-size: 2.75rem; }
+      }
+
+      @media (max-width: 34em) {
+        .masthead { gap: 0.5rem; }
+        .theme-toggle { padding-inline: 0.5rem; }
+        .row { gap: 0.65rem; padding-inline: 0.2rem; }
+        .row img { flex-basis: 2.75rem; inline-size: 2.75rem; block-size: 2.75rem; }
+        .row h2 { font-size: 0.8rem; }
+        .row .meta { font-size: 0.75rem; }
+      }
 
       @media (prefers-reduced-motion: no-preference) {
-        .row { transition: background 140ms ease; }
+        .theme-toggle, .tag-filter, .row .tag { transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease; }
+        .skip-link { transition: transform 120ms ease; }
+      }
+
+      @media (forced-colors: active) {
+        :where(a, button, input):focus-visible,
+        .row:has(a.title:focus-visible) { outline-color: Highlight; }
+        .tag-filter[aria-pressed='true'] { border: 2px solid Highlight; }
       }
     </style>
   </head>
   <body>
+    <a class="skip-link" href="#main-content">Skip to posts</a>
     <div class="page">
-      <header>
-        <h1>Webring Daily</h1>
-        <p class="subtitle">
-          The latest post from each of the {posts.length} blogs in the IndieWeb webring, refreshed once
-          a day. Generated {generatedLabel}.
-        </p>
+      <header class="masthead">
+        <div>
+          <p class="eyebrow">// independent web · reader view</p>
+          <h1>Webring Daily</h1>
+          <p class="subtitle">
+            The latest post from each of the {posts.length} blogs in the IndieWeb webring, refreshed automatically twice daily.
+            Generated {generatedLabel}.
+          </p>
+        </div>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Use light theme">Use light</button>
       </header>
 
-      <div class="controls">
-        <label for="q">Filter posts</label>
-        <input id="q" type="search" placeholder="Filter by title or blog name…" autocomplete="off" />
-        <span class="count" id="count" aria-live="polite">{posts.length} posts</span>
-      </div>
+      <main class="main-content" id="main-content" tabindex="-1">
+        <search class="filter-panel" aria-label="Search and filter posts">
+          <div class="controls">
+            <label for="q">Filter posts by title or blog name</label>
+            <input id="q" name="q" type="search" placeholder="Search titles and blog names…" autocomplete="off" aria-controls="post-list" />
+            <span class="count" id="count" role="status">{posts.length} posts</span>
+          </div>
 
-      <ul class="tags" id="tags">
-        <li><button type="button" data-tag="" aria-pressed="true">All</button></li>
-        {tags.map(([tag, n]) => (
-          <li><button type="button" data-tag={tag} aria-pressed="false">{tag} {n}</button></li>
-        ))}
-      </ul>
+          <ul class="tags" id="tags" role="list" aria-label="Filter posts by topic">
+            <li><button class="tag-filter" type="button" data-tag="" aria-pressed="true">All</button></li>
+            {tags.map(([tag, n]) => (
+              <li><button class="tag-filter" type="button" data-tag={tag} aria-pressed="false">{tag} {n}</button></li>
+            ))}
+          </ul>
+        </search>
 
-      <ul class="list" id="list">
-        {
-          posts.map((p, i) => (
-            <li class="row" data-search={`${p.title} ${p.site}`.toLowerCase()} data-tags={p.tags.join(' ')}>
-              {p.image && (
-                <img
-                  src={p.image}
-                  alt=""
-                  width="52"
-                  height="52"
-                  loading={i === lcpIndex ? undefined : 'lazy'}
-                  fetchpriority={i === lcpIndex ? 'high' : undefined}
-                  decoding="async"
-                  referrerpolicy="no-referrer"
-                />
-              )}
-              <div class="body">
-                <h2>
-                  <a class="title" href={p.link}>{p.title}</a>
-                </h2>
-                <p class="meta">
-                  <a href={p.siteUrl}>{p.site}</a>
-                  {p.date && <>· <time datetime={p.date}>{fmtDate(p.date)}</time></>}
-                  {p.tags.map((t) => (
-                    <button type="button" class="tag" data-tag={t}>{t}</button>
-                  ))}
-                </p>
-                {p.desc && <p class="desc">{p.desc}</p>}
-              </div>
-            </li>
-          ))
-        }
-      </ul>
+        <ul class="list" id="post-list" role="list" aria-label="Latest posts">
+          {
+            posts.map((p, i) => {
+              const imageUrl = safeHttpUrl(p.image, safeHttpUrl(p.siteUrl));
+              const postUrl = safeHttpUrl(p.link, safeHttpUrl(p.siteUrl)) || '#';
+              const siteUrl = safeHttpUrl(p.siteUrl) || '#';
+              return (
+                <li class="row" data-search={`${p.title} ${p.site}`.toLowerCase()} data-tags={p.tags.join(' ')}>
+                  {imageUrl && (
+                    <img
+                      src={imageUrl}
+                      alt=""
+                      width="52"
+                      height="52"
+                      loading={i === lcpIndex ? undefined : 'lazy'}
+                      fetchpriority={i === lcpIndex ? 'high' : undefined}
+                      decoding="async"
+                      referrerpolicy="no-referrer"
+                    />
+                  )}
+                  <div class="body">
+                    <h2>
+                      <a class="title" href={postUrl}>{p.title}</a>
+                    </h2>
+                    <p class="meta">
+                      <a href={siteUrl}>{p.site}</a>
+                      {p.date && <>· <time datetime={p.date}>{fmtDate(p.date)}</time></>}
+                      {p.tags.map((t) => (
+                        <button type="button" class="tag" data-tag={t} aria-label={`Filter by ${t}`}>{t}</button>
+                      ))}
+                    </p>
+                    {p.desc && <p class="desc">{p.desc}</p>}
+                  </div>
+                </li>
+              );
+            })
+          }
+        </ul>
+        <p class="empty-state" id="empty-state" hidden>No posts match those filters.</p>
+      </main>
 
       <footer class="site-footer">
         <p>
           Source: the <a href="https://🕸💍.ws/">IndieWeb webring</a>. Tags are guessed from each post's
           text. Every row links to the original post on the author's own site.
         </p>
+        <p>Typeface: IBM Plex Mono, licensed under the SIL Open Font License 1.1. Font source: <a href="https://github.com/google/fonts/tree/main/ofl/ibmplexmono">Google Fonts</a>.</p>
       </footer>
     </div>
 
@@ -316,6 +494,8 @@ const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]);
       const rows = [...document.querySelectorAll('.row')];
       const count = document.querySelector('#count');
       const chipBar = document.querySelector('#tags');
+      const emptyState = document.querySelector('#empty-state');
+      const themeToggle = document.querySelector('#theme-toggle');
       let activeTag = '';
 
       function apply() {
@@ -329,6 +509,7 @@ const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]);
           if (match) shown++;
         }
         count.textContent = `${shown} post${shown === 1 ? '' : 's'}`;
+        emptyState.hidden = shown !== 0;
       }
 
       function selectTag(tag) {
@@ -339,25 +520,54 @@ const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]);
         apply();
       }
 
+      function currentTheme() {
+        return document.documentElement.dataset.theme ||
+          (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+      }
+
+      function updateThemeButton() {
+        const nextTheme = currentTheme() === 'dark' ? 'light' : 'dark';
+        themeToggle.textContent = `Use ${nextTheme}`;
+        themeToggle.setAttribute('aria-label', `Use ${nextTheme} theme`);
+      }
+
+      themeToggle.addEventListener('click', () => {
+        const nextTheme = currentTheme() === 'dark' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = nextTheme;
+        try {
+          localStorage.setItem('webring-daily-theme', nextTheme);
+        } catch {
+          // Theme still changes for this page view when storage is unavailable.
+        }
+        updateThemeButton();
+      });
+      window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+        if (!document.documentElement.dataset.theme) updateThemeButton();
+      });
+
       input.addEventListener('input', apply);
       chipBar.addEventListener('click', (e) => {
         const b = e.target.closest('button');
         if (b) selectTag(b.dataset.tag);
       });
-      // Tag pills inside rows set the same filter.
-      document.querySelector('#list').addEventListener('click', (e) => {
+      document.querySelector('#post-list').addEventListener('click', (e) => {
         const b = e.target.closest('button.tag');
-        if (b) selectTag(b.dataset.tag === activeTag ? '' : b.dataset.tag);
+        if (b) {
+          const tag = b.dataset.tag === activeTag ? '' : b.dataset.tag;
+          selectTag(tag);
+          chipBar.querySelectorAll('button').forEach((button) => {
+            if (button.dataset.tag === tag) button.focus();
+          });
+        }
       });
-
-      // Remove images that fail to load (hotlink protection, dead hosts).
-      document.querySelector('#list').addEventListener(
+      document.querySelector('#post-list').addEventListener(
         'error',
         (e) => {
           if (e.target instanceof HTMLImageElement) e.target.remove();
         },
         true
       );
+      updateThemeButton();
     </script>
   </body>
 </html>
