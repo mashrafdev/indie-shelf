@@ -1,0 +1,7 @@
+# Astro fingerprints everything under /_astro, so it can be cached forever.
+/_astro/*
+  Cache-Control: public, max-age=31556952, immutable
+
+# The rest of the site is small and changes on each deploy; keep revalidation.
+/*
+  X-Content-Type-Options: nosniff

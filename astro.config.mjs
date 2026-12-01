@@ -1,9 +1,12 @@
 import { defineConfig, fontProviders } from 'astro/config';
 
+// Set SITE_URL to the Worker's custom domain or workers.dev URL in CI; the
+// fallback is only used for local builds until the production URL is known.
+const site = process.env.SITE_URL || 'https://webring-daily.mahmoudashraf.dev';
+
 export default defineConfig({
   output: 'static',
-  site: 'https://mashrafdev.github.io',
-  base: '/webring-daily',
+  site,
   fonts: [
     {
       provider: fontProviders.local(),

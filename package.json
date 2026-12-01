@@ -8,7 +8,8 @@
     "dev": "astro dev",
     "build": "npm run fetch && astro build",
     "build:cached": "astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "astro": "7.4.13"
@@ -16,5 +17,8 @@
   "engines": {
     "node": ">=22.23.4",
     "npm": ">=9.6.5"
+  },
+  "devDependencies": {
+    "wrangler": "4.170.0"
   }
 }

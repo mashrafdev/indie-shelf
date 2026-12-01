@@ -27,13 +27,26 @@ To build from the bundled feed snapshot without fetching feeds:
 npm run build:cached
 ```
 
-The generated static site is written to `dist/`.
+The generated static site is written to `dist/`. To build and deploy it to Cloudflare from your machine, run `npx wrangler login` once, then:
+
+```sh
+npm run deploy
+```
+
+To preview the built site with Cloudflare's asset serving and `_headers` locally, run `npm run build:cached && npx wrangler dev`.
 
 ## Automatic updates and hosting
 
-GitHub Actions fetches the feeds and deploys the site to GitHub Pages twice a day, at 05:17 and 17:17 UTC. It also deploys on every push to `main`. You can run the workflow manually from the repository's **Actions** tab.
+The site is hosted on Cloudflare Workers as static assets. `wrangler.jsonc` points Wrangler at `dist/`; no Astro adapter is needed because every page is prerendered at build time. GitHub Actions builds the site and runs `wrangler deploy` twice a day, at 05:17 and 17:17 UTC, and on every push to `main`. You can run the workflow manually from the repository's **Actions** tab.
 
-The workflow uses the GitHub Pages artifact deployment flow. In the repository settings, set **Pages → Build and deployment → Source** to **GitHub Actions** if it is not already selected.
+Before the first deploy, add these repository secrets under **Settings → Secrets and variables → Actions**:
+
+- `CLOUDFLARE_API_TOKEN`: a Cloudflare API token created from the **Edit Cloudflare Workers** template, scoped to the account that owns the Worker.
+- `CLOUDFLARE_ACCOUNT_ID`: the account ID from the Cloudflare dashboard.
+
+On a brand-new Cloudflare account, register a `workers.dev` subdomain once in the dashboard before the first deploy.
+
+Set the production URL as a repository variable named `SITE_URL` (for example, `https://webring-daily.example.com`). It is used for canonical and Open Graph URLs. If it is unset, `astro.config.mjs` falls back to `https://webring-daily.mahmoudashraf.dev`. Use the `*.workers.dev` URL Wrangler prints after the first deploy, or attach a custom domain to the Worker in the Cloudflare dashboard.
 
 ## Visual design and theme
 
@@ -49,8 +62,9 @@ Use the search box to find posts by title or blog name. Matches are highlighted,
 - Feed requests use `ETag`/`Last-Modified` validators from `data/feed-cache.json`, so unchanged feeds return `304` and are not downloaded or parsed again. GitHub Actions restores this cache between runs; the cache is not committed.
 - Some sites block automated requests from datacenter addresses. When a feed cannot be fetched after a retry, the script keeps that blog's previous entry from the cache or the bundled snapshot. Those entries can be older than the rest.
 - Post descriptions and images come from each blog's feed or page. An article page is only fetched when a new post has no feed image. Images are loaded from their original sites; if an image fails to load, it is removed from the row.
-- The bundled `src/data/posts.json` is the initial snapshot and fallback. New feed content is fetched by each workflow run; the workflow deploys the generated site artifact and does not commit fetched content back to the repository.
-- No API keys or other secrets are required.
+- The bundled `src/data/posts.json` is the initial snapshot and fallback. New feed content is fetched by each workflow run; the workflow deploys the generated output and does not commit fetched content back to the repository.
+- The fetch script runs during `npm run build` on the GitHub Actions runner, before Wrangler uploads `dist/`. Cloudflare only serves the resulting static files, so the script needs no Cloudflare bindings or runtime changes.
+- Deployment needs the two Cloudflare secrets above; the feed fetch itself needs no API keys.
 
 ## Project files
 
@@ -60,4 +74,6 @@ Use the search box to find posts by title or blog name. Matches are highlighted,
 - `data/webring.opml`: the feed directory.
 - `data/feed-cache.json`: generated HTTP/parse cache for the fetch script (gitignored).
 - `scripts/fetch-feeds.mjs`: feed retrieval and parsing.
-- `.github/workflows/daily.yml`: scheduled and push-triggered GitHub Pages build and deployment.
+- `wrangler.jsonc`: Cloudflare Worker name, compatibility date, and static asset directory.
+- `public/_headers`: Cloudflare cache policy for fingerprinted assets, copied into `dist/`.
+- `.github/workflows/daily.yml`: scheduled and push-triggered build and Cloudflare deployment.
