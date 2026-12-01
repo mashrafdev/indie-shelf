@@ -28,7 +28,7 @@ const decodeEntities = (s) =>
 const stripCdata = (s) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1');
 
 // Strip markup, including double-escaped markup: decode, strip, repeat.
-const stripTags = (s) => {
+const stripMarkup = (s) => {
   let out = s || '';
   for (let i = 0; i < 3; i++) {
     out = decodeEntities(stripCdata(out).replace(/<[^>]+>/g, ' '));
@@ -36,14 +36,14 @@ const stripTags = (s) => {
   return out.replace(/\s+/g, ' ').trim();
 };
 
-const tagText = (xml, name) => {
+const xmlText = (xml, name) => {
   const m = xml.match(new RegExp(`<(?:[\\w.-]+:)?${name}\\b[^>]*>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?${name}>`, 'i'));
   return m ? m[1] : '';
 };
 
 const parseDate = (s) => {
   if (!s) return null;
-  const d = new Date(stripTags(s));
+  const d = new Date(stripMarkup(s));
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 };
 
@@ -87,8 +87,8 @@ function parseItems(xml) {
   const atom = rss.length ? [] : [...xml.matchAll(/<entry\b[\s\S]*?<\/entry>/gi)];
   for (const m of rss) {
     const it = m[0];
-    const descHtml = tagText(it, 'description');
-    const contentHtml = tagText(it, 'encoded');
+    const descHtml = xmlText(it, 'description');
+    const contentHtml = xmlText(it, 'encoded');
     let image = null;
     const enc = it.match(/<enclosure[^>]+url=["']([^"']+)["'][^>]*>/i);
     if (enc && /\.(png|jpe?g|gif|webp|avif)(\?|"|'$)/i.test(enc[1])) image = decodeEntities(enc[1]);
@@ -98,10 +98,10 @@ function parseItems(xml) {
     }
     if (!image) image = firstImg(contentHtml, descHtml);
     items.push({
-      title: stripTags(tagText(it, 'title')),
-      link: stripTags(tagText(it, 'link')) || stripTags(tagText(it, 'guid')),
-      date: parseDate(tagText(it, 'pubDate') || tagText(it, 'date') || tagText(it, 'published')),
-      desc: stripTags(contentHtml) || stripTags(descHtml),
+      title: stripMarkup(xmlText(it, 'title')),
+      link: stripMarkup(xmlText(it, 'link')) || stripMarkup(xmlText(it, 'guid')),
+      date: parseDate(xmlText(it, 'pubDate') || xmlText(it, 'date') || xmlText(it, 'published')),
+      desc: stripMarkup(contentHtml) || stripMarkup(descHtml),
       image,
     });
   }
@@ -109,20 +109,20 @@ function parseItems(xml) {
     const it = m[0];
     let link = '';
     for (const lm of it.matchAll(/<link\b[^>]*>/gi)) {
-      const tag = lm[0];
-      const href = tag.match(/href=["']([^"']+)["']/i);
+      const element = lm[0];
+      const href = element.match(/href=["']([^"']+)["']/i);
       if (!href) continue;
-      const rel = tag.match(/rel=["']([^"']+)["']/i);
+      const rel = element.match(/rel=["']([^"']+)["']/i);
       if (!rel || rel[1] === 'alternate') { link = decodeEntities(href[1]); break; }
       if (!link) link = decodeEntities(href[1]);
     }
-    const summary = tagText(it, 'summary');
-    const content = tagText(it, 'content');
+    const summary = xmlText(it, 'summary');
+    const content = xmlText(it, 'content');
     items.push({
-      title: stripTags(tagText(it, 'title')),
+      title: stripMarkup(xmlText(it, 'title')),
       link,
-      date: parseDate(tagText(it, 'published') || tagText(it, 'updated')),
-      desc: stripTags(content) || stripTags(summary),
+      date: parseDate(xmlText(it, 'published') || xmlText(it, 'updated')),
+      desc: stripMarkup(content) || stripMarkup(summary),
       image: firstImg(content, summary),
     });
   }
@@ -143,27 +143,6 @@ async function pool(list, size, fn) {
   return out;
 }
 
-// Fixed tag palette, assigned by keyword match on title + description.
-// Feeds carry no consistent category metadata, so this is a heuristic.
-const TAG_RULES = [
-  ['indieweb', /indieweb|indie web|\brss\b|blogroll|webring|digital garden|blogging|bearblog|fediverse|small web|personal (site|website|blog)/i],
-  ['tech', /\bcode\b|coding|software|linux|\brust\b|\bcss\b|javascript|typescript|\bpython\b|\bgit\b|\bapi\b|programming|terminal|\bnix(os)?\b|self-?host|frontend|backend|sqlite|database|\bai\b|\bllm\b|algorithm|open source|emacs|\bvim\b|docker|kubernetes/i],
-  ['photography', /photo(graph|graphy|s)?\b|camera|\blens\b|photowalk|fujifilm|leica|astrophotography/i],
-  ['art', /\bart\b|drawing|illustration|sketch|painting|typography|\bdesign\b|pixel art/i],
-  ['music', /music|album|\bsong|band\b|vinyl|playlist|listening|\bep\b/i],
-  ['gaming', /\bgame\b|gaming|nintendo|\bswitch\b|playstation|xbox|zelda|mario|\brpg\b/i],
-  ['books', /\bbook|reading|\bnovel|poetry|\bpoem|author|library/i],
-  ['film', /\bfilm|movie|cinema|anime|tv show|series\b/i],
-  ['food', /recipe|cooking|baking|coffee|\bbeer|\bwine\b|\bfood/i],
-  ['science', /science|\bmath|physics|\bspace\b|astronomy|research|biology|chemistry/i],
-  ['personal', /travel|journal|diary|family|recap|weeknotes|\blife\b|update\b/i],
-];
-
-function tagsFor(title, desc) {
-  const text = `${title} ${desc}`;
-  const tags = TAG_RULES.filter(([, re]) => re.test(text)).map(([t]) => t).slice(0, 3);
-  return tags.length ? tags : ['personal'];
-}
 
 async function main() {
   const opml = readFileSync(OPML, 'utf8');
@@ -237,7 +216,6 @@ async function main() {
         link: r.post.link,
         date: r.post.date,
         desc: (r.post.desc || '').slice(0, 280),
-        tags: tagsFor(r.post.title || '', r.post.desc || ''),
         image,
       };
     })

@@ -1,6 +1,6 @@
 # Webring Daily
 
-A compact, searchable feed page showing the latest post from each of the 197 blogs in the [IndieWeb webring](https://🕸💍.ws/). Each row links to its original post and the author's site. The page includes text search and heuristic topic filters.
+A compact, searchable feed page showing the latest post from each of the 197 blogs in the [IndieWeb webring](https://🕸💍.ws/). Each row links to its original post and the author's site. The page includes text search by post title and blog name.
 
 The page's interface is in English. Blog names, post titles, descriptions, and other feed content are shown as their authors publish them, so they may be in other languages.
 
@@ -38,9 +38,9 @@ The workflow uses the GitHub Pages artifact deployment flow. In the repository s
 
 The page uses IBM Plex Mono, served locally under the SIL Open Font License 1.1. The dark theme is the default; when there is no saved preference, the page follows the operating system's light/dark preference. The theme button lets you switch manually and saves that choice in local storage. The saved theme is applied before styles are painted to avoid a flash of the wrong theme.
 
-## Search and topic tags
+## Search
 
-Use the search box to filter by post title or blog name. Select a topic chip to filter by tag; search and tags work together. The topic tags are guessed from post titles and descriptions because feeds do not provide consistent categories, so some classifications may be imperfect.
+Use the search box to find posts by title or blog name.
 
 ## Feed and image notes
 
@@ -52,7 +52,7 @@ Use the search box to filter by post title or blog name. Select a topic chip to 
 
 ## Project files
 
-- `src/pages/index.astro`: the page, compact row layout, search, theme toggle, and tag filters.
+- `src/pages/index.astro`: the page, compact row layout, search, and theme toggle.
 - `src/data/posts.json`: the bundled feed snapshot used for the initial render and cached builds.
 - `data/webring.opml`: the feed directory.
 - `scripts/fetch-feeds.mjs`: feed retrieval and parsing.

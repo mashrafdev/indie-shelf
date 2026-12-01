@@ -11,9 +11,6 @@ const generatedLabel = generated.toLocaleDateString('en-GB', {
   day: 'numeric', month: 'long', year: 'numeric',
 });
 const lcpIndex = posts.findIndex((p) => p.image);
-const tagCounts = new Map();
-for (const p of posts) for (const t of p.tags) tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
-const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]);
 const safeHttpUrl = (value, base = '') => {
   try {
     const url = new URL(value, base || undefined);
@@ -32,7 +29,7 @@ const safeHttpUrl = (value, base = '') => {
     <meta name="text-scale" content="scale" />
     <meta name="color-scheme" content="dark light" />
     <title>Webring Daily</title>
-    <meta name="description" content={`Latest posts from ${posts.length} personal blogs, refreshed daily.`} />
+    <meta name="description" content={`Latest posts from ${posts.length} personal blogs, refreshed twice daily.`} />
     <link rel="preload" href="/webring-daily/ibm-plex-mono-regular.woff2" as="font" type="font/woff2" crossorigin />
     <script is:inline>
       try {
@@ -190,7 +187,7 @@ const safeHttpUrl = (value, base = '') => {
         font-size: 0.76rem;
       }
 
-      .theme-toggle:hover, .tag-filter:hover, .row .tag:hover {
+      .theme-toggle:hover {
         border-color: var(--link);
         color: var(--link);
       }
@@ -227,33 +224,6 @@ const safeHttpUrl = (value, base = '') => {
 
       input[type='search']::placeholder { color: var(--muted); opacity: 1; }
       .count { color: var(--muted); font-size: 0.8rem; }
-
-      .tags {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.4rem;
-        margin: 0.7rem 0 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .tag-filter {
-        min-block-size: 2rem;
-        padding: 0.25rem 0.65rem;
-        border: 1px solid var(--border);
-        border-radius: 0.25rem;
-        background: var(--surface);
-        color: var(--text);
-        cursor: pointer;
-        font-size: 0.75rem;
-      }
-
-      .tag-filter[aria-pressed='true'] {
-        border-color: var(--link);
-        background: var(--accent-bg);
-        color: var(--accent-text);
-        font-weight: 500;
-      }
 
       .list {
         display: flex;
@@ -337,19 +307,6 @@ const safeHttpUrl = (value, base = '') => {
         text-underline-offset: 0.16em;
       }
 
-      .row .tag {
-        position: relative;
-        z-index: 1;
-        min-block-size: 1.5rem;
-        padding: 0.1rem 0.4rem;
-        border: 1px solid var(--border);
-        border-radius: 0.2rem;
-        background: var(--bg);
-        color: var(--muted);
-        cursor: pointer;
-        font-size: 0.75rem;
-      }
-
       .row .desc {
         display: -webkit-box;
         overflow: hidden;
@@ -382,9 +339,7 @@ const safeHttpUrl = (value, base = '') => {
       footer.site-footer a { text-underline-offset: 0.16em; }
 
       @media (pointer: coarse) {
-        .tag-filter { min-block-size: 2.5rem; padding-inline: 0.75rem; }
-        .row .tag { min-block-size: 2rem; padding-inline: 0.55rem; }
-        .theme-toggle, .tag-filter { min-inline-size: 2.75rem; }
+        .theme-toggle { min-inline-size: 2.75rem; }
       }
 
       @media (max-width: 34em) {
@@ -397,14 +352,13 @@ const safeHttpUrl = (value, base = '') => {
       }
 
       @media (prefers-reduced-motion: no-preference) {
-        .theme-toggle, .tag-filter, .row .tag { transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease; }
+        .theme-toggle { transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease; }
         .skip-link { transition: transform 120ms ease; }
       }
 
       @media (forced-colors: active) {
         :where(a, button, input):focus-visible,
         .row:has(a.title:focus-visible) { outline-color: Highlight; }
-        .tag-filter[aria-pressed='true'] { border: 2px solid Highlight; }
       }
     </style>
   </head>
@@ -416,37 +370,30 @@ const safeHttpUrl = (value, base = '') => {
           <p class="eyebrow">// independent web · reader view</p>
           <h1>Webring Daily</h1>
           <p class="subtitle">
-            The latest post from each of the {posts.length} blogs in the IndieWeb webring, refreshed automatically twice daily.
-            Generated {generatedLabel}.
+            The latest post from each blog in the IndieWeb webring. Refreshed twice daily.
+            Updated {generatedLabel}.
           </p>
         </div>
         <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Use light theme">Use light</button>
       </header>
 
       <main class="main-content" id="main-content" tabindex="-1">
-        <search class="filter-panel" aria-label="Search and filter posts">
+        <div class="filter-panel" role="search" aria-label="Search posts">
           <div class="controls">
-            <label for="q">Filter posts by title or blog name</label>
+            <label for="q">Search posts by title or blog name</label>
             <input id="q" name="q" type="search" placeholder="Search titles and blog names…" autocomplete="off" aria-controls="post-list" />
             <span class="count" id="count" role="status">{posts.length} posts</span>
           </div>
-
-          <ul class="tags" id="tags" role="list" aria-label="Filter posts by topic">
-            <li><button class="tag-filter" type="button" data-tag="" aria-pressed="true">All</button></li>
-            {tags.map(([tag, n]) => (
-              <li><button class="tag-filter" type="button" data-tag={tag} aria-pressed="false">{tag} {n}</button></li>
-            ))}
-          </ul>
-        </search>
+        </div>
 
         <ul class="list" id="post-list" role="list" aria-label="Latest posts">
           {
             posts.map((p, i) => {
-              const imageUrl = safeHttpUrl(p.image, safeHttpUrl(p.siteUrl));
+              const imageUrl = p.image ? safeHttpUrl(p.image, safeHttpUrl(p.siteUrl)) : '';
               const postUrl = safeHttpUrl(p.link, safeHttpUrl(p.siteUrl)) || '#';
               const siteUrl = safeHttpUrl(p.siteUrl) || '#';
               return (
-                <li class="row" data-search={`${p.title} ${p.site}`.toLowerCase()} data-tags={p.tags.join(' ')}>
+                <li class="row" data-search={`${p.title} ${p.site}`.toLowerCase()}>
                   {imageUrl && (
                     <img
                       src={imageUrl}
@@ -466,9 +413,6 @@ const safeHttpUrl = (value, base = '') => {
                     <p class="meta">
                       <a href={siteUrl}>{p.site}</a>
                       {p.date && <>· <time datetime={p.date}>{fmtDate(p.date)}</time></>}
-                      {p.tags.map((t) => (
-                        <button type="button" class="tag" data-tag={t} aria-label={`Filter by ${t}`}>{t}</button>
-                      ))}
                     </p>
                     {p.desc && <p class="desc">{p.desc}</p>}
                   </div>
@@ -482,8 +426,7 @@ const safeHttpUrl = (value, base = '') => {
 
       <footer class="site-footer">
         <p>
-          Source: the <a href="https://🕸💍.ws/">IndieWeb webring</a>. Tags are guessed from each post's
-          text. Every row links to the original post on the author's own site.
+          Source: the <a href="https://🕸💍.ws/">IndieWeb webring</a>. Every row links to the original post on the author's own site.
         </p>
         <p>Typeface: IBM Plex Mono, licensed under the SIL Open Font License 1.1. Font source: <a href="https://github.com/google/fonts/tree/main/ofl/ibmplexmono">Google Fonts</a>.</p>
       </footer>
@@ -493,18 +436,14 @@ const safeHttpUrl = (value, base = '') => {
       const input = document.querySelector('#q');
       const rows = [...document.querySelectorAll('.row')];
       const count = document.querySelector('#count');
-      const chipBar = document.querySelector('#tags');
-      const emptyState = document.querySelector('#empty-state');
+            const emptyState = document.querySelector('#empty-state');
       const themeToggle = document.querySelector('#theme-toggle');
-      let activeTag = '';
 
       function apply() {
         const q = input.value.trim().toLowerCase();
         let shown = 0;
         for (const r of rows) {
-          const match =
-            (!q || r.dataset.search.includes(q)) &&
-            (!activeTag || r.dataset.tags.split(' ').includes(activeTag));
+          const match = !q || r.dataset.search.includes(q);
           r.hidden = !match;
           if (match) shown++;
         }
@@ -512,13 +451,6 @@ const safeHttpUrl = (value, base = '') => {
         emptyState.hidden = shown !== 0;
       }
 
-      function selectTag(tag) {
-        activeTag = tag;
-        for (const b of chipBar.querySelectorAll('button')) {
-          b.setAttribute('aria-pressed', String(b.dataset.tag === tag));
-        }
-        apply();
-      }
 
       function currentTheme() {
         return document.documentElement.dataset.theme ||
@@ -546,20 +478,6 @@ const safeHttpUrl = (value, base = '') => {
       });
 
       input.addEventListener('input', apply);
-      chipBar.addEventListener('click', (e) => {
-        const b = e.target.closest('button');
-        if (b) selectTag(b.dataset.tag);
-      });
-      document.querySelector('#post-list').addEventListener('click', (e) => {
-        const b = e.target.closest('button.tag');
-        if (b) {
-          const tag = b.dataset.tag === activeTag ? '' : b.dataset.tag;
-          selectTag(tag);
-          chipBar.querySelectorAll('button').forEach((button) => {
-            if (button.dataset.tag === tag) button.focus();
-          });
-        }
-      });
       document.querySelector('#post-list').addEventListener(
         'error',
         (e) => {
