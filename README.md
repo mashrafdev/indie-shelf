@@ -46,7 +46,7 @@ Before the first deploy, add these repository secrets under **Settings → Secre
 
 On a brand-new Cloudflare account, register a `workers.dev` subdomain once in the dashboard before the first deploy.
 
-Set the production URL as a repository variable named `SITE_URL` (for example, `https://webring-daily.example.com`). It is used for canonical and Open Graph URLs. If it is unset, `astro.config.mjs` falls back to `https://webring-daily.mahmoudashraf.dev`. Use the `*.workers.dev` URL Wrangler prints after the first deploy, or attach a custom domain to the Worker in the Cloudflare dashboard.
+The production URL is hardcoded as `https://webring-daily.mashrafdev.workers.dev/` in `astro.config.mjs` and is used for canonical and Open Graph URLs. If you attach a custom domain later, update that value and redeploy.
 
 ## Visual design and theme
 
