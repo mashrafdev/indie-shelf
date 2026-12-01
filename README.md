@@ -30,11 +30,9 @@ The generated static site is written to `dist/`.
 
 ## Automatic updates and hosting
 
-The site is hosted on Netlify. `netlify.toml` sets the build command (`npm run build`), publish directory (`dist/`), and Node.js version. Connect this repository in Netlify and keep the settings from `netlify.toml`; pushes to `main` deploy automatically.
+GitHub Actions fetches the feeds and deploys the site to GitHub Pages twice a day, at 05:17 and 17:17 UTC. It also deploys on every push to `main`. You can run the workflow manually from the repository's **Actions** tab.
 
-For the twice-daily feed refresh, create a **Build hook** in Netlify under **Site configuration → Build & deploy → Build hooks**, then save its URL as the `NETLIFY_BUILD_HOOK` secret in the GitHub repository under **Settings → Secrets and variables → Actions**. `.github/workflows/daily.yml` calls that hook at 05:17 and 17:17 UTC, and Netlify rebuilds the site with fresh feeds. You can also trigger a refresh from the workflow's **Run workflow** button or start a deploy manually in Netlify.
-
-If you add a custom domain, update `site` in `astro.config.mjs` so canonical and Open Graph URLs match.
+The workflow uses the GitHub Pages artifact deployment flow. In the repository settings, set **Pages → Build and deployment → Source** to **GitHub Actions** if it is not already selected.
 
 ## Visual design and theme
 
@@ -49,7 +47,7 @@ Use the search box to find posts by title or blog name. Matches are highlighted,
 - The fetch script reads the 197 feed URLs in `data/webring.opml`, writes the latest available post from each feed to `src/data/posts.json`, and sorts the results newest first.
 - Some sites block automated requests from datacenter addresses. When a feed cannot be fetched, the script keeps that blog's previous entry when one is available. Those entries can be older than the rest.
 - Post descriptions and images come from each blog's feed or page. Images are loaded from their original sites; if an image fails to load, it is removed from the row.
-- The bundled `src/data/posts.json` is the initial snapshot. New feed content is fetched during each Netlify build, which the scheduled GitHub Actions workflow triggers; the workflow does not commit fetched content back to the repository.
+- The bundled `src/data/posts.json` is the initial snapshot. New feed content is fetched by each workflow run; the workflow deploys the generated site artifact and does not commit fetched content back to the repository.
 - No API keys or other secrets are required.
 
 ## Project files
@@ -59,5 +57,4 @@ Use the search box to find posts by title or blog name. Matches are highlighted,
 - `src/data/posts.json`: the bundled feed snapshot used for the initial render and cached builds.
 - `data/webring.opml`: the feed directory.
 - `scripts/fetch-feeds.mjs`: feed retrieval and parsing.
-- `netlify.toml`: Netlify build, publish, Node.js, and asset-cache settings.
-- `.github/workflows/daily.yml`: scheduled Netlify build-hook trigger.
+- `.github/workflows/daily.yml`: scheduled and push-triggered GitHub Pages build and deployment.

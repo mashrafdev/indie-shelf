@@ -2,7 +2,8 @@ import { defineConfig, fontProviders } from 'astro/config';
 
 export default defineConfig({
   output: 'static',
-  site: 'https://webring-daily.netlify.app',
+  site: 'https://mashrafdev.github.io',
+  base: '/webring-daily',
   fonts: [
     {
       provider: fontProviders.local(),
