@@ -2,23 +2,61 @@
 import data from '../data/posts.json';
 
 const posts = data.posts;
-const generated = new Date(data.generatedAt);
-const fmtDate = (iso) =>
-  iso
-    ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-    : '';
-const generatedLabel = generated.toLocaleDateString('en-GB', {
-  day: 'numeric', month: 'long', year: 'numeric',
+
+const postDateFmt = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
 });
-const lcpIndex = posts.findIndex((p) => p.image);
+const generatedFmt = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+const fmtDate = (iso) => {
+  if (typeof iso !== 'string') return '';
+  const [year, month, day] = iso.trim().slice(0, 10).split('-').map(Number);
+  if (!year || !month || !day) return '';
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return '';
+  }
+  return postDateFmt.format(date);
+};
+
+const generatedDate = new Date(data.generatedAt);
+const generatedLabel = Number.isNaN(generatedDate.getTime())
+  ? ''
+  : generatedFmt.format(generatedDate);
+
+// Only promote an image when it is close to the top of the feed; otherwise let
+// every thumbnail load lazily.
+const firstImageIndex = posts.findIndex(
+  (p) => typeof p.image === 'string' && p.image.trim()
+);
+const lcpIndex = firstImageIndex >= 0 && firstImageIndex < 6 ? firstImageIndex : -1;
+
 const safeHttpUrl = (value, base = '') => {
+  if (typeof value !== 'string' || !value.trim()) return '';
   try {
-    const url = new URL(value, base || undefined);
+    const url = new URL(value.trim(), base || undefined);
     return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
   } catch {
     return '';
   }
 };
+
+const description = `Latest posts from ${posts.length} personal blogs, refreshed twice daily.`;
+const canonicalPath = Astro.url.pathname.endsWith('/')
+  ? Astro.url.pathname
+  : `${Astro.url.pathname}/`;
+const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
 ---
 
 <!doctype html>
@@ -27,21 +65,28 @@ const safeHttpUrl = (value, base = '') => {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="text-scale" content="scale" />
-    <meta name="color-scheme" content="dark light" />
-    <title>Webring Daily</title>
-    <meta name="description" content={`Latest posts from ${posts.length} personal blogs, refreshed twice daily.`} />
-    <link rel="preload" href="/webring-daily/ibm-plex-mono-regular.woff2" as="font" type="font/woff2" crossorigin />
+    <meta name="color-scheme" content="light dark" />
     <script is:inline>
       try {
         const savedTheme = localStorage.getItem('webring-daily-theme');
-        if (savedTheme === 'light' || savedTheme === 'dark') {
-          document.documentElement.dataset.theme = savedTheme;
+        const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
+        if (colorSchemeMeta && (savedTheme === 'light' || savedTheme === 'dark')) {
+          colorSchemeMeta.content = savedTheme;
         }
       } catch {
         // If storage is unavailable, the system color preference remains in effect.
       }
     </script>
-      <style>
+    <title>Webring Daily</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical.href} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Webring Daily" />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical.href} />
+    <link rel="preload" href="/webring-daily/ibm-plex-mono-regular.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/webring-daily/ibm-plex-mono-medium.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
       @font-face {
         font-family: 'IBM Plex Mono';
         src: url('/webring-daily/ibm-plex-mono-regular.woff2') format('woff2');
@@ -59,47 +104,23 @@ const safeHttpUrl = (value, base = '') => {
       }
 
       :root {
-        color-scheme: dark;
-        --bg: #101612;
-        --surface: #19221b;
-        --text: #f3f7f2;
-        --muted: #c8d2c9;
-        --link: #b0f0c4;
-        --border: #76867a;
-        --accent-bg: #2b5e3d;
-        --accent-text: #ffffff;
-        --focus: #c4ffd5;
-        --image-placeholder: #29342c;
-      }
-
-      @media (prefers-color-scheme: light) {
-        :root:not([data-theme]) {
-          color-scheme: light;
-          --bg: #f6f7f2;
-          --surface: #ffffff;
-          --text: #162018;
-          --muted: #435046;
-          --link: #0b5b2d;
-          --border: #68786c;
-          --accent-bg: #dcefe2;
-          --accent-text: #123a22;
-          --focus: #0b5b2d;
-          --image-placeholder: #e3e8e1;
-        }
-      }
-
-      :root[data-theme='light'] {
-        color-scheme: light;
-        --bg: #f6f7f2;
-        --surface: #ffffff;
-        --text: #162018;
-        --muted: #435046;
-        --link: #0b5b2d;
-        --border: #68786c;
-        --accent-bg: #dcefe2;
-        --accent-text: #123a22;
-        --focus: #0b5b2d;
-        --image-placeholder: #e3e8e1;
+        color-scheme: light dark;
+        --bg: light-dark(#f6f7f2, #101612);
+        --surface: light-dark(#ffffff, #19221b);
+        --text: light-dark(#162018, #f3f7f2);
+        --muted: light-dark(#435046, #c8d2c9);
+        --link: light-dark(#0b5b2d, #b0f0c4);
+        --border: light-dark(#68786c, #76867a);
+        --accent-bg: light-dark(#dcefe2, #2b5e3d);
+        --accent-text: light-dark(#123a22, #ffffff);
+        --focus: light-dark(#0b5b2d, #c4ffd5);
+        --image-placeholder: light-dark(#e3e8e1, #29342c);
+        --scrollbar-thumb: light-dark(#68786c, #76867a);
+        --scrollbar-track: light-dark(#e3e8e1, #19221b);
+        accent-color: var(--link);
+        scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+        scrollbar-gutter: stable;
+        font-synthesis: none;
       }
 
       * { box-sizing: border-box; }
@@ -127,7 +148,7 @@ const safeHttpUrl = (value, base = '') => {
         transform: translateY(-160%);
       }
 
-          .skip-link:focus { transform: translateY(0); }
+      .skip-link:focus { transform: translateY(0); }
 
       .page {
         max-inline-size: 68rem;
@@ -175,8 +196,7 @@ const safeHttpUrl = (value, base = '') => {
         outline-offset: 3px;
       }
 
-      .theme-toggle {
-        flex: 0 0 auto;
+      .button {
         min-block-size: 2.5rem;
         padding: 0.4rem 0.7rem;
         border: 1px solid var(--border);
@@ -187,14 +207,27 @@ const safeHttpUrl = (value, base = '') => {
         font-size: 0.76rem;
       }
 
-      .theme-toggle:hover {
+      .button:hover {
         border-color: var(--link);
         color: var(--link);
       }
 
+      .theme-toggle { flex: 0 0 auto; }
+
+      .theme-toggle .label-light { display: none; }
+      .theme-toggle .label-dark { display: inline; }
+
+      @media (prefers-color-scheme: dark) {
+        .theme-toggle .label-light { display: inline; }
+        .theme-toggle .label-dark { display: none; }
+      }
+
       .main-content { padding-block-start: 1rem; }
 
-      .filter-panel { margin-block-end: 1rem; }
+      .filter-panel {
+        display: block;
+        margin-block-end: 1rem;
+      }
 
       .controls {
         display: flex;
@@ -222,8 +255,20 @@ const safeHttpUrl = (value, base = '') => {
         border-radius: 0.25rem;
       }
 
+      input[type='search']:hover { border-color: var(--link); }
       input[type='search']::placeholder { color: var(--muted); opacity: 1; }
+
       .count { color: var(--muted); font-size: 0.8rem; }
+
+      .clear-search {
+        display: none;
+        min-block-size: 2.75rem;
+      }
+
+      .clear-search:not([hidden]) {
+        display: inline-flex;
+        align-items: center;
+      }
 
       .list {
         display: flex;
@@ -234,8 +279,9 @@ const safeHttpUrl = (value, base = '') => {
         border-block-start: 1px solid var(--border);
       }
 
-      .row {
-        position: relative;
+      .row { position: relative; }
+
+      .row-inner {
         display: flex;
         align-items: flex-start;
         gap: 0.9rem;
@@ -243,9 +289,9 @@ const safeHttpUrl = (value, base = '') => {
         border-block-end: 1px solid var(--border);
       }
 
-      .row[hidden] { display: none; }
+      .row[hidden]:not([hidden='until-found' i]) { display: none; }
 
-      .row:nth-child(n + 31) {
+      .row:not([hidden]):nth-child(n + 31) {
         content-visibility: auto;
         contain-intrinsic-size: auto none auto 5rem;
       }
@@ -338,27 +384,81 @@ const safeHttpUrl = (value, base = '') => {
       footer.site-footer p { margin: 0; }
       footer.site-footer a { text-underline-offset: 0.16em; }
 
+      @media (hover: hover) {
+        .row-inner:hover { background-color: var(--surface); }
+      }
+
       @media (pointer: coarse) {
-        .theme-toggle { min-inline-size: 2.75rem; }
+        .button {
+          min-block-size: 2.75rem;
+          min-inline-size: 2.75rem;
+        }
       }
 
       @media (max-width: 34em) {
         .masthead { gap: 0.5rem; }
-        .theme-toggle { padding-inline: 0.5rem; }
-        .row { gap: 0.65rem; padding-inline: 0.2rem; }
+        .button { padding-inline: 0.5rem; }
+        .row-inner { gap: 0.65rem; padding-inline: 0.2rem; }
         .row img { flex-basis: 2.75rem; inline-size: 2.75rem; block-size: 2.75rem; }
         .row h2 { font-size: 0.8rem; }
         .row .meta { font-size: 0.75rem; }
       }
 
       @media (prefers-reduced-motion: no-preference) {
-        .theme-toggle { transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease; }
+        .button { transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease; }
+        .row { transition: background-color 120ms ease; }
         .skip-link { transition: transform 120ms ease; }
+      }
+
+      @media (prefers-contrast: more) {
+        :root {
+          --border: light-dark(#000000, #ffffff);
+          --muted: light-dark(#1a1a1a, #f0f0f0);
+        }
       }
 
       @media (forced-colors: active) {
         :where(a, button, input):focus-visible,
         .row:has(a.title:focus-visible) { outline-color: Highlight; }
+      }
+    </style>
+    <style is:global>
+      /* The <meta name="color-scheme"> value is the source of truth for the manual override. */
+      :root:has(> head > meta[name='color-scheme'][content='light']) {
+        color-scheme: light;
+      }
+
+      :root:has(> head > meta[name='color-scheme'][content='dark']) {
+        color-scheme: dark;
+      }
+
+      :root:has(> head > meta[name='color-scheme'][content='light']) .theme-toggle .label-light {
+        display: none;
+      }
+
+      :root:has(> head > meta[name='color-scheme'][content='light']) .theme-toggle .label-dark {
+        display: inline;
+      }
+
+      :root:has(> head > meta[name='color-scheme'][content='dark']) .theme-toggle .label-light {
+        display: inline;
+      }
+
+      :root:has(> head > meta[name='color-scheme'][content='dark']) .theme-toggle .label-dark {
+        display: none;
+      }
+
+      ::selection {
+        background-color: var(--accent-bg);
+        color: var(--accent-text);
+      }
+
+      ::highlight(search-match) {
+        background-color: var(--accent-bg);
+        color: var(--accent-text);
+        text-decoration: underline;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 0.18em;
       }
     </style>
   </head>
@@ -367,54 +467,70 @@ const safeHttpUrl = (value, base = '') => {
     <div class="page">
       <header class="masthead">
         <div>
-          <p class="eyebrow">// independent web · reader view</p>
+          <p class="eyebrow"><span aria-hidden="true">//</span> independent web <span aria-hidden="true">·</span> reader view</p>
           <h1>Webring Daily</h1>
           <p class="subtitle">
             The latest post from each blog in the IndieWeb webring. Refreshed twice daily.
-            Updated {generatedLabel}.
+            {generatedLabel && <>Updated {generatedLabel}.</>}
           </p>
         </div>
-        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Use light theme">Use light</button>
+        <button class="button theme-toggle" id="theme-toggle" type="button"><span class="label-light">Use light</span><span class="label-dark">Use dark</span></button>
       </header>
 
       <main class="main-content" id="main-content" tabindex="-1">
-        <div class="filter-panel" role="search" aria-label="Search posts">
+        <search class="filter-panel" aria-label="Search posts">
           <div class="controls">
             <label for="q">Search posts by title or blog name</label>
-            <input id="q" name="q" type="search" placeholder="Search titles and blog names…" autocomplete="off" aria-controls="post-list" />
-            <span class="count" id="count" role="status">{posts.length} posts</span>
+            <input
+              id="q"
+              name="q"
+              type="search"
+              placeholder="Search titles and blog names…"
+              autocomplete="off"
+              autocapitalize="off"
+              autocorrect="off"
+              spellcheck="false"
+              enterkeyhint="search"
+              aria-controls="post-list"
+            />
+            <span class="count" id="count" role="status" aria-atomic="true">{posts.length} posts</span>
+            <button class="button clear-search" id="clear-search" type="button" aria-label="Clear search" hidden>Clear</button>
           </div>
-        </div>
+        </search>
 
         <ul class="list" id="post-list" role="list" aria-label="Latest posts">
           {
             posts.map((p, i) => {
-              const imageUrl = p.image ? safeHttpUrl(p.image, safeHttpUrl(p.siteUrl)) : '';
-              const postUrl = safeHttpUrl(p.link, safeHttpUrl(p.siteUrl)) || '#';
-              const siteUrl = safeHttpUrl(p.siteUrl) || '#';
+              const siteUrl = safeHttpUrl(p.siteUrl);
+              const imageUrl = p.image ? safeHttpUrl(p.image, siteUrl) : '';
+              const postUrl = safeHttpUrl(p.link, siteUrl) || '#';
+              const siteHref = siteUrl || '#';
+              const postDate = fmtDate(p.date);
               return (
-                <li class="row" data-search={`${p.title} ${p.site}`.toLowerCase()}>
-                  {imageUrl && (
-                    <img
-                      src={imageUrl}
-                      alt=""
-                      width="52"
-                      height="52"
-                      loading={i === lcpIndex ? undefined : 'lazy'}
-                      fetchpriority={i === lcpIndex ? 'high' : undefined}
-                      decoding="async"
-                      referrerpolicy="no-referrer"
-                    />
-                  )}
-                  <div class="body">
-                    <h2>
-                      <a class="title" href={postUrl}>{p.title}</a>
-                    </h2>
-                    <p class="meta">
-                      <a href={siteUrl}>{p.site}</a>
-                      {p.date && <>· <time datetime={p.date}>{fmtDate(p.date)}</time></>}
-                    </p>
-                    {p.desc && <p class="desc">{p.desc}</p>}
+                <li class="row">
+                  <div class="row-inner">
+                    {imageUrl && (
+                      <img
+                        src={imageUrl}
+                        alt=""
+                        width="52"
+                        height="52"
+                        loading={i === lcpIndex ? undefined : 'lazy'}
+                        fetchpriority={i === lcpIndex ? 'high' : undefined}
+                        decoding="async"
+                        referrerpolicy="no-referrer"
+                      />
+                    )}
+                    <div class="body">
+                      <h2>
+                        <a class="title" href={postUrl}>{p.title}</a>
+                      </h2>
+                      <p class="meta">
+                        <a href={siteHref}>{p.site}</a>
+                        {postDate && <>· <time datetime={p.date}>{postDate}</time></>}
+                      </p>
+                      {p.desc && <p class="desc">{p.desc}</p>}
+                    </div>
                   </div>
                 </li>
               );
@@ -435,57 +551,197 @@ const safeHttpUrl = (value, base = '') => {
     <script>
       const input = document.querySelector('#q');
       const rows = [...document.querySelectorAll('.row')];
+      const postList = document.querySelector('#post-list');
       const count = document.querySelector('#count');
-            const emptyState = document.querySelector('#empty-state');
+      const emptyState = document.querySelector('#empty-state');
+      const clearButton = document.querySelector('#clear-search');
       const themeToggle = document.querySelector('#theme-toggle');
+      const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
+
+      const THEME_KEY = 'webring-daily-theme';
+      const supportsUntilFound = 'onbeforematch' in HTMLElement.prototype;
+      const supportsHighlights =
+        typeof CSS !== 'undefined' &&
+        'highlights' in CSS &&
+        typeof Highlight !== 'undefined';
+
+      const toSearchKey = (value) =>
+        value
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .replace(/\s+/g, ' ')
+          .trim();
+
+      const searchIndex = rows.map((row) => {
+        const title = row.querySelector('a.title');
+        const site = row.querySelector('.meta a');
+        return {
+          row,
+          title,
+          site,
+          key: toSearchKey(`${title?.textContent ?? ''} ${site?.textContent ?? ''}`),
+        };
+      });
+
+      let scheduled = 0;
+
+      function updateHighlights(needle) {
+        if (!supportsHighlights) return;
+        if (!needle) {
+          CSS.highlights.delete('search-match');
+          return;
+        }
+
+        const ranges = [];
+        for (const entry of searchIndex) {
+          if (entry.row.hidden) continue;
+          for (const element of [entry.title, entry.site]) {
+            const node = element?.firstChild;
+            if (!node || node.nodeType !== Node.TEXT_NODE) continue;
+            const text = node.textContent;
+            const lower = text.toLowerCase();
+            let index = lower.indexOf(needle);
+            while (index !== -1) {
+              const range = new Range();
+              range.setStart(node, index);
+              range.setEnd(node, index + needle.length);
+              ranges.push(range);
+              index = lower.indexOf(needle, index + needle.length);
+            }
+          }
+        }
+
+        if (ranges.length) {
+          CSS.highlights.set('search-match', new Highlight(...ranges));
+        } else {
+          CSS.highlights.delete('search-match');
+        }
+      }
 
       function apply() {
-        const q = input.value.trim().toLowerCase();
-        let shown = 0;
-        for (const r of rows) {
-          const match = !q || r.dataset.search.includes(q);
-          r.hidden = !match;
-          if (match) shown++;
+        if (scheduled) {
+          cancelAnimationFrame(scheduled);
+          scheduled = 0;
         }
-        count.textContent = `${shown} post${shown === 1 ? '' : 's'}`;
+
+        const raw = input.value.trim();
+        const query = toSearchKey(raw);
+        const needle = raw.toLowerCase();
+        let shown = 0;
+
+        for (const entry of searchIndex) {
+          const match = !query || entry.key.includes(query);
+          if (match) {
+            if (entry.row.hasAttribute('hidden')) entry.row.removeAttribute('hidden');
+            shown++;
+          } else {
+            const value = supportsUntilFound ? 'until-found' : '';
+            if (entry.row.getAttribute('hidden') !== value) {
+              entry.row.setAttribute('hidden', value);
+            }
+          }
+        }
+
+        const label = `${shown} post${shown === 1 ? '' : 's'}`;
+        if (count.textContent !== label) count.textContent = label;
         emptyState.hidden = shown !== 0;
+        clearButton.hidden = !raw;
+        updateHighlights(needle);
       }
 
+      function scheduleApply() {
+        if (scheduled) return;
+        scheduled = requestAnimationFrame(apply);
+      }
+
+      input.addEventListener('input', (event) => {
+        if (!event.isComposing) scheduleApply();
+      });
+      input.addEventListener('compositionend', scheduleApply);
+      input.addEventListener('keydown', (event) => {
+        if (event.isComposing) return;
+        if (event.key === 'Escape' && input.value) {
+          event.preventDefault();
+          input.value = '';
+          apply();
+        }
+      });
+
+      clearButton.addEventListener('click', () => {
+        input.value = '';
+        apply();
+        input.focus();
+      });
+
+      postList.addEventListener('beforematch', (event) => {
+        if (!(event.target instanceof HTMLElement) || !event.target.matches('.row')) return;
+        if (input.value) {
+          input.value = '';
+          apply();
+        }
+      });
+
+      postList.addEventListener(
+        'error',
+        (event) => {
+          if (event.target instanceof HTMLImageElement) event.target.remove();
+        },
+        true
+      );
+
+      function readStoredTheme() {
+        try {
+          const value = localStorage.getItem(THEME_KEY);
+          return value === 'light' || value === 'dark' ? value : null;
+        } catch {
+          return null;
+        }
+      }
+
+      let themeOverride = readStoredTheme();
+
+      function systemTheme() {
+        return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      }
 
       function currentTheme() {
-        return document.documentElement.dataset.theme ||
-          (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        return themeOverride || systemTheme();
       }
 
-      function updateThemeButton() {
-        const nextTheme = currentTheme() === 'dark' ? 'light' : 'dark';
-        themeToggle.textContent = `Use ${nextTheme}`;
-        themeToggle.setAttribute('aria-label', `Use ${nextTheme} theme`);
+      function applyTheme() {
+        if (colorSchemeMeta) colorSchemeMeta.content = themeOverride || 'light dark';
       }
 
       themeToggle.addEventListener('click', () => {
         const nextTheme = currentTheme() === 'dark' ? 'light' : 'dark';
-        document.documentElement.dataset.theme = nextTheme;
+        themeOverride = nextTheme === systemTheme() ? null : nextTheme;
         try {
-          localStorage.setItem('webring-daily-theme', nextTheme);
+          if (themeOverride) {
+            localStorage.setItem(THEME_KEY, themeOverride);
+          } else {
+            localStorage.removeItem(THEME_KEY);
+          }
         } catch {
-          // Theme still changes for this page view when storage is unavailable.
+          // The theme still applies for this page view when storage is unavailable.
         }
-        updateThemeButton();
-      });
-      window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
-        if (!document.documentElement.dataset.theme) updateThemeButton();
+        applyTheme();
       });
 
-      input.addEventListener('input', apply);
-      document.querySelector('#post-list').addEventListener(
-        'error',
-        (e) => {
-          if (e.target instanceof HTMLImageElement) e.target.remove();
-        },
-        true
-      );
-      updateThemeButton();
+      window.addEventListener('storage', (event) => {
+        if (event.key !== THEME_KEY) return;
+        themeOverride = readStoredTheme();
+        applyTheme();
+      });
+
+      window.addEventListener('pageshow', () => {
+        themeOverride = readStoredTheme();
+        applyTheme();
+        apply();
+      });
+
+      applyTheme();
+      apply();
     </script>
   </body>
 </html>

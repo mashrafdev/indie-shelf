@@ -36,11 +36,11 @@ The workflow uses the GitHub Pages artifact deployment flow. In the repository s
 
 ## Visual design and theme
 
-The page uses IBM Plex Mono, served locally under the SIL Open Font License 1.1. The dark theme is the default; when there is no saved preference, the page follows the operating system's light/dark preference. The theme button lets you switch manually and saves that choice in local storage. The saved theme is applied before styles are painted to avoid a flash of the wrong theme.
+The page uses IBM Plex Mono, served locally under the SIL Open Font License 1.1. It follows the operating system's light/dark preference by default. The theme button lets you override that choice, saves the override in local storage, and returns to the system preference when you toggle back. The saved theme is applied before styles are painted to avoid a flash of the wrong theme.
 
 ## Search
 
-Use the search box to find posts by title or blog name.
+Use the search box to find posts by title or blog name. Matches are highlighted, and filtered-out posts stay reachable through the browser's own Find in page feature.
 
 ## Feed and image notes
 
