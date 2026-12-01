@@ -6,7 +6,7 @@ The page's interface is in English. Blog names, post titles, descriptions, and o
 
 ## Run locally
 
-Requirements: Node.js 22 or later.
+Requirements: Node.js 22.23.5 or later. Astro 7 requires Node.js 22.23.4 or later.
 
 ```sh
 npm ci
