@@ -1,0 +1,359 @@
+---
+import data from '../data/posts.json';
+
+const posts = data.posts;
+const generated = new Date(data.generatedAt);
+const fmtDate = (iso) =>
+  iso
+    ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+    : '';
+const generatedLabel = generated.toLocaleDateString('en-GB', {
+  day: 'numeric', month: 'long', year: 'numeric',
+});
+const lcpIndex = posts.findIndex((p) => p.image);
+const tagCounts = new Map();
+for (const p of posts) for (const t of p.tags) tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
+const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Webring Daily</title>
+    <meta name="description" content={`Latest posts from ${posts.length} personal blogs, refreshed daily.`} />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(oklch(98% 0.01 95), oklch(20% 0.02 260));
+        --surface: light-dark(oklch(100% 0 0), oklch(25% 0.02 260));
+        --text: light-dark(oklch(25% 0.02 260), oklch(92% 0.01 95));
+        --muted: light-dark(oklch(48% 0.02 260), oklch(70% 0.02 260));
+        --accent: light-dark(oklch(55% 0.15 250), oklch(75% 0.12 250));
+        --border: light-dark(oklch(90% 0.01 95), oklch(32% 0.02 260));
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        line-height: 1.5;
+      }
+
+      .page {
+        max-inline-size: 56rem;
+        margin-inline: auto;
+        padding: clamp(1rem, 0.5rem + 2vw, 2rem);
+      }
+
+      h1 {
+        font-size: clamp(1.5rem, 1.1rem + 2vw, 2.25rem);
+        text-wrap: balance;
+        margin: 0 0 0.25rem;
+      }
+
+      .subtitle {
+        color: var(--muted);
+        margin: 0.2rem 0;
+        font-size: 0.95rem;
+      }
+
+      .controls {
+        margin-block: 1rem 0.5rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        align-items: center;
+      }
+
+      .controls label {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+
+      input[type='search'] {
+        inline-size: min(100%, 22rem);
+        padding: 0.45rem 0.8rem;
+        font: inherit;
+        font-size: 0.95rem;
+        color: inherit;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 0.5rem;
+      }
+
+      .count { color: var(--muted); font-size: 0.9rem; }
+
+      .tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin-block: 0.5rem 1rem;
+        padding: 0;
+        list-style: none;
+      }
+
+      .tags button {
+        font: inherit;
+        font-size: 0.82rem;
+        padding: 0.2rem 0.65rem;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--muted);
+        cursor: pointer;
+      }
+
+      .tags button[aria-pressed='true'] {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--bg);
+      }
+
+      .list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .row {
+        display: flex;
+        gap: 0.8rem;
+        align-items: flex-start;
+        padding: 0.65rem 0.75rem;
+        border-block-end: 1px solid var(--border);
+        position: relative;
+      }
+
+      .row:first-child { border-block-start: 1px solid var(--border); }
+
+      /* Skip rendering work for rows far below the fold. */
+      .row:nth-child(n + 31) {
+        content-visibility: auto;
+        contain-intrinsic-size: auto none auto 4.5rem;
+      }
+
+      .row:has(a.title:hover) { background: var(--surface); }
+
+      .row img {
+        inline-size: 3.25rem;
+        block-size: 3.25rem;
+        aspect-ratio: 1;
+        object-fit: cover;
+        border-radius: 0.45rem;
+        flex-shrink: 0;
+        background: var(--border);
+        margin-block-start: 0.1rem;
+      }
+
+      .row .body { min-inline-size: 0; }
+
+      .row h2 {
+        margin: 0;
+        font-size: 0.99rem;
+        font-weight: 600;
+        line-height: 1.35;
+      }
+
+      .row a.title {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      .row a.title::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+      }
+
+      .row:has(a.title:hover) a.title { color: var(--accent); }
+
+      .row a.title:focus-visible { outline: none; }
+
+      .row:has(a.title:focus-visible) {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
+        border-radius: 0.45rem;
+      }
+
+      .row .meta {
+        margin: 0.15rem 0 0;
+        color: var(--muted);
+        font-size: 0.8rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        align-items: center;
+      }
+
+      .row .meta a {
+        color: var(--accent);
+        text-decoration: none;
+        position: relative;
+        z-index: 1;
+      }
+
+      .row .meta a:hover { text-decoration: underline; }
+
+      .row .tag {
+        font-size: 0.72rem;
+        padding: 0.05rem 0.5rem;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        color: var(--muted);
+        background: transparent;
+        font-family: inherit;
+        cursor: pointer;
+        position: relative;
+        z-index: 1;
+      }
+
+      .row .tag:hover { border-color: var(--accent); color: var(--accent); }
+
+      .row .desc {
+        margin: 0.2rem 0 0;
+        color: var(--muted);
+        font-size: 0.87rem;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 1;
+        line-clamp: 1;
+        overflow: hidden;
+      }
+
+      footer.site-footer {
+        margin-block: 2rem 1rem;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+
+      footer.site-footer a { color: var(--accent); }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .row { transition: background 140ms ease; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <h1>Webring Daily</h1>
+        <p class="subtitle">
+          The latest post from each of the {posts.length} blogs in the IndieWeb webring, refreshed once
+          a day. Generated {generatedLabel}.
+        </p>
+      </header>
+
+      <div class="controls">
+        <label for="q">Filter posts</label>
+        <input id="q" type="search" placeholder="Filter by title or blog name…" autocomplete="off" />
+        <span class="count" id="count" aria-live="polite">{posts.length} posts</span>
+      </div>
+
+      <ul class="tags" id="tags">
+        <li><button type="button" data-tag="" aria-pressed="true">All</button></li>
+        {tags.map(([tag, n]) => (
+          <li><button type="button" data-tag={tag} aria-pressed="false">{tag} {n}</button></li>
+        ))}
+      </ul>
+
+      <ul class="list" id="list">
+        {
+          posts.map((p, i) => (
+            <li class="row" data-search={`${p.title} ${p.site}`.toLowerCase()} data-tags={p.tags.join(' ')}>
+              {p.image && (
+                <img
+                  src={p.image}
+                  alt=""
+                  loading={i === lcpIndex ? undefined : 'lazy'}
+                  fetchpriority={i === lcpIndex ? 'high' : undefined}
+                  decoding="async"
+                  referrerpolicy="no-referrer"
+                />
+              )}
+              <div class="body">
+                <h2>
+                  <a class="title" href={p.link}>{p.title}</a>
+                </h2>
+                <p class="meta">
+                  <a href={p.siteUrl}>{p.site}</a>
+                  {p.date && <>· <time datetime={p.date}>{fmtDate(p.date)}</time></>}
+                  {p.tags.map((t) => (
+                    <button type="button" class="tag" data-tag={t}>{t}</button>
+                  ))}
+                </p>
+                {p.desc && <p class="desc">{p.desc}</p>}
+              </div>
+            </li>
+          ))
+        }
+      </ul>
+
+      <footer class="site-footer">
+        <p>
+          Source: the <a href="https://🕸💍.ws/">IndieWeb webring</a>. Tags are guessed from each post's
+          text. Every row links to the original post on the author's own site.
+        </p>
+      </footer>
+    </div>
+
+    <script>
+      const input = document.querySelector('#q');
+      const rows = [...document.querySelectorAll('.row')];
+      const count = document.querySelector('#count');
+      const chipBar = document.querySelector('#tags');
+      let activeTag = '';
+
+      function apply() {
+        const q = input.value.trim().toLowerCase();
+        let shown = 0;
+        for (const r of rows) {
+          const match =
+            (!q || r.dataset.search.includes(q)) &&
+            (!activeTag || r.dataset.tags.split(' ').includes(activeTag));
+          r.hidden = !match;
+          if (match) shown++;
+        }
+        count.textContent = `${shown} post${shown === 1 ? '' : 's'}`;
+      }
+
+      function selectTag(tag) {
+        activeTag = tag;
+        for (const b of chipBar.querySelectorAll('button')) {
+          b.setAttribute('aria-pressed', String(b.dataset.tag === tag));
+        }
+        apply();
+      }
+
+      input.addEventListener('input', apply);
+      chipBar.addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (b) selectTag(b.dataset.tag);
+      });
+      // Tag pills inside rows set the same filter.
+      document.querySelector('#list').addEventListener('click', (e) => {
+        const b = e.target.closest('button.tag');
+        if (b) selectTag(b.dataset.tag === activeTag ? '' : b.dataset.tag);
+      });
+
+      // Remove images that fail to load (hotlink protection, dead hosts).
+      document.querySelector('#list').addEventListener(
+        'error',
+        (e) => {
+          if (e.target instanceof HTMLImageElement) e.target.remove();
+        },
+        true
+      );
+    </script>
+  </body>
+</html>
