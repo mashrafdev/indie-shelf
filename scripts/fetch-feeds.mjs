@@ -558,7 +558,7 @@ async function fetchDocument(url, options = {}) {
   throw lastError;
 }
 
-async function fetchFeed(feed, cached) {
+async function fetchFeed(feed, cached, { allowRefetch = true } = {}) {
   const headers = {};
   if (cached?.etag) headers['if-none-match'] = cached.etag;
   if (cached?.lastModified) headers['if-modified-since'] = cached.lastModified;
@@ -577,7 +577,20 @@ async function fetchFeed(feed, cached) {
 
   if (notModified) {
     if (!cached?.post) throw new Error('HTTP 304 without a cached post');
-    return { post: cached.post, etag, lastModified, finalUrl, notModified: true };
+    if (!Array.isArray(cached.items) || !cached.items.length) {
+      // The cache predates full-feed storage: request the feed again without
+      // validators so the sidebar can show every item in it.
+      if (!allowRefetch) throw new Error('HTTP 304 without cached feed items');
+      return fetchFeed(feed, { ...cached, etag: null, lastModified: null }, { allowRefetch: false });
+    }
+    return {
+      post: cached.post,
+      items: cached.items,
+      etag,
+      lastModified,
+      finalUrl,
+      notModified: true,
+    };
   }
 
   const contentType = response.headers.get('content-type') || '';
@@ -587,7 +600,14 @@ async function fetchFeed(feed, cached) {
 
   const dated = items.filter((item) => item.date).sort((a, b) => (a.date < b.date ? 1 : -1));
   const posts = [...dated, ...items.filter((item) => !item.date)];
-  return { post: posts[0], etag, lastModified, finalUrl, notModified: false };
+  return {
+    post: posts[0],
+    items: posts,
+    etag,
+    lastModified,
+    finalUrl,
+    notModified: false,
+  };
 }
 
 function parseOpml(opml) {
@@ -647,9 +667,14 @@ const pickPost = (post) => ({
   title: typeof post?.title === 'string' ? post.title : '',
   link: typeof post?.link === 'string' ? post.link : '',
   date: typeof post?.date === 'string' ? post.date : null,
-  desc: typeof post?.desc === 'string' ? post.desc : '',
-  image: typeof post?.image === 'string' ? post.image : null,
+  desc: truncate(typeof post?.desc === 'string' ? post.desc : '', 280),
+  image: cleanImage(typeof post?.image === 'string' ? post.image : null),
 });
+
+const pickStoredItems = (items) => {
+  const picked = (Array.isArray(items) ? items : []).map(pickPost).filter((item) => item.link);
+  return picked;
+};
 
 function shouldTryOg(prior, link) {
   if (!link) return false;
@@ -756,14 +781,42 @@ async function main() {
 
   const results = await pool(feeds, CONCURRENCY, async (feed) => {
     const cached = cache.feeds[feed.xmlUrl];
+    const previousEntry = previous.get(feed.xmlUrl);
+    const cachedItems = Array.isArray(cached?.items) && cached.items.length ? cached.items : null;
     const prior = cached?.post
       ? {
           ...cached.post,
+          items: cachedItems || previousEntry?.items || null,
           imageFor: cached.imageFor || null,
           imageCheckedAt: cached.imageCheckedAt || null,
         }
-      : previous.get(feed.xmlUrl);
+      : previousEntry;
     const cachedFinalUrl = cached?.finalUrl || feed.xmlUrl;
+
+    const carryForward = () => {
+      const items = pickStoredItems(prior?.items);
+      if (items[0] && !items[0].image) {
+        const image = cleanImage(prior?.image);
+        if (image) items[0].image = image;
+      }
+      const post = items[0] || pickPost(prior);
+      if (!items.length && post.link) items.push(post);
+
+      return {
+        ...feed,
+        siteUrl: feed.htmlUrl || originOf(cachedFinalUrl) || originOf(feed.xmlUrl),
+        ok: true,
+        post,
+        items,
+        carriedOver: true,
+        etag: cached?.etag || null,
+        lastModified: cached?.lastModified || null,
+        finalUrl: cached?.finalUrl || feed.xmlUrl,
+        imageFor: cached?.imageFor || null,
+        imageCheckedAt: cached?.imageCheckedAt || null,
+        needsOg: false,
+      };
+    };
 
     let fetched;
     try {
@@ -777,28 +830,21 @@ async function main() {
           describeError(error),
           '- kept previous entry'
         );
-        return {
-          ...feed,
-          siteUrl: feed.htmlUrl || originOf(cachedFinalUrl) || originOf(feed.xmlUrl),
-          ok: true,
-          post: pickPost(prior),
-          carriedOver: true,
-          etag: cached?.etag || null,
-          lastModified: cached?.lastModified || null,
-          finalUrl: cached?.finalUrl || feed.xmlUrl,
-          imageFor: cached?.imageFor || null,
-          imageCheckedAt: cached?.imageCheckedAt || null,
-          needsOg: false,
-        };
+        return carryForward();
       }
       return { ...feed, ok: false, error: describeError(error) };
     }
 
-    const post = pickPost(fetched.post);
-    post.image = cleanImage(post.image);
+    const items = pickStoredItems(fetched.items);
+    const post = items[0] || pickPost(fetched.post);
+    if (!items.length && post.link) items.push(post);
 
     if (!post.image && prior && prior.link === post.link) {
-      post.image = cleanImage(prior.image);
+      const priorImage = cleanImage(prior.image);
+      if (priorImage) {
+        post.image = priorImage;
+        if (items[0]?.link === post.link) items[0].image = priorImage;
+      }
     }
 
     const needsOg = !post.image && shouldTryOg(prior, post.link);
@@ -809,6 +855,7 @@ async function main() {
       siteUrl,
       ok: true,
       post,
+      items,
       etag: fetched.etag,
       lastModified: fetched.lastModified,
       finalUrl: fetched.finalUrl,
@@ -829,8 +876,11 @@ async function main() {
         retries: 0,
       });
       const html = decodeBuffer(page.buffer, page.headers.get('content-type') || '');
-      const image = extractOgImage(html, page.url || result.post.link);
-      if (image) result.post.image = cleanImage(image);
+      const image = cleanImage(extractOgImage(html, page.url || result.post.link));
+      if (image) {
+        result.post.image = image;
+        if (result.items[0]?.link === result.post.link) result.items[0].image = image;
+      }
     } catch {
       // Leave the row without an image; it will be retried after OG_RETRY_MS.
     } finally {
@@ -853,32 +903,42 @@ async function main() {
       title: result.post.title || '(untitled)',
       link: result.post.link,
       date: result.post.date || null,
-      desc: truncate(result.post.desc || '', 280),
+      desc: result.post.desc,
       image: cleanImage(result.post.image),
+      items: result.items,
     }))
     .filter((post) => post.link)
     .sort((a, b) => ((a.date || '') < (b.date || '') ? 1 : -1));
   if (!posts.length) throw new Error('no posts with links; refusing to write an empty page');
 
+  const blogs = results.map((result) => ({
+    title: result.title,
+    siteUrl:
+      result.siteUrl ||
+      result.htmlUrl ||
+      originOf(result.finalUrl || result.xmlUrl) ||
+      originOf(result.xmlUrl) ||
+      '',
+    feedUrl: result.xmlUrl,
+  }));
+
   const now = new Date().toISOString();
-  const nextCache = { version: 1, generatedAt: now, feeds: {} };
+  const nextCache = { version: 2, generatedAt: now, feeds: {} };
   for (const result of results) {
     if (!result.ok) continue;
     nextCache.feeds[result.xmlUrl] = {
       etag: result.etag || null,
       lastModified: result.lastModified || null,
       finalUrl: result.finalUrl || result.xmlUrl,
-      post: {
-        ...pickPost(result.post),
-        desc: truncate(result.post.desc || '', 280),
-      },
+      post: pickPost(result.post),
+      items: result.items.map(pickPost),
       imageFor: result.imageFor || (result.post.image ? result.post.link : null),
       imageCheckedAt: result.imageCheckedAt || null,
       updatedAt: now,
     };
   }
 
-  writeJsonAtomic(OUT, { generatedAt: now, posts });
+  writeJsonAtomic(OUT, { generatedAt: now, blogs, posts });
   writeJsonAtomic(CACHE, nextCache);
 
   const notModified = results.filter((result) => result.notModified).length;

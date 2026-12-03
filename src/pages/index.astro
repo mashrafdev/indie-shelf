@@ -1,8 +1,10 @@
 ---
 import { Font } from 'astro:assets';
 import data from '../data/posts.json';
+import { getBlogEntries } from '../lib/blogs.js';
 
 const posts = data.posts;
+const blogs = getBlogEntries(data);
 
 const postDateFmt = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
@@ -54,7 +56,15 @@ const safeHttpUrl = (value, base = '') => {
   }
 };
 
-const description = `Latest posts from ${posts.length} personal blogs, refreshed twice daily.`;
+const toSearchKey = (value) =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const description = `Browse ${blogs.length} personal blogs from the IndieWeb webring: the latest posts, plus every blog's complete RSS feed. Refreshed twice daily.`;
 const canonicalPath = Astro.url.pathname.endsWith('/')
   ? Astro.url.pathname
   : `${Astro.url.pathname}/`;
@@ -69,6 +79,7 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
     <meta name="text-scale" content="scale" />
     <meta name="color-scheme" content="light dark" />
     <script is:inline>
+      document.documentElement.classList.add('js');
       try {
         const savedTheme = localStorage.getItem('webring-daily-theme');
         const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
@@ -121,6 +132,18 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
 
       a { color: var(--link); }
 
+      .visually-hidden:where(:not(:focus-within, :active)) {
+        position: absolute !important;
+        inline-size: 1px !important;
+        block-size: 1px !important;
+        margin: -1px !important;
+        padding: 0 !important;
+        border: 0 !important;
+        overflow: hidden !important;
+        clip-path: inset(50%) !important;
+        white-space: nowrap !important;
+      }
+
       .skip-link {
         position: absolute;
         inset-block-start: 0.5rem;
@@ -136,7 +159,7 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
       .skip-link:focus { transform: translateY(0); }
 
       .page {
-        max-inline-size: 68rem;
+        max-inline-size: 82rem;
         margin-inline: auto;
         padding: clamp(1rem, 0.65rem + 2vw, 2rem);
       }
@@ -197,7 +220,17 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         color: var(--link);
       }
 
+      .masthead-actions {
+        display: flex;
+        flex: 0 0 auto;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 0.5rem;
+      }
+
       .theme-toggle { flex: 0 0 auto; }
+      .sidebar-toggle { display: none; }
 
       .theme-toggle .label-light { display: none; }
       .theme-toggle .label-dark { display: inline; }
@@ -207,7 +240,205 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         .theme-toggle .label-dark { display: none; }
       }
 
-      .main-content { padding-block-start: 1rem; }
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr);
+        gap: clamp(1rem, 0.6rem + 1.2vw, 1.75rem);
+        align-items: start;
+      }
+
+      .main-content {
+        min-inline-size: 0;
+        padding-block-start: 1rem;
+      }
+
+      .sidebar {
+        position: sticky;
+        inset-block-start: 1rem;
+        display: flex;
+        flex-direction: column;
+        min-inline-size: 0;
+        max-block-size: calc(100dvh - 2rem);
+        padding: 0.7rem;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 0.3rem;
+      }
+
+      .sidebar-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding: 0.1rem 0.2rem 0.5rem;
+        border-block-end: 1px solid var(--border);
+      }
+
+      .sidebar-head h2 {
+        margin: 0;
+        font-size: 0.85rem;
+        font-weight: 500;
+        line-height: 1.3;
+      }
+
+      .sidebar-count {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.7rem;
+        white-space: nowrap;
+      }
+
+      .sidebar-search { padding-block: 0.55rem; }
+
+      .sidebar-search input[type='search'] {
+        inline-size: 100%;
+        min-block-size: 2.4rem;
+        padding: 0.35rem 0.5rem;
+      }
+
+      .blog-nav {
+        flex: 1 1 auto;
+        min-block-size: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-gutter: stable;
+      }
+
+      .blog-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .blog-list li[hidden] { display: none; }
+
+      .blog-link {
+        display: flex;
+        flex-direction: column;
+        gap: 0.05rem;
+        min-block-size: 2rem;
+        padding: 0.3rem 0.4rem;
+        color: var(--text);
+        border-radius: 0.2rem;
+        font-size: 0.78rem;
+        line-height: 1.35;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+      }
+
+      .blog-link:hover {
+        color: var(--link);
+        background: color-mix(in srgb, var(--accent-bg) 45%, transparent);
+      }
+
+      .blog-link:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: -2px;
+      }
+
+      .blog-link[aria-current='true'] {
+        color: var(--accent-text);
+        background: var(--accent-bg);
+      }
+
+      .blog-name { min-inline-size: 0; }
+
+      .blog-host {
+        color: var(--muted);
+        font-size: 0.68rem;
+        overflow-wrap: anywhere;
+      }
+
+      .blog-link[aria-current='true'] .blog-host {
+        color: inherit;
+        opacity: 0.82;
+      }
+
+      .sidebar-empty {
+        margin: 0.4rem;
+        color: var(--muted);
+        font-size: 0.75rem;
+      }
+
+      .blog-view { min-inline-size: 0; }
+      .blog-view[hidden],
+      .latest-view[hidden] { display: none; }
+
+      .detail-toolbar { margin-block-end: 0.85rem; }
+
+      .back-button {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+      }
+
+      .blog-detail-header {
+        padding-block-end: 0.8rem;
+        border-block-end: 1px solid var(--border);
+      }
+
+      .blog-detail-header h2 {
+        margin: 0;
+        font-size: clamp(1.15rem, 1rem + 1vw, 1.5rem);
+        font-weight: 500;
+        line-height: 1.3;
+        text-wrap: balance;
+        overflow-wrap: anywhere;
+      }
+
+      .blog-detail-header h2:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 4px;
+      }
+
+      .blog-detail-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 0.45rem;
+        margin: 0.35rem 0 0;
+        color: var(--muted);
+        font-size: 0.76rem;
+      }
+
+      .blog-detail-meta > span { min-inline-size: 0; }
+
+      .blog-detail-meta a {
+        color: var(--link);
+        text-underline-offset: 0.16em;
+      }
+
+      .blog-feed-url { overflow-wrap: anywhere; }
+
+      .blog-status-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.6rem;
+        min-block-size: 1.8rem;
+      }
+
+      .blog-status-row .count { margin: 0; }
+
+      .feed-progress {
+        inline-size: 6rem;
+        block-size: 0.4rem;
+        accent-color: var(--link);
+      }
+
+      .latest-heading {
+        margin: 0 0 0.6rem;
+        color: var(--muted);
+        font-size: 0.75rem;
+        font-weight: 500;
+        letter-spacing: 0.08em;
+        line-height: 1.3;
+        text-transform: uppercase;
+      }
+
+      .latest-heading:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 3px;
+      }
 
       .filter-panel {
         display: block;
@@ -290,7 +521,8 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
 
       .row .body { min-inline-size: 0; }
 
-      .row h2 {
+      .row h2,
+      .row h3 {
         margin: 0;
         font-size: 0.88rem;
         font-weight: 500;
@@ -353,6 +585,11 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         overflow-wrap: anywhere;
       }
 
+      .blog-view .row .desc {
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+      }
+
       .empty-state {
         margin: 0;
         padding: 1.25rem 0.55rem;
@@ -371,6 +608,23 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
       footer.site-footer p { margin: 0; }
       footer.site-footer a { text-underline-offset: 0.16em; }
 
+      @media (max-width: 64em) {
+        .masthead { flex-wrap: wrap; }
+        .layout { display: block; }
+        .sidebar {
+          position: static;
+          max-block-size: min(70dvh, 34rem);
+          margin-block-end: 1rem;
+        }
+        .js .sidebar { display: none; }
+        .js .sidebar.is-open { display: flex; }
+        .sidebar-toggle {
+          display: inline-flex;
+          align-items: center;
+        }
+        .no-js .sidebar-toggle { display: none; }
+      }
+
       @media (hover: hover) {
         .row-inner:hover { background-color: var(--surface); }
       }
@@ -380,20 +634,29 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
           min-block-size: 2.75rem;
           min-inline-size: 2.75rem;
         }
+        .blog-link {
+          min-block-size: 2.75rem;
+          padding-block: 0.45rem;
+        }
+        .sidebar-search input[type='search'] { min-block-size: 2.75rem; }
       }
 
       @media (max-width: 34em) {
         .masthead { gap: 0.5rem; }
+        .masthead-actions { gap: 0.35rem; }
         .button { padding-inline: 0.5rem; }
+        .sidebar { max-block-size: 60dvh; }
         .row-inner { gap: 0.65rem; padding-inline: 0.2rem; }
         .row img { flex-basis: 2.75rem; inline-size: 2.75rem; block-size: 2.75rem; }
-        .row h2 { font-size: 0.8rem; }
+        .row h2,
+        .row h3 { font-size: 0.8rem; }
         .row .meta { font-size: 0.75rem; }
       }
 
       @media (prefers-reduced-motion: no-preference) {
         .button { transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease; }
         .row { transition: background-color 120ms ease; }
+        .blog-link { transition: background-color 120ms ease, color 120ms ease; }
         .skip-link { transition: transform 120ms ease; }
       }
 
@@ -457,79 +720,190 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
           <p class="eyebrow"><span aria-hidden="true">//</span> independent web <span aria-hidden="true">·</span> reader view</p>
           <h1>Webring Daily</h1>
           <p class="subtitle">
-            The latest post from each blog in the IndieWeb webring. Refreshed twice daily.
+            The latest post from each blog in the IndieWeb webring. Choose a blog to read its full feed.
+            Refreshed twice daily.{' '}
             {generatedLabel && <>Updated {generatedLabel}.</>}
           </p>
         </div>
-        <button class="button theme-toggle" id="theme-toggle" type="button"><span class="label-light">Use light</span><span class="label-dark">Use dark</span></button>
+        <div class="masthead-actions">
+          <button
+            class="button sidebar-toggle"
+            id="sidebar-toggle"
+            type="button"
+            aria-controls="blog-sidebar"
+            aria-expanded="false"
+          >
+            Blogs
+          </button>
+          <button class="button theme-toggle" id="theme-toggle" type="button"><span class="label-light">Use light</span><span class="label-dark">Use dark</span></button>
+        </div>
       </header>
 
-      <main class="main-content" id="main-content" tabindex="-1">
-        <search class="filter-panel" aria-label="Search posts">
-          <div class="controls">
-            <label for="q">Search posts by title or blog name</label>
+      <div class="layout">
+        <aside class="sidebar" id="blog-sidebar" aria-labelledby="blogs-heading">
+          <div class="sidebar-head">
+            <h2 id="blogs-heading">Blogs</h2>
+            <p class="sidebar-count" id="blog-count" role="status" aria-atomic="true">{blogs.length} blogs</p>
+          </div>
+          <div class="sidebar-search">
+            <label class="visually-hidden" for="blog-filter">Filter blogs by name or site</label>
             <input
-              id="q"
-              name="q"
+              id="blog-filter"
               type="search"
-              placeholder="Search titles and blog names…"
+              placeholder="Filter blogs…"
               autocomplete="off"
               autocapitalize="off"
               autocorrect="off"
               spellcheck="false"
               enterkeyhint="search"
-              aria-controls="post-list"
+              aria-controls="blog-list"
             />
-            <span class="count" id="count" role="status" aria-atomic="true">{posts.length} posts</span>
-            <button class="button clear-search" id="clear-search" type="button" aria-label="Clear search" hidden>Clear</button>
           </div>
-        </search>
+          <nav class="blog-nav" aria-label="All blogs">
+            <ul class="blog-list" id="blog-list" role="list">
+              {
+                blogs.map((blog) => (
+                  <li data-blog-key={toSearchKey(`${blog.title} ${blog.host}`)}>
+                    <a
+                      class="blog-link"
+                      href={`?blog=${encodeURIComponent(blog.id)}`}
+                      data-blog-id={blog.id}
+                      data-blog-title={blog.title}
+                      data-site-url={blog.siteUrl}
+                      data-feed-url={blog.feedUrl}
+                    >
+                      <span class="blog-name">{blog.title}</span>
+                      {blog.showHost && <span class="blog-host">{blog.host}</span>}
+                    </a>
+                  </li>
+                ))
+              }
+            </ul>
+            <p class="sidebar-empty" id="blog-list-empty" hidden>No blogs match that filter.</p>
+          </nav>
+          <noscript>
+            <p class="sidebar-empty">JavaScript is off, so blog feeds cannot open here. The latest posts below are still available.</p>
+          </noscript>
+        </aside>
 
-        <ul class="list" id="post-list" role="list" aria-label="Latest posts">
-          {
-            posts.map((p, i) => {
-              const siteUrl = safeHttpUrl(p.siteUrl);
-              const imageUrl = p.image ? safeHttpUrl(p.image, siteUrl) : '';
-              const postUrl = safeHttpUrl(p.link, siteUrl) || '#';
-              const siteHref = siteUrl || '#';
-              const postDate = fmtDate(p.date);
-              return (
-                <li class="row">
-                  <div class="row-inner">
-                    {imageUrl && (
-                      <img
-                        src={imageUrl}
-                        alt=""
-                        width="52"
-                        height="52"
-                        loading={i === lcpIndex ? undefined : 'lazy'}
-                        fetchpriority={i === lcpIndex ? 'high' : undefined}
-                        decoding="async"
-                        referrerpolicy="no-referrer"
-                      />
-                    )}
-                    <div class="body">
-                      <h2>
-                        <a class="title" href={postUrl}>{p.title}</a>
-                      </h2>
-                      <p class="meta">
-                        <a href={siteHref}>{p.site}</a>
-                        {postDate && <>· <time datetime={p.date}>{postDate}</time></>}
-                      </p>
-                      {p.desc && <p class="desc">{p.desc}</p>}
-                    </div>
-                  </div>
-                </li>
-              );
-            })
-          }
-        </ul>
-        <p class="empty-state" id="empty-state" hidden>No posts match those filters.</p>
-      </main>
+        <main class="main-content" id="main-content" tabindex="-1">
+          <section class="blog-view" id="blog-view" aria-labelledby="blog-title" hidden>
+            <div class="detail-toolbar">
+              <button class="button back-button" id="back-to-latest" type="button">
+                <span aria-hidden="true">←</span> All latest posts
+              </button>
+            </div>
+
+            <header class="blog-detail-header">
+              <h2 id="blog-title" tabindex="-1">Blog</h2>
+              <p class="blog-detail-meta" id="blog-detail-meta">
+                <span id="blog-site-part" hidden>Site: <a id="blog-site-link"></a></span>
+                <span id="blog-feed-part" hidden>Feed: <a class="blog-feed-url" id="blog-feed-link"></a></span>
+                <span id="blog-meta-empty" hidden>No site or feed URL is available for this blog.</span>
+              </p>
+            </header>
+
+            <div class="blog-status-row">
+              <p class="count" id="blog-status" role="status" aria-atomic="true">
+                <span id="blog-status-text"></span>
+                <a id="blog-status-link" hidden>Open the feed directly</a>
+              </p>
+              <progress class="feed-progress" id="feed-progress" aria-label="Loading feed items" hidden></progress>
+            </div>
+
+            <ul class="list" id="blog-items" role="list" aria-label="Feed items"></ul>
+            <p class="empty-state" id="blog-empty-state" hidden>No items are available for this feed right now.</p>
+          </section>
+
+          <section class="latest-view" id="latest-view" aria-labelledby="latest-heading">
+            <h2 class="latest-heading" id="latest-heading" tabindex="-1">Latest posts</h2>
+            <search class="filter-panel" aria-label="Search posts">
+              <div class="controls">
+                <label for="q">Search posts by title or blog name</label>
+                <input
+                  id="q"
+                  name="q"
+                  type="search"
+                  placeholder="Search titles and blog names…"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  autocorrect="off"
+                  spellcheck="false"
+                  enterkeyhint="search"
+                  aria-controls="post-list"
+                />
+                <span class="count" id="count" role="status" aria-atomic="true">{posts.length} posts</span>
+                <button class="button clear-search" id="clear-search" type="button" aria-label="Clear search" hidden>Clear</button>
+              </div>
+            </search>
+
+            <ul class="list" id="post-list" role="list" aria-label="Latest posts">
+              {
+                posts.map((p, i) => {
+                  const siteUrl = safeHttpUrl(p.siteUrl);
+                  const imageUrl = p.image ? safeHttpUrl(p.image, siteUrl) : '';
+                  const postUrl = safeHttpUrl(p.link, siteUrl) || '#';
+                  const siteHref = siteUrl || '#';
+                  const postDate = fmtDate(p.date);
+                  return (
+                    <li class="row">
+                      <div class="row-inner">
+                        {imageUrl && (
+                          <img
+                            src={imageUrl}
+                            alt=""
+                            width="52"
+                            height="52"
+                            loading={i === lcpIndex ? undefined : 'lazy'}
+                            fetchpriority={i === lcpIndex ? 'high' : undefined}
+                            decoding="async"
+                            referrerpolicy="no-referrer"
+                          />
+                        )}
+                        <div class="body">
+                          <h2>
+                            <a class="title" href={postUrl}>{p.title}</a>
+                          </h2>
+                          <p class="meta">
+                            <a href={siteHref}>{p.site}</a>
+                            {postDate && <>· <time datetime={p.date}>{postDate}</time></>}
+                          </p>
+                          {p.desc && <p class="desc">{p.desc}</p>}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })
+              }
+            </ul>
+            <p class="empty-state" id="empty-state" hidden>No posts match those filters.</p>
+          </section>
+        </main>
+      </div>
+
+      <template id="blog-item-template">
+        <li class="row">
+          <div class="row-inner">
+            <img
+              alt=""
+              width="52"
+              height="52"
+              loading="lazy"
+              decoding="async"
+              referrerpolicy="no-referrer"
+            />
+            <div class="body">
+              <h3><a class="title" href="#"></a></h3>
+              <p class="meta" hidden><time></time></p>
+              <p class="desc" hidden></p>
+            </div>
+          </div>
+        </li>
+      </template>
 
       <footer class="site-footer">
         <p>
-          Source: the <a href="https://🕸💍.ws/">IndieWeb webring</a>. Every row links to the original post on the author's own site.
+          Source: the <a href="https://🕸💍.ws/">IndieWeb webring</a>. Every row links to the original post on the author's own site. Choose a blog in the sidebar to browse its full feed.
         </p>
         <p>Typeface: IBM Plex Mono, licensed under the SIL Open Font License 1.1. Font source: <a href="https://github.com/google/fonts/tree/main/ofl/ibmplexmono">Google Fonts</a>.</p>
       </footer>
@@ -729,6 +1103,416 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
 
       applyTheme();
       apply();
+    </script>
+    <script>
+      const blogView = document.querySelector('#blog-view');
+      const latestView = document.querySelector('#latest-view');
+      const blogTitle = document.querySelector('#blog-title');
+      const blogSitePart = document.querySelector('#blog-site-part');
+      const blogSiteLink = document.querySelector('#blog-site-link');
+      const blogFeedPart = document.querySelector('#blog-feed-part');
+      const blogFeedLink = document.querySelector('#blog-feed-link');
+      const blogMetaEmpty = document.querySelector('#blog-meta-empty');
+      const blogStatusText = document.querySelector('#blog-status-text');
+      const blogStatusLink = document.querySelector('#blog-status-link');
+      const blogProgress = document.querySelector('#feed-progress');
+      const blogItems = document.querySelector('#blog-items');
+      const blogEmpty = document.querySelector('#blog-empty-state');
+      const backButton = document.querySelector('#back-to-latest');
+      const sidebar = document.querySelector('#blog-sidebar');
+      const sidebarToggle = document.querySelector('#sidebar-toggle');
+      const blogFilter = document.querySelector('#blog-filter');
+      const blogCount = document.querySelector('#blog-count');
+      const blogList = document.querySelector('#blog-list');
+      const blogListEmpty = document.querySelector('#blog-list-empty');
+      const latestHeading = document.querySelector('#latest-heading');
+      const blogItemTemplate = document.querySelector('#blog-item-template');
+      const blogLinks = [...document.querySelectorAll('.blog-link[data-blog-id]')];
+
+      const DATE_FMT = new Intl.DateTimeFormat('en-US', {
+        day: 'numeric',
+        month: 'short',
+        timeZone: 'UTC',
+      });
+      const NUMBER_FMT = new Intl.NumberFormat('en-US');
+      const compactQuery = window.matchMedia('(max-width: 64em)');
+      const itemCache = new Map();
+
+      const toSearchKey = (value) =>
+        value
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .replace(/\s+/g, ' ')
+          .trim();
+
+      const safeUrl = (value, base = '') => {
+        if (typeof value !== 'string' || !value.trim()) return '';
+        try {
+          const url = new URL(value.trim(), base || undefined);
+          return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
+        } catch {
+          return '';
+        }
+      };
+
+      const hostOf = (value) => {
+        try {
+          return new URL(value).hostname.replace(/^www\./i, '');
+        } catch {
+          return '';
+        }
+      };
+
+      const fmtDate = (iso) => {
+        if (typeof iso !== 'string') return '';
+        const [year, month, day] = iso.trim().slice(0, 10).split('-').map(Number);
+        if (!year || !month || !day) return '';
+        const date = new Date(Date.UTC(year, month - 1, day));
+        if (
+          date.getUTCFullYear() !== year ||
+          date.getUTCMonth() !== month - 1 ||
+          date.getUTCDate() !== day
+        ) {
+          return '';
+        }
+        return DATE_FMT.format(date);
+      };
+
+      const blogById = new Map();
+      for (const link of blogLinks) {
+        const id = link.dataset.blogId;
+        if (!id) continue;
+        blogById.set(id, {
+          id,
+          title: link.dataset.blogTitle?.trim() || link.textContent.trim() || 'Untitled blog',
+          siteUrl: link.dataset.siteUrl || '',
+          feedUrl: link.dataset.feedUrl || '',
+        });
+      }
+
+      const latestUrl = new URL(window.location.href);
+      latestUrl.searchParams.delete('blog');
+
+      function setSelectedBlog(id) {
+        for (const link of blogLinks) {
+          if (link.dataset.blogId === id) {
+            link.setAttribute('aria-current', 'true');
+          } else {
+            link.removeAttribute('aria-current');
+          }
+        }
+      }
+
+      function revealSelectedBlog() {
+        const selected = blogLinks.find(
+          (link) => link.getAttribute('aria-current') === 'true'
+        );
+        const nav = selected?.closest('.blog-nav');
+        if (!nav) return;
+
+        const navRect = nav.getBoundingClientRect();
+        const selectedRect = selected.getBoundingClientRect();
+        if (selectedRect.top >= navRect.top && selectedRect.bottom <= navRect.bottom) return;
+
+        nav.scrollTop +=
+          selectedRect.top -
+          navRect.top -
+          (nav.clientHeight - selected.offsetHeight) / 2;
+      }
+
+      function setStatus(message) {
+        if (blogStatusText.textContent !== message) blogStatusText.textContent = message;
+        blogStatusLink.hidden = true;
+      }
+
+      function renderMeta(blog) {
+        const siteUrl = safeUrl(blog.siteUrl);
+        const feedUrl = safeUrl(blog.feedUrl);
+
+        if (siteUrl) {
+          blogSiteLink.href = siteUrl;
+          blogSiteLink.textContent = hostOf(siteUrl) || 'Visit site';
+          blogSitePart.hidden = false;
+        } else {
+          blogSiteLink.removeAttribute('href');
+          blogSiteLink.textContent = '';
+          blogSitePart.hidden = true;
+        }
+
+        if (feedUrl) {
+          blogFeedLink.href = feedUrl;
+          blogFeedLink.textContent = feedUrl;
+          blogFeedPart.hidden = false;
+        } else {
+          blogFeedLink.removeAttribute('href');
+          blogFeedLink.textContent = '';
+          blogFeedPart.hidden = true;
+        }
+
+        blogMetaEmpty.hidden = Boolean(siteUrl || feedUrl);
+      }
+
+      function renderItems(items, blog) {
+        const fragment = document.createDocumentFragment();
+        let shown = 0;
+
+        for (const [index, item] of items.entries()) {
+          const itemUrl = safeUrl(item?.link, blog.siteUrl);
+          if (!itemUrl) continue;
+
+          const row = blogItemTemplate.content.firstElementChild.cloneNode(true);
+          row.querySelector('a.title').href = itemUrl;
+          row.querySelector('a.title').textContent =
+            typeof item?.title === 'string' && item.title.trim() ? item.title : '(untitled)';
+
+          const image = row.querySelector('img');
+          const imageUrl = item?.image ? safeUrl(item.image, blog.siteUrl) : '';
+          if (imageUrl) {
+            image.src = imageUrl;
+            image.loading = index < 3 ? 'eager' : 'lazy';
+            image.addEventListener('error', () => image.remove());
+          } else {
+            image.remove();
+          }
+
+          const itemDate = fmtDate(item?.date);
+          const meta = row.querySelector('.meta');
+          if (itemDate) {
+            const time = meta.querySelector('time');
+            time.dateTime = item.date;
+            time.textContent = itemDate;
+            meta.hidden = false;
+          } else {
+            meta.remove();
+          }
+
+          const desc = row.querySelector('.desc');
+          if (typeof item?.desc === 'string' && item.desc) {
+            desc.textContent = item.desc;
+            desc.hidden = false;
+          } else {
+            desc.remove();
+          }
+
+          fragment.append(row);
+          shown += 1;
+        }
+
+        blogItems.replaceChildren(fragment);
+        return shown;
+      }
+
+      let viewRequest = 0;
+      let viewController = null;
+
+      function stopPendingView() {
+        viewRequest += 1;
+        if (viewController) {
+          viewController.abort();
+          viewController = null;
+        }
+        blogProgress.hidden = true;
+        blogView.removeAttribute('aria-busy');
+      }
+
+      function showBlog(blog, { push = false, focus = false } = {}) {
+        stopPendingView();
+        const token = viewRequest;
+
+        blogView.hidden = false;
+        latestView.hidden = true;
+        blogTitle.textContent = blog.title;
+        renderMeta(blog);
+        setSelectedBlog(blog.id);
+        document.title = `${blog.title} · Webring Daily`;
+        if (!compactQuery.matches) requestAnimationFrame(revealSelectedBlog);
+
+        if (push) {
+          const url = new URL(window.location.href);
+          url.searchParams.set('blog', blog.id);
+          window.history.pushState({ view: 'blog', id: blog.id }, '', url);
+        }
+
+        if (compactQuery.matches) setSidebar(false);
+        if (focus) blogTitle.focus();
+
+        const cachedItems = itemCache.get(blog.id);
+        if (cachedItems) {
+          const count = renderItems(cachedItems, blog);
+          setStatus(`${NUMBER_FMT.format(count)} item${count === 1 ? '' : 's'} in this feed`);
+          blogEmpty.hidden = count !== 0;
+          return;
+        }
+
+        blogItems.replaceChildren();
+        blogEmpty.hidden = true;
+        setStatus('');
+        blogProgress.hidden = false;
+        blogView.setAttribute('aria-busy', 'true');
+
+        const controller = new AbortController();
+        viewController = controller;
+        const endpoint = new URL(
+          `feeds/${encodeURIComponent(blog.id)}.json`,
+          document.baseURI
+        );
+
+        fetch(endpoint, { signal: controller.signal })
+          .then((response) => {
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return response.json();
+          })
+          .then((data) => {
+            if (token !== viewRequest) return;
+            const items = Array.isArray(data.items) ? data.items : [];
+            itemCache.set(blog.id, items);
+            const count = renderItems(items, blog);
+            setStatus(`${NUMBER_FMT.format(count)} item${count === 1 ? '' : 's'} in this feed`);
+            blogEmpty.hidden = count !== 0;
+          })
+          .catch((error) => {
+            if (error.name === 'AbortError' || token !== viewRequest) return;
+            blogItems.replaceChildren();
+            blogEmpty.hidden = true;
+            setStatus('Could not load this feed right now.');
+            const feedUrl = safeUrl(blog.feedUrl);
+            if (feedUrl) {
+              blogStatusLink.href = feedUrl;
+              blogStatusLink.hidden = false;
+            }
+          })
+          .finally(() => {
+            if (token !== viewRequest) return;
+            blogProgress.hidden = true;
+            blogView.removeAttribute('aria-busy');
+            if (viewController === controller) viewController = null;
+          });
+      }
+
+      function showLatest({ push = false, focus = false } = {}) {
+        stopPendingView();
+        blogView.hidden = true;
+        latestView.hidden = false;
+        setSelectedBlog(null);
+        document.title = 'Webring Daily';
+
+        if (push) window.history.pushState({ view: 'latest' }, '', latestUrl);
+        if (focus) latestHeading.focus();
+      }
+
+      function syncFromUrl({ focus = false } = {}) {
+        const id = new URL(window.location.href).searchParams.get('blog');
+        const blog = id ? blogById.get(id) : null;
+        if (blog) {
+          showBlog(blog, { focus });
+          return;
+        }
+
+        if (id) {
+          const clean = new URL(window.location.href);
+          clean.searchParams.delete('blog');
+          window.history.replaceState({ view: 'latest' }, '', clean);
+        }
+        showLatest({ focus: false });
+      }
+
+      let sidebarOpen = false;
+
+      function setSidebar(open, { returnFocus = false } = {}) {
+        sidebarOpen = open;
+        sidebar.classList.toggle('is-open', open);
+        sidebarToggle.setAttribute('aria-expanded', String(open));
+        sidebarToggle.textContent = open ? 'Hide blogs' : 'Blogs';
+        if (!open && returnFocus) sidebarToggle.focus();
+      }
+
+      sidebarToggle.addEventListener('click', () => {
+        setSidebar(!sidebarOpen);
+        if (sidebarOpen) {
+          requestAnimationFrame(() => {
+            blogFilter.focus();
+            revealSelectedBlog();
+          });
+        }
+      });
+
+      sidebar.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || !sidebarOpen || !compactQuery.matches) return;
+        event.stopPropagation();
+        setSidebar(false, { returnFocus: true });
+      });
+
+      backButton.addEventListener('click', () => showLatest({ push: true, focus: true }));
+      window.addEventListener('popstate', () => syncFromUrl({ focus: true }));
+
+      blogList.addEventListener('click', (event) => {
+        const link = event.target.closest('.blog-link');
+        if (!link) return;
+        if (
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        ) {
+          return;
+        }
+        const blog = blogById.get(link.dataset.blogId);
+        if (!blog) return;
+        event.preventDefault();
+        showBlog(blog, { push: true, focus: true });
+      });
+
+      const blogEntries = [...blogList.children].map((item) => ({
+        item,
+        key: item.dataset.blogKey || '',
+      }));
+      let filterFrame = 0;
+
+      function applyBlogFilter() {
+        filterFrame = 0;
+        const raw = blogFilter.value.trim();
+        const query = toSearchKey(raw);
+        let shown = 0;
+
+        for (const entry of blogEntries) {
+          const match = !query || entry.key.includes(query);
+          entry.item.hidden = !match;
+          if (match) shown += 1;
+        }
+
+        const label = query
+          ? `${NUMBER_FMT.format(shown)} of ${NUMBER_FMT.format(blogEntries.length)} blogs`
+          : `${NUMBER_FMT.format(blogEntries.length)} blogs`;
+        if (blogCount.textContent !== label) blogCount.textContent = label;
+        blogListEmpty.hidden = shown !== 0;
+      }
+
+      function scheduleBlogFilter() {
+        if (filterFrame) return;
+        filterFrame = requestAnimationFrame(applyBlogFilter);
+      }
+
+      blogFilter.addEventListener('input', (event) => {
+        if (!event.isComposing) scheduleBlogFilter();
+      });
+      blogFilter.addEventListener('compositionend', scheduleBlogFilter);
+      blogFilter.addEventListener('keydown', (event) => {
+        if (event.isComposing) return;
+        if (event.key === 'Escape' && blogFilter.value) {
+          event.preventDefault();
+          event.stopPropagation();
+          blogFilter.value = '';
+          applyBlogFilter();
+        }
+      });
+
+      window.addEventListener('pageshow', (event) => {
+        if (event.persisted) syncFromUrl();
+      });
+
+      syncFromUrl();
     </script>
   </body>
 </html>
