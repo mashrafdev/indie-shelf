@@ -19,6 +19,7 @@
     "npm": ">=9.6.5"
   },
   "devDependencies": {
+    "sanitize-html": "^2.18.2",
     "wrangler": "4.170.0"
   }
 }

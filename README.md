@@ -1,6 +1,6 @@
 # Webring Daily
 
-A compact, searchable feed page backed by a self-hosted [Miniflux](https://miniflux.app/) instance. The default view shows the latest post from each site. A sidebar lists every site; choosing one shows its site link, representative RSS feed URL, and the entries Miniflux has stored. Each row links to its original post and the author's site.
+A compact, searchable feed page backed by a self-hosted [Miniflux](https://miniflux.app/) instance. The default view shows the latest post from each site. A sidebar lists every site; choosing one shows its site link, representative RSS feed URL, and the entries Miniflux has stored. Each row links to its original post and the author's site. Choosing a post title opens the stored article in a reader panel on the same page, with a link to the original.
 
 Feeds are grouped by site hostname, so Atom/RSS/JSON variants and comment feeds for the same site appear as one blog instead of several duplicate rows. The page's interface is in English. Blog names, post titles, descriptions, and other feed content are shown as their authors publish them, so they may be in other languages.
 
@@ -23,7 +23,7 @@ npm run fetch
 npm run dev
 ```
 
-Run `npm run fetch` to refresh `src/data/posts.json` from Miniflux, then `npm run dev` starts Astro. To build the static site and fetch fresh entries:
+Run `npm run fetch` to refresh `src/data/posts.json` and the article files under `public/articles/` from Miniflux, then `npm run dev` starts Astro. To build the static site and fetch fresh entries:
 
 ```sh
 npm run build
@@ -35,6 +35,8 @@ To build from the bundled snapshot without contacting Miniflux:
 ```sh
 npm run build:cached
 ```
+
+`src/data/posts.json` is the only part of the fetched content that is committed. `public/articles/` is generated and gitignored, so a `build:cached` run without a prior fetch still builds the page but cannot open stored article bodies; the reader then offers the summary and a link to the original post.
 
 The generated static site is written to `dist/`. To build and deploy it to Cloudflare from your machine, run `npx wrangler login` once, then:
 
@@ -71,6 +73,8 @@ The sidebar filter searches blog names and site hosts without changing the selec
 
 Full feed items are loaded on demand from `/feeds/<id>.json`, so the initial page only contains the latest posts and the blog directory.
 
+Choosing a post title opens a modal reader panel that slides in from the right and shows the article HTML stored by Miniflux. The panel can be closed with its close button, <kbd>Esc</kbd>, or a click outside it. Modifier-clicks, middle-clicks, and opening the link in a new tab still go straight to the original post, and the panel has a visible **Open original article** link. Keyboard focus moves into the panel and returns to the post title when it closes.
+
 ## Feed and image notes
 
 - The fetch script calls Miniflux's `GET /v1/feeds` endpoint, then `GET /v1/feeds/<id>/entries` for each subscription. It writes one blog per site to `src/data/posts.json` and sorts the latest-post list newest first.
@@ -78,6 +82,7 @@ Full feed items are loaded on demand from `/feeds/<id>.json`, so the initial pag
 - Each feed request asks for up to 100 entries, and each blog keeps up to 200 merged items. Miniflux only returns the entries it has already stored, so older posts may be absent if your instance pruned them.
 - Sites with no stored entries are left out of the page. Feeds that fail are logged, and the remaining feeds still produce a page; the build only stops if Miniflux returns no entries at all.
 - Post descriptions and images come from the HTML content and enclosures stored by Miniflux. Images are loaded from their original sites; if an image fails to load, it is removed from the row.
+- Article bodies are sanitized at build time and written to `public/articles/<blog-id>.json`, keyed by the post's canonical URL. The reader fetches only the selected blog's file, caches it in memory for the rest of the visit, and sanitizes the HTML again before inserting it. Miniflux sometimes stores only an excerpt or no body at all; in that case the reader shows the summary plus the original link.
 - Sidebar icons come from Miniflux's cached feed icons. The fetch script writes usable icons to `public/icons/` and records their paths in the snapshot. `public/icons/` is generated and gitignored, so a cached build without a fetch shows the built-in letter fallback instead.
 - A blog without a usable Miniflux icon also shows a letter badge made from its name, so every sidebar row keeps the same alignment.
 - Sidebar blogs are sorted by their newest post. A row with posts from the UTC build day shows a `2 today`-style badge, and the sidebar legend explains that the number counts posts published today (UTC).
@@ -93,7 +98,8 @@ Full feed items are loaded on demand from `/feeds/<id>.json`, so the initial pag
 - `src/assets/fonts/`: the locally served IBM Plex Mono font files, registered in `astro.config.mjs` with Astro's Fonts API.
 - `src/data/posts.json`: the bundled feed snapshot used for the initial render and cached builds.
 - `public/icons/`: generated sidebar icons (gitignored; created by `npm run fetch`).
-- `scripts/fetch-feeds.mjs`: Miniflux API client, site grouping, icon writing, and entry normalization.
+- `public/articles/`: generated, gitignored per-blog article HTML used by the reader (created by `npm run fetch`).
+- `scripts/fetch-feeds.mjs`: Miniflux API client, site grouping, icon writing, article sanitizing, and entry normalization.
 - `wrangler.jsonc`: Cloudflare Worker name, compatibility date, and static asset directory.
 - `public/_headers`: Cloudflare cache policy for fingerprinted assets, copied into `dist/`.
 - `.github/workflows/daily.yml`: scheduled and push-triggered build and Cloudflare deployment.

@@ -22,11 +22,14 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import sanitizeHtml from 'sanitize-html';
+import { getBlogEntries } from '../src/lib/blogs.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ENV_FILE = join(root, '.env');
 const OUT = join(root, 'src', 'data', 'posts.json');
 const ICONS_DIR = join(root, 'public', 'icons');
+const ARTICLES_DIR = join(root, 'public', 'articles');
 
 const CONCURRENCY = 12;
 const ICON_CONCURRENCY = 12;
@@ -300,6 +303,127 @@ const truncate = (value, length = MAX_DESC) => {
   return `${(space > length * 0.6 ? cut.slice(0, space) : cut).trimEnd()}\u2026`;
 };
 
+// The reader view stores article HTML separately from the feed snapshot. Keep
+// only the elements that make sense inside an article and resolve relative
+// links and images against the original post so the drawer can render them.
+const ARTICLE_TAGS = [
+  'a',
+  'abbr',
+  'article',
+  'aside',
+  'b',
+  'blockquote',
+  'br',
+  'caption',
+  'cite',
+  'code',
+  'dd',
+  'del',
+  'details',
+  'div',
+  'dl',
+  'dt',
+  'em',
+  'figcaption',
+  'figure',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'hr',
+  'i',
+  'img',
+  'ins',
+  'kbd',
+  'li',
+  'main',
+  'mark',
+  'ol',
+  'p',
+  'pre',
+  'q',
+  's',
+  'samp',
+  'section',
+  'small',
+  'span',
+  'strong',
+  'sub',
+  'summary',
+  'sup',
+  'table',
+  'tbody',
+  'td',
+  'tfoot',
+  'th',
+  'thead',
+  'time',
+  'tr',
+  'u',
+  'ul',
+  'var',
+];
+
+const ARTICLE_ATTRS = {
+  a: ['href', 'title'],
+  img: ['src', 'alt', 'title', 'width', 'height', 'loading', 'decoding', 'referrerpolicy'],
+  time: ['datetime'],
+  ol: ['start'],
+  th: ['colspan', 'rowspan', 'scope'],
+  td: ['colspan', 'rowspan'],
+  blockquote: ['cite'],
+  q: ['cite'],
+};
+
+const articleUrl = (value, base, { mailto = false } = {}) => {
+  if (typeof value !== 'string' || !value.trim()) return '';
+  try {
+    const url = new URL(decodeEntities(value).trim(), base || undefined);
+    if (url.protocol === 'http:' || url.protocol === 'https:') return url.href;
+    if (mailto && url.protocol === 'mailto:') return url.href;
+  } catch {
+    // Ignore malformed URLs.
+  }
+  return '';
+};
+
+function sanitizeArticle(content, base) {
+  if (typeof content !== 'string' || !content.trim()) return '';
+
+  return sanitizeHtml(content, {
+    allowedTags: ARTICLE_TAGS,
+    allowedAttributes: ARTICLE_ATTRS,
+    allowedSchemes: ['http', 'https', 'mailto'],
+    allowProtocolRelative: false,
+    transformTags: {
+      a(tagName, attribs) {
+        const href = articleUrl(attribs.href, base, { mailto: true });
+        const next = {};
+        if (href) next.href = href;
+        if (attribs.title) next.title = attribs.title;
+        return { tagName, attribs: next };
+      },
+      img(tagName, attribs) {
+        const src = articleUrl(attribs.src, base);
+        if (!src || isBadImage(src)) return { tagName: 'span', attribs: {} };
+        const next = {
+          src,
+          loading: 'lazy',
+          decoding: 'async',
+          referrerpolicy: 'no-referrer',
+        };
+        if (attribs.alt) next.alt = attribs.alt;
+        if (attribs.title) next.title = attribs.title;
+        if (/^\d{1,5}$/.test(attribs.width || '')) next.width = attribs.width;
+        if (/^\d{1,5}$/.test(attribs.height || '')) next.height = attribs.height;
+        return { tagName, attribs: next };
+      },
+    },
+  }).trim();
+}
+
 const parseDate = (value) => {
   if (!value) return null;
   const date = new Date(value);
@@ -342,6 +466,7 @@ function normalizeEntry(entry) {
     date,
     desc: truncate(stripMarkup(content)),
     image: imageFromEntry(entry, link),
+    content: sanitizeArticle(content, link),
   };
 }
 
@@ -432,6 +557,8 @@ function urlKey(value) {
   }
 }
 
+const siteKeyOf = (value) => String(value || '').trim().replace(/\/+$/, '').toLowerCase();
+
 function isCommentsFeed(feed) {
   const url = httpUrl(feed?.feed_url);
   if (!url) return false;
@@ -503,6 +630,9 @@ function mergeEntry(group, entry) {
 
   if (!existing.image && entry.image) existing.image = entry.image;
   if ((entry.desc || '').length > (existing.desc || '').length) existing.desc = entry.desc;
+  if ((entry.content || '').length > (existing.content || '').length) {
+    existing.content = entry.content;
+  }
   if (!existing.date && entry.date) existing.date = entry.date;
   if (!existing.title && entry.title) existing.title = entry.title;
 }
@@ -591,10 +721,7 @@ async function main() {
     fetchIcon(entry.primary)
   );
 
-  const posts = [];
-  const blogs = [];
-
-  siteEntries.forEach(({ group, primary, items }, index) => {
+  const records = siteEntries.map(({ group, primary, items }, index) => {
     const siteUrl =
       httpUrl(primary.site_url) ||
       originOf(primary.feed_url) ||
@@ -602,11 +729,19 @@ async function main() {
       `https://${group.site}`;
     const title = stripMarkup(primary.title) || group.site;
     const feedUrl = primary.feed_url || '';
-    const icon = icons[index] || '';
-    const latest = items[0];
 
-    blogs.push({ title, siteUrl, feedUrl, icon });
-    posts.push({
+    return {
+      siteUrl,
+      feedUrl,
+      title,
+      icon: icons[index] || '',
+      items,
+    };
+  });
+
+  const posts = records.map(({ siteUrl, feedUrl, title, items }) => {
+    const latest = items[0];
+    return {
       site: title,
       siteUrl,
       feedUrl,
@@ -615,9 +750,24 @@ async function main() {
       date: latest.date || null,
       desc: latest.desc,
       image: cleanImage(latest.image),
-      items,
-    });
+      // The feed snapshot stays small; full article HTML lives in
+      // public/articles/<blog-id>.json and is fetched only on demand.
+      items: items.map(({ title, link, date, desc, image }) => ({
+        title,
+        link,
+        date,
+        desc,
+        image,
+      })),
+    };
   });
+
+  const blogs = records.map(({ siteUrl, feedUrl, title, icon }) => ({
+    title,
+    siteUrl,
+    feedUrl,
+    icon,
+  }));
 
   if (!posts.length) {
     throw new Error('no entries found in Miniflux; refusing to write an empty page');
@@ -625,6 +775,49 @@ async function main() {
 
   blogs.sort((a, b) => a.title.localeCompare(b.title, 'en', { sensitivity: 'base' }));
   posts.sort(byNewest);
+
+  // Reuse the same stable per-blog IDs as the page so the reader endpoint and
+  // the data-blog-id attributes on each row always agree.
+  const blogEntries = getBlogEntries({ blogs, posts });
+  const blogIdByKey = new Map();
+  for (const blog of blogEntries) {
+    for (const key of [siteKeyOf(blog.siteUrl), siteKeyOf(blog.feedUrl)]) {
+      if (key && !blogIdByKey.has(key)) blogIdByKey.set(key, blog.id);
+    }
+  }
+
+  // Write to a temporary directory first so a failed fetch cannot leave the
+  // previously deployed article directory half-replaced.
+  const articlesTmpDir = `${ARTICLES_DIR}.tmp`;
+  rmSync(articlesTmpDir, { recursive: true, force: true });
+  mkdirSync(articlesTmpDir, { recursive: true });
+
+  let articleCount = 0;
+  let articleBytes = 0;
+
+  for (const record of records) {
+    const id =
+      blogIdByKey.get(siteKeyOf(record.siteUrl)) ||
+      blogIdByKey.get(siteKeyOf(record.feedUrl));
+    if (!id) continue;
+
+    const items = {};
+    for (const item of record.items) {
+      if (!item.content) continue;
+      const key = urlKey(item.link);
+      if (!key) continue;
+      items[key] = item.content;
+      articleCount += 1;
+      articleBytes += item.content.length;
+    }
+
+    // No generatedAt here: unchanged blogs keep byte-identical files, so
+    // Wrangler only uploads the assets that actually changed.
+    writeJsonAtomic(join(articlesTmpDir, `${id}.json`), { items });
+  }
+
+  rmSync(ARTICLES_DIR, { recursive: true, force: true });
+  renameSync(articlesTmpDir, ARTICLES_DIR);
 
   const now = new Date().toISOString();
   writeJsonAtomic(OUT, { generatedAt: now, blogs, posts });
@@ -638,7 +831,13 @@ async function main() {
       posts.filter((post) => post.image).length
     }`
   );
+  console.log(
+    `articles: ${articleCount}  html: ${(articleBytes / 1048576).toFixed(1)} MB  files: ${
+      records.length
+    }`
+  );
   console.log('wrote', OUT);
+  console.log('wrote', ARTICLES_DIR);
 }
 
 main().catch((error) => {

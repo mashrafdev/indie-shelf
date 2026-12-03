@@ -65,6 +65,21 @@ const toSearchKey = (value) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+const siteKeyOf = (value) => String(value || '').trim().replace(/\/+$/, '').toLowerCase();
+
+const blogIdByKey = new Map();
+for (const blog of blogs) {
+  for (const value of [blog.siteUrl, blog.feedUrl]) {
+    const key = siteKeyOf(value);
+    if (key && !blogIdByKey.has(key)) blogIdByKey.set(key, blog.id);
+  }
+}
+
+const blogIdForPost = (post) =>
+  blogIdByKey.get(siteKeyOf(post.siteUrl)) ||
+  blogIdByKey.get(siteKeyOf(post.feedUrl)) ||
+  '';
+
 const initialOf = (value) => (Array.from(String(value || '').trim())[0] || '?').toUpperCase();
 
 const description = `Browse ${blogs.length} personal blogs: the latest posts, plus every blog's complete feed. Refreshed twice daily.`;
@@ -669,6 +684,259 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         border-block-end: 1px solid var(--border);
       }
 
+      /* Full-article reader: a modal dialog that slides in from the inline-end
+         edge. The browser handles the inert page, focus trap, Escape, and
+         focus restoration; the fallback below handles click-outside on
+         browsers without `closedby`. */
+      .reader {
+        position: fixed;
+        inset-block: 0;
+        inset-inline: auto 0;
+        inline-size: min(48rem, 100dvw);
+        block-size: 100dvh;
+        max-inline-size: none;
+        max-block-size: none;
+        margin: 0;
+        padding: 0;
+        color: var(--text);
+        background: var(--surface);
+        border: 0;
+        border-inline-start: 1px solid var(--border);
+        box-shadow: -1.5rem 0 3rem rgb(0 0 0 / 0.22);
+        overflow: hidden;
+        transform: translateX(100%);
+        transition-property: transform, display, overlay;
+        transition-duration: 240ms;
+        transition-timing-function: ease;
+        transition-behavior: allow-discrete;
+      }
+
+      .reader[open] {
+        display: grid;
+        grid-template-rows: minmax(0, 1fr);
+        transform: translateX(0);
+      }
+
+      .reader::backdrop {
+        background-color: transparent;
+        overflow: hidden;
+        overscroll-behavior: contain;
+        transition-property: background-color, display, overlay;
+        transition-duration: 240ms;
+        transition-timing-function: ease;
+        transition-behavior: allow-discrete;
+      }
+
+      .reader[open]::backdrop { background-color: rgb(0 0 0 / 0.45); }
+
+      @starting-style {
+        .reader[open] { transform: translateX(100%); }
+        .reader[open]::backdrop { background-color: transparent; }
+      }
+
+      .reader:modal { overscroll-behavior: contain; }
+
+      .reader-panel {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        min-block-size: 0;
+        block-size: 100%;
+        overflow: hidden;
+      }
+
+      .reader-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.9rem clamp(1rem, 0.6rem + 1.6vw, 1.6rem);
+        border-block-end: 1px solid var(--border);
+        background: var(--surface);
+      }
+
+      .reader-heading { min-inline-size: 0; }
+
+      .reader-title {
+        margin: 0;
+        font-size: clamp(1.1rem, 0.95rem + 0.8vw, 1.4rem);
+        font-weight: 500;
+        line-height: 1.35;
+        text-wrap: balance;
+        overflow-wrap: anywhere;
+      }
+
+      .reader-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.2rem 0.5rem;
+        margin: 0.35rem 0 0;
+        color: var(--muted);
+        font-size: 0.72rem;
+      }
+
+      .reader-meta:empty { display: none; }
+
+      .reader-close { flex: 0 0 auto; }
+
+      .reader-body {
+        min-block-size: 0;
+        padding: 1rem clamp(1rem, 0.6rem + 1.6vw, 1.6rem) 2rem;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-gutter: stable;
+        font-size: 0.86rem;
+        line-height: 1.7;
+        overflow-wrap: anywhere;
+      }
+
+      .reader-body :where(h1, h2, h3, h4, h5, h6) {
+        margin: 1.6em 0 0.45em;
+        font-weight: 500;
+        line-height: 1.35;
+        text-wrap: balance;
+      }
+
+      .reader-body h1 { font-size: clamp(1.3rem, 1.1rem + 1vw, 1.7rem); }
+      .reader-body h2 { font-size: clamp(1.15rem, 1rem + 0.8vw, 1.4rem); }
+      .reader-body h3 { font-size: 1.05rem; }
+      .reader-body h4,
+      .reader-body h5,
+      .reader-body h6 { font-size: 1rem; }
+
+      .reader-body > :first-child { margin-block-start: 0; }
+
+      .reader-body :where(p, ul, ol, dl, blockquote, pre, figure, table) {
+        margin-block: 0 1em;
+      }
+
+      .reader-body :where(ul, ol) { padding-inline-start: 1.4rem; }
+      .reader-body li + li { margin-block-start: 0.25em; }
+
+      .reader-body a {
+        text-underline-offset: 0.16em;
+        overflow-wrap: anywhere;
+      }
+
+      .reader-body img {
+        display: block;
+        max-inline-size: 100%;
+        block-size: auto;
+        margin-block: 1em;
+        border-radius: 0.2rem;
+      }
+
+      .reader-body figure img { margin-block: 0; }
+
+      .reader-body figcaption {
+        margin-block-start: 0.35rem;
+        color: var(--muted);
+        font-size: 0.72rem;
+        line-height: 1.5;
+      }
+
+      .reader-body blockquote {
+        padding-inline-start: 0.9rem;
+        border-inline-start: 3px solid var(--accent-bg);
+        color: var(--muted);
+      }
+
+      .reader-body pre {
+        max-inline-size: 100%;
+        padding: 0.8rem;
+        overflow-x: auto;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 0.25rem;
+        font-size: 0.78rem;
+        line-height: 1.55;
+      }
+
+      .reader-body code { font-family: inherit; }
+
+      .reader-body :not(pre) > code {
+        padding: 0.05rem 0.25rem;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 0.2rem;
+        font-size: 0.92em;
+      }
+
+      .reader-body hr {
+        margin-block: 1.5rem;
+        border: 0;
+        border-block-start: 1px solid var(--border);
+      }
+
+      .reader-body table {
+        display: block;
+        inline-size: 100%;
+        overflow-x: auto;
+        border-collapse: collapse;
+        font-size: 0.78rem;
+      }
+
+      .reader-body :where(th, td) {
+        padding: 0.35rem 0.5rem;
+        border: 1px solid var(--border);
+        text-align: start;
+      }
+
+      .reader-body th { background: var(--bg); font-weight: 500; }
+
+      .reader-state {
+        display: grid;
+        gap: 0.5rem;
+        margin: 0;
+        padding: 1.25rem 0;
+        color: var(--muted);
+      }
+
+      .reader-state strong { color: var(--text); font-weight: 500; }
+      .reader-state p { margin: 0; }
+
+      .reader-foot {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.5rem;
+        padding: 0.7rem clamp(1rem, 0.6rem + 1.6vw, 1.6rem);
+        border-block-start: 1px solid var(--border);
+        background: var(--surface);
+      }
+
+      .reader-original {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        text-decoration: none;
+      }
+
+      @media (max-width: 40em) {
+        .reader {
+          inline-size: 100dvw;
+          border-inline-start: 0;
+        }
+      }
+
+      /* Reduced motion keeps a short cross-fade but drops the slide and the
+         moving panel, as the top-layer animation guidance recommends. */
+      @media (prefers-reduced-motion: reduce) {
+        .reader {
+          opacity: 0;
+          transform: none;
+          transition-property: opacity, display, overlay;
+          transition-duration: 0.1s;
+        }
+
+        .reader[open] {
+          opacity: 1;
+          transform: none;
+
+          @starting-style { opacity: 0; }
+        }
+
+        .reader::backdrop { transition-duration: 0.1s; }
+      }
+
       footer.site-footer {
         margin-block: 1.5rem 0.5rem;
         padding-block-start: 0.8rem;
@@ -1017,7 +1285,7 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
                   const siteHref = siteUrl || '#';
                   const postDate = fmtDate(p.date);
                   return (
-                    <li class="row">
+                    <li class="row" data-blog-id={blogIdForPost(p)}>
                       <div class="row-inner">
                         {imageUrl && (
                           <img
@@ -1074,11 +1342,45 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
 
       <footer class="site-footer">
         <p>
-          Source: blog feeds stored in a self-hosted Miniflux reader. Every row links to the original post on the author's own site. Choose a blog in the sidebar to browse its full feed.
+          Source: blog feeds stored in a self-hosted Miniflux reader. Choose a post title to read the stored article here, or follow its original link. Choose a blog in the sidebar to browse its full feed.
         </p>
         <p>Typeface: IBM Plex Mono, licensed under the SIL Open Font License 1.1. Font source: <a href="https://github.com/google/fonts/tree/main/ofl/ibmplexmono">Google Fonts</a>.</p>
       </footer>
     </div>
+
+    <dialog class="reader" id="reader" aria-labelledby="reader-title" closedby="any">
+      <div class="reader-panel">
+        <header class="reader-head">
+          <div class="reader-heading">
+            <p class="eyebrow"><span aria-hidden="true">//</span> article</p>
+            <h1 class="reader-title" id="reader-title">Article</h1>
+            <p class="reader-meta" id="reader-meta"></p>
+          </div>
+          <button
+            class="button reader-close"
+            id="reader-close"
+            type="button"
+            aria-label="Close article"
+            autofocus
+          >
+            <span aria-hidden="true">✕</span>
+          </button>
+        </header>
+        <div class="reader-body" id="reader-body" tabindex="-1"></div>
+        <footer class="reader-foot">
+          <a
+            class="button reader-original"
+            id="reader-original"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open original article <span aria-hidden="true">↗</span>
+          </a>
+        </footer>
+        <p class="visually-hidden" id="reader-status" role="status" aria-atomic="true"></p>
+      </div>
+    </dialog>
 
     <script>
       const input = document.querySelector('#q');
@@ -1435,6 +1737,7 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
           if (!itemUrl) continue;
 
           const row = blogItemTemplate.content.firstElementChild.cloneNode(true);
+          row.dataset.blogId = blog.id;
           row.querySelector('a.title').href = itemUrl;
           row.querySelector('a.title').textContent =
             typeof item?.title === 'string' && item.title.trim() ? item.title : '(untitled)';
@@ -1748,6 +2051,431 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
 
       window.addEventListener('pageshow', (event) => {
         if (event.persisted) syncFromUrl();
+      });
+
+      // ---------------------------------------------------------------------
+      // Full-article reader
+      // ---------------------------------------------------------------------
+
+      const reader = document.querySelector('#reader');
+      const readerTitle = document.querySelector('#reader-title');
+      const readerMeta = document.querySelector('#reader-meta');
+      const readerBody = document.querySelector('#reader-body');
+      const readerStatus = document.querySelector('#reader-status');
+      const readerOriginal = document.querySelector('#reader-original');
+      const readerClose = document.querySelector('#reader-close');
+
+      const articleCache = new Map();
+      let readerRequest = 0;
+
+      const READER_TAGS = new Set([
+        'a',
+        'abbr',
+        'article',
+        'aside',
+        'b',
+        'blockquote',
+        'br',
+        'caption',
+        'cite',
+        'code',
+        'dd',
+        'del',
+        'details',
+        'div',
+        'dl',
+        'dt',
+        'em',
+        'figcaption',
+        'figure',
+        'h1',
+        'h2',
+        'h3',
+        'h4',
+        'h5',
+        'h6',
+        'hr',
+        'i',
+        'img',
+        'ins',
+        'kbd',
+        'li',
+        'main',
+        'mark',
+        'ol',
+        'p',
+        'pre',
+        'q',
+        's',
+        'samp',
+        'section',
+        'small',
+        'span',
+        'strong',
+        'sub',
+        'summary',
+        'sup',
+        'table',
+        'tbody',
+        'td',
+        'tfoot',
+        'th',
+        'thead',
+        'time',
+        'tr',
+        'u',
+        'ul',
+        'var',
+      ]);
+
+      const READER_BLOCKED_TAGS = new Set([
+        'applet',
+        'area',
+        'audio',
+        'base',
+        'button',
+        'canvas',
+        'dialog',
+        'embed',
+        'form',
+        'frame',
+        'frameset',
+        'iframe',
+        'input',
+        'link',
+        'map',
+        'math',
+        'meta',
+        'noscript',
+        'object',
+        'option',
+        'script',
+        'select',
+        'source',
+        'style',
+        'svg',
+        'template',
+        'textarea',
+        'track',
+        'video',
+      ]);
+
+      const READER_ATTRS = {
+        a: new Set(['href', 'title']),
+        img: new Set(['src', 'alt', 'title', 'width', 'height']),
+        time: new Set(['datetime']),
+        ol: new Set(['start']),
+        th: new Set(['colspan', 'rowspan', 'scope']),
+        td: new Set(['colspan', 'rowspan']),
+        blockquote: new Set(['cite']),
+        q: new Set(['cite']),
+      };
+
+      const readerUrl = (value, base, allowMailto = false) => {
+        if (typeof value !== 'string' || !value.trim()) return '';
+        try {
+          const url = new URL(value.trim(), base || undefined);
+          if (url.protocol === 'http:' || url.protocol === 'https:') return url.href;
+          if (allowMailto && url.protocol === 'mailto:') return url.href;
+        } catch {
+          // Ignore malformed URLs.
+        }
+        return '';
+      };
+
+      // The build already sanitizes every stored article. Re-check before
+      // insertion as a second line of defence, because the HTML comes from
+      // third-party feeds.
+      function sanitizeReaderHtml(html, base) {
+        const template = document.createElement('template');
+        template.innerHTML = typeof html === 'string' ? html : '';
+        const fragment = template.content;
+
+        const clean = (parent) => {
+          for (const node of [...parent.childNodes]) {
+            if (node.nodeType === Node.COMMENT_NODE) {
+              node.remove();
+              continue;
+            }
+            if (node.nodeType !== Node.ELEMENT_NODE) continue;
+
+            const tag = node.localName;
+            if (!READER_TAGS.has(tag)) {
+              if (READER_BLOCKED_TAGS.has(tag)) {
+                node.remove();
+                continue;
+              }
+              clean(node);
+              node.replaceWith(...node.childNodes);
+              continue;
+            }
+
+            const allowed = READER_ATTRS[tag] || new Set();
+            for (const attribute of [...node.attributes]) {
+              const name = attribute.name.toLowerCase();
+              if (!allowed.has(name)) {
+                node.removeAttribute(attribute.name);
+                continue;
+              }
+              if (
+                (name === 'width' ||
+                  name === 'height' ||
+                  name === 'colspan' ||
+                  name === 'rowspan') &&
+                !/^\d{1,5}$/.test(attribute.value)
+              ) {
+                node.removeAttribute(attribute.name);
+              }
+            }
+
+            if (tag === 'a') {
+              const href = readerUrl(node.getAttribute('href'), base, true);
+              if (href) {
+                node.setAttribute('href', href);
+                node.setAttribute('target', '_blank');
+                node.setAttribute('rel', 'noopener noreferrer');
+              } else {
+                node.removeAttribute('href');
+              }
+            } else if (tag === 'img') {
+              const src = readerUrl(node.getAttribute('src'), base);
+              if (!src) {
+                node.remove();
+                continue;
+              }
+              node.setAttribute('src', src);
+              node.setAttribute('loading', 'lazy');
+              node.setAttribute('decoding', 'async');
+              node.setAttribute('referrerpolicy', 'no-referrer');
+            }
+
+            clean(node);
+          }
+        };
+
+        clean(fragment);
+        return fragment;
+      }
+
+      const urlKey = (value) => {
+        if (typeof value !== 'string' || !value.trim()) return '';
+        try {
+          const url = new URL(value, document.baseURI);
+          url.hash = '';
+          return url.href;
+        } catch {
+          return value;
+        }
+      };
+
+      const headingKey = (value) =>
+        String(value || '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .toLowerCase();
+
+      function loadArticles(blogId) {
+        if (articleCache.has(blogId)) return articleCache.get(blogId);
+
+        const promise = fetch(
+          new URL(`articles/${encodeURIComponent(blogId)}.json`, document.baseURI),
+          { headers: { accept: 'application/json' } }
+        )
+          .then((response) => {
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return response.json();
+          })
+          .then((data) => {
+            const items =
+              data && typeof data.items === 'object' && data.items ? data.items : {};
+            return new Map(Object.entries(items));
+          })
+          .catch(() => {
+            articleCache.delete(blogId);
+            return null;
+          });
+
+        articleCache.set(blogId, promise);
+        return promise;
+      }
+
+      function readerMetaItem(text) {
+        const span = document.createElement('span');
+        span.textContent = text;
+        return span;
+      }
+
+      function makeReaderLoading() {
+        const state = document.createElement('p');
+        state.className = 'reader-state';
+        state.textContent = 'Loading the full article…';
+        return state;
+      }
+
+      function showReaderFallback(summary, reason) {
+        readerBody.removeAttribute('aria-busy');
+        readerStatus.textContent = 'The full article is unavailable here.';
+
+        const state = document.createElement('div');
+        state.className = 'reader-state';
+        const heading = document.createElement('strong');
+        heading.textContent = 'Full text unavailable';
+        const message = document.createElement('p');
+        message.textContent = reason;
+        state.append(heading, message);
+
+        if (summary) {
+          const excerpt = document.createElement('p');
+          excerpt.textContent = summary;
+          state.append(excerpt);
+        }
+
+        readerBody.replaceChildren(state);
+      }
+
+      function showReaderContent(html, base, title) {
+        const fragment = sanitizeReaderHtml(html, base);
+        const firstHeading = fragment.querySelector('h1, h2');
+        if (firstHeading && headingKey(firstHeading.textContent) === headingKey(title)) {
+          firstHeading.remove();
+        }
+
+        if (!fragment.childNodes.length) {
+          showReaderFallback(
+            '',
+            'Miniflux stored an empty article body for this post. Open the original to keep reading.'
+          );
+          return;
+        }
+
+        readerBody.replaceChildren(fragment);
+        readerBody.removeAttribute('aria-busy');
+        readerStatus.textContent = 'Full article loaded.';
+      }
+
+      function openReader(row, link, original) {
+        const blogId = row.dataset.blogId || '';
+        const title = link.textContent.trim() || 'Article';
+        const blog = blogById.get(blogId);
+        const site =
+          row.querySelector('.meta a')?.textContent.trim() || blog?.title || '';
+        const date = row.querySelector('.meta time')?.textContent.trim() || '';
+        const summary = row.querySelector('.desc')?.textContent.trim() || '';
+
+        readerRequest += 1;
+        const token = readerRequest;
+
+        readerTitle.textContent = title;
+        readerMeta.replaceChildren();
+        if (site) readerMeta.append(readerMetaItem(site));
+        if (date) readerMeta.append(readerMetaItem(date));
+        readerOriginal.href = original;
+        readerStatus.textContent = 'Loading the full article.';
+        readerBody.setAttribute('aria-busy', 'true');
+        readerBody.replaceChildren(makeReaderLoading());
+
+        if (!reader.open) reader.showModal();
+        readerBody.scrollTop = 0;
+
+        if (!blogId) {
+          showReaderFallback(
+            summary,
+            'This post is not linked to a stored blog feed, so its full text is not available here.'
+          );
+          return;
+        }
+
+        loadArticles(blogId).then((articles) => {
+          if (token !== readerRequest || !reader.open) return;
+          const html = articles?.get(urlKey(original));
+          if (!html) {
+            showReaderFallback(
+              summary,
+              'Miniflux did not store the article body for this post, or it has not been fetched yet. Open the original to keep reading.'
+            );
+            return;
+          }
+          showReaderContent(html, original, title);
+        });
+      }
+
+      function closeReader() {
+        if (reader.open) reader.close();
+      }
+
+      readerClose.addEventListener('click', closeReader);
+
+      reader.addEventListener('close', () => {
+        readerRequest += 1;
+        readerBody.removeAttribute('aria-busy');
+        readerStatus.textContent = '';
+      });
+
+      readerBody.addEventListener(
+        'error',
+        (event) => {
+          if (event.target instanceof HTMLImageElement) event.target.remove();
+        },
+        true
+      );
+
+      // `closedby="any"` is not supported everywhere yet. Require the press and
+      // the release to happen outside the panel, so selecting text inside the
+      // article and dragging onto the backdrop does not dismiss it. Browsers
+      // with native support keep their own light dismiss.
+      if (
+        typeof HTMLDialogElement !== 'undefined' &&
+        !('closedBy' in HTMLDialogElement.prototype)
+      ) {
+        let readerPressedOutside = false;
+
+        const pointInReader = (event) => {
+          const rect = reader.getBoundingClientRect();
+          return (
+            event.clientX >= rect.left &&
+            event.clientX <= rect.right &&
+            event.clientY >= rect.top &&
+            event.clientY <= rect.bottom
+          );
+        };
+
+        reader.addEventListener('pointerdown', (event) => {
+          if (reader.open) readerPressedOutside = !pointInReader(event);
+        });
+
+        reader.addEventListener('pointerup', (event) => {
+          if (reader.open && readerPressedOutside && !pointInReader(event)) closeReader();
+          readerPressedOutside = false;
+        });
+      }
+
+      document.addEventListener('click', (event) => {
+        if (
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        ) {
+          return;
+        }
+
+        const target = event.target instanceof Element ? event.target : null;
+        const link = target?.closest('a.title');
+        if (!link) return;
+
+        const row = link.closest('.row');
+        if (!row?.dataset.blogId) return;
+
+        const href = link.getAttribute('href');
+        if (!href || href === '#') return;
+
+        const original = safeUrl(href);
+        if (!original || typeof reader.showModal !== 'function') return;
+
+        event.preventDefault();
+        openReader(row, link, original);
       });
 
       syncDrawerMode();

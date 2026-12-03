@@ -4,5 +4,6 @@ dist/
 .wrangler/
 .env
 public/icons/
+public/articles/
 
 .agents/
