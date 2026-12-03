@@ -234,6 +234,7 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
 
       .theme-toggle { flex: 0 0 auto; }
       .sidebar-toggle { display: none; }
+      .sidebar-close { display: none; flex: 0 0 auto; }
 
       .theme-toggle .label-light { display: none; }
       .theme-toggle .label-dark { display: inline; }
@@ -688,12 +689,79 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
           margin-block-end: 1rem;
         }
         .js .sidebar { display: none; }
-        .js .sidebar.is-open { display: flex; }
+
+        /* On small screens the sidebar becomes a modal drawer that slides in
+           from the inline-start edge instead of pushing the content down. */
+        .js .sidebar[popover] {
+          position: fixed;
+          inset: 0 auto 0 0;
+          z-index: 10;
+          inline-size: min(22rem, 85dvw);
+          block-size: 100svh;
+          max-block-size: none;
+          margin: 0;
+          padding: 0.85rem;
+          background: var(--surface);
+          border: 0;
+          border-inline-end: 1px solid var(--border);
+          border-radius: 0;
+          box-shadow: 0 0 2rem rgb(0 0 0 / 0.35);
+          overflow: hidden;
+          overscroll-behavior: contain;
+          transform: translateX(-100%);
+        }
+
+        .js .sidebar[popover]:popover-open {
+          display: flex;
+          transform: translateX(0);
+        }
+
+        .js .sidebar[popover]::backdrop {
+          background: rgb(0 0 0 / 0.45);
+          opacity: 0;
+        }
+
+        .js .sidebar[popover]:popover-open::backdrop { opacity: 1; }
+
+        .js .sidebar[popover] .sidebar-head { align-items: center; }
+
+        .js .sidebar[popover] .sidebar-close {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-block-size: 2.25rem;
+          padding: 0.2rem 0.55rem;
+          line-height: 1;
+        }
+
         .sidebar-toggle {
           display: inline-flex;
           align-items: center;
         }
         .no-js .sidebar-toggle { display: none; }
+      }
+
+      html.drawer-open { overflow: hidden; }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .js .sidebar[popover] {
+          transition:
+            transform 220ms ease,
+            overlay 220ms allow-discrete,
+            display 220ms allow-discrete;
+        }
+
+        .js .sidebar[popover]::backdrop {
+          transition:
+            opacity 220ms ease,
+            overlay 220ms allow-discrete,
+            display 220ms allow-discrete;
+        }
+
+        @starting-style {
+          .js .sidebar[popover]:popover-open { transform: translateX(-100%); }
+          .js .sidebar[popover]:popover-open::backdrop { opacity: 0; }
+        }
       }
 
       @media (hover: hover) {
@@ -815,6 +883,9 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
           <div class="sidebar-head">
             <h2 id="blogs-heading">Blogs</h2>
             <p class="sidebar-count" id="blog-count" role="status" aria-atomic="true">{blogs.length} blogs</p>
+            <button class="button sidebar-close" id="sidebar-close" type="button" aria-label="Close blogs">
+              <span aria-hidden="true">✕</span>
+            </button>
           </div>
           <div class="sidebar-search">
             <label class="visually-hidden" for="blog-filter">Filter blogs by name or site</label>
@@ -1221,6 +1292,7 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
       const backButton = document.querySelector('#back-to-latest');
       const sidebar = document.querySelector('#blog-sidebar');
       const sidebarToggle = document.querySelector('#sidebar-toggle');
+      const sidebarClose = document.querySelector('#sidebar-close');
       const blogFilter = document.querySelector('#blog-filter');
       const blogCount = document.querySelector('#blog-count');
       const blogList = document.querySelector('#blog-list');
@@ -1520,9 +1592,57 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
 
       let sidebarOpen = false;
 
+      // While the drawer is open, everything outside it is inert so the rest
+      // of the page cannot be scrolled or focused behind the backdrop.
+      function setPageInert(inert) {
+        let node = sidebar;
+        while (node && node.parentElement && node !== document.body) {
+          for (const sibling of node.parentElement.children) {
+            if (sibling !== node) sibling.inert = inert;
+          }
+          node = node.parentElement;
+        }
+      }
+
+      // The same <aside> is a static sidebar on wide screens. Only make it a
+      // popover dialog while the compact layout is active, and hand its role
+      // back to the surrounding landmark when it is no longer a drawer.
+      function syncDrawerMode() {
+        if (compactQuery.matches) {
+          if (!sidebar.hasAttribute('popover')) {
+            sidebar.setAttribute('popover', 'manual');
+            sidebar.setAttribute('role', 'dialog');
+          }
+          return;
+        }
+
+        if (sidebar.matches(':popover-open')) sidebar.hidePopover();
+        sidebarOpen = false;
+        sidebar.removeAttribute('popover');
+        sidebar.removeAttribute('role');
+        sidebar.removeAttribute('aria-modal');
+        sidebarToggle.setAttribute('aria-expanded', 'false');
+        sidebarToggle.textContent = 'Blogs';
+        setPageInert(false);
+        document.documentElement.classList.remove('drawer-open');
+      }
+
       function setSidebar(open, { returnFocus = false } = {}) {
+        if (!compactQuery.matches) return;
         sidebarOpen = open;
-        sidebar.classList.toggle('is-open', open);
+
+        if (open) {
+          if (!sidebar.matches(':popover-open')) sidebar.showPopover();
+          sidebar.setAttribute('aria-modal', 'true');
+          setPageInert(true);
+          document.documentElement.classList.add('drawer-open');
+        } else {
+          if (sidebar.matches(':popover-open')) sidebar.hidePopover();
+          sidebar.removeAttribute('aria-modal');
+          setPageInert(false);
+          document.documentElement.classList.remove('drawer-open');
+        }
+
         sidebarToggle.setAttribute('aria-expanded', String(open));
         sidebarToggle.textContent = open ? 'Hide blogs' : 'Blogs';
         if (!open && returnFocus) sidebarToggle.focus();
@@ -1538,11 +1658,28 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         }
       });
 
-      sidebar.addEventListener('keydown', (event) => {
-        if (event.key !== 'Escape' || !sidebarOpen || !compactQuery.matches) return;
+      sidebarClose.addEventListener('click', () => setSidebar(false, { returnFocus: true }));
+
+      // Popovers do not close on their own, so dismiss on Escape and when the
+      // backdrop (any point outside the drawer's box) is clicked.
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || !sidebarOpen) return;
         event.stopPropagation();
         setSidebar(false, { returnFocus: true });
       });
+
+      document.addEventListener('click', (event) => {
+        if (!sidebarOpen || sidebarToggle.contains(event.target)) return;
+        const rect = sidebar.getBoundingClientRect();
+        const inside =
+          event.clientX >= rect.left &&
+          event.clientX <= rect.right &&
+          event.clientY >= rect.top &&
+          event.clientY <= rect.bottom;
+        if (!inside) setSidebar(false, { returnFocus: true });
+      });
+
+      compactQuery.addEventListener('change', syncDrawerMode);
 
       backButton.addEventListener('click', () => showLatest({ push: true, focus: true }));
       window.addEventListener('popstate', () => syncFromUrl({ focus: true }));
@@ -1613,6 +1750,7 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         if (event.persisted) syncFromUrl();
       });
 
+      syncDrawerMode();
       syncFromUrl();
     </script>
   </body>
