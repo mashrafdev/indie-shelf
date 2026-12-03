@@ -80,9 +80,11 @@ const blogIdForPost = (post) =>
   blogIdByKey.get(siteKeyOf(post.feedUrl)) ||
   '';
 
+const blogDirectory = new Map(blogs.map((blog) => [blog.id, blog]));
+
 const initialOf = (value) => (Array.from(String(value || '').trim())[0] || '?').toUpperCase();
 
-const description = `Browse ${blogs.length} personal blogs: the latest posts, plus every blog's complete feed. Refreshed twice daily.`;
+const description = `A calm reading room for ${blogs.length} personal blogs: the latest stories from the independent web, refreshed twice daily.`;
 const canonicalPath = Astro.url.pathname.endsWith('/')
   ? Astro.url.pathname
   : `${Astro.url.pathname}/`;
@@ -116,21 +118,29 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical.href} />
     <Font cssVariable="--font-ibm-plex-mono" preload />
-    <style>
+    <style is:global>
       :root {
         color-scheme: light dark;
-        --bg: light-dark(#f6f7f2, #101612);
-        --surface: light-dark(#ffffff, #19221b);
-        --text: light-dark(#162018, #f3f7f2);
-        --muted: light-dark(#435046, #c8d2c9);
-        --link: light-dark(#0b5b2d, #b0f0c4);
-        --border: light-dark(#68786c, #76867a);
-        --accent-bg: light-dark(#dcefe2, #2b5e3d);
-        --accent-text: light-dark(#123a22, #ffffff);
-        --focus: light-dark(#0b5b2d, #c4ffd5);
-        --image-placeholder: light-dark(#e3e8e1, #29342c);
-        --scrollbar-thumb: light-dark(#68786c, #76867a);
-        --scrollbar-track: light-dark(#e3e8e1, #19221b);
+        --bg: light-dark(#f4f1e7, #11130e);
+        --bg-soft: light-dark(#ebe6d9, #171a14);
+        --surface: light-dark(#fffcf3, #191c15);
+        --surface-raised: light-dark(#ffffff, #20241b);
+        --text: light-dark(#1b1e17, #f2f0e4);
+        --muted: light-dark(#5a6053, #b8bbaa);
+        --faint: light-dark(#828779, #909485);
+        --link: light-dark(#235c40, #a5e7b9);
+        --link-strong: light-dark(#16452e, #c9f7d5);
+        --on-accent: light-dark(#fafffa, #112016);
+        --border: light-dark(#d7d1c1, #353a2c);
+        --border-soft: light-dark(#e7e1d3, #252a20);
+        --accent-bg: light-dark(#e3eddf, #23382a);
+        --accent-text: light-dark(#16402a, #e8fff0);
+        --focus: light-dark(#1e6a45, #b9f4ca);
+        --image-placeholder: light-dark(#e5dfd1, #23271d);
+        --shadow: light-dark(rgb(40 34 20 / 0.13), rgb(0 0 0 / 0.5));
+        --scrollbar-thumb: light-dark(#b8b2a1, #4a5040);
+        --scrollbar-track: light-dark(#ece7da, #171a14);
+        --app-bar-height: 3.5rem;
         accent-color: var(--link);
         scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
         scrollbar-gutter: stable;
@@ -144,11 +154,18 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         background: var(--bg);
         color: var(--text);
         font-family: var(--font-ibm-plex-mono);
-        font-size: 0.875rem;
+        font-size: 0.9rem;
         line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
       }
 
-      a { color: var(--link); }
+      a { color: var(--link); text-underline-offset: 0.16em; }
+
+      button,
+      input { font: inherit; }
+
+      button { color: inherit; }
 
       .visually-hidden:where(:not(:focus-within, :active)) {
         position: absolute !important;
@@ -163,164 +180,277 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
       }
 
       .skip-link {
-        position: absolute;
-        inset-block-start: 0.5rem;
-        inset-inline-start: 0.5rem;
-        z-index: 5;
-        padding: 0.55rem 0.8rem;
-        color: var(--accent-text);
-        background: var(--accent-bg);
-        border: 2px solid currentColor;
-        transform: translateY(-160%);
+        position: fixed;
+        inset-block-start: 0.65rem;
+        inset-inline-start: 0.65rem;
+        z-index: 100;
+        padding: 0.6rem 0.85rem;
+        color: var(--on-accent);
+        background: var(--link);
+        border: 2px solid var(--text);
+        border-radius: 0.45rem;
+        font-size: 0.78rem;
+        transform: translateY(-180%);
       }
 
       .skip-link:focus { transform: translateY(0); }
 
-      .page {
-        max-inline-size: 82rem;
-        margin-inline: auto;
-        padding: clamp(1rem, 0.65rem + 2vw, 2rem);
-      }
-
-      .masthead {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 1rem;
-        padding-block-end: 1rem;
-        border-block-end: 1px solid var(--border);
-      }
-
-      .eyebrow {
-        margin: 0 0 0.15rem;
-        color: var(--muted);
-        font-size: 0.75rem;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-      }
-
-      h1 {
-        margin: 0;
-        font-size: clamp(1.4rem, 1.15rem + 1.5vw, 2rem);
-        font-weight: 500;
-        line-height: 1.25;
-        text-wrap: balance;
-      }
-
-      .subtitle {
-        max-inline-size: 58rem;
-        margin: 0.45rem 0 0;
-        color: var(--muted);
-        font-size: 0.82rem;
-        text-wrap: pretty;
-      }
-
-      button, input { font: inherit; }
-
-      :where(a, button, input):focus-visible {
+      :where(a, button, input, summary):focus-visible {
         outline: 2px solid var(--focus);
         outline-offset: 3px;
       }
 
-      .button {
-        min-block-size: 2.5rem;
-        padding: 0.4rem 0.7rem;
-        border: 1px solid var(--border);
-        border-radius: 0.25rem;
-        background: var(--surface);
+      .eyebrow {
+        margin: 0 0 0.3rem;
+        color: var(--muted);
+        font-size: 0.66rem;
+        letter-spacing: 0.12em;
+        line-height: 1.4;
+        text-transform: uppercase;
+      }
+
+      .eyebrow span { color: var(--faint); }
+
+      /* App bar ------------------------------------------------------------ */
+
+      .app-bar {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 30;
+        background: var(--bg);
+        border-block-end: 1px solid var(--border);
+      }
+
+      @supports (backdrop-filter: blur(10px)) {
+        .app-bar {
+          background: color-mix(in srgb, var(--bg) 88%, transparent);
+          backdrop-filter: blur(16px) saturate(1.2);
+        }
+      }
+
+      .app-bar-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        max-inline-size: 86rem;
+        margin-inline: auto;
+        padding: 0.55rem clamp(1rem, 0.6rem + 2vw, 2rem);
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        min-inline-size: 0;
         color: var(--text);
+        text-decoration: none;
+      }
+
+      .brand-mark {
+        display: grid;
+        flex: 0 0 auto;
+        place-items: center;
+        inline-size: 2.15rem;
+        block-size: 2.15rem;
+        border-radius: 0.55rem;
+        color: var(--bg);
+        background: var(--text);
+        transition: background-color 140ms ease, color 140ms ease;
+      }
+
+      .brand-mark svg { inline-size: 1.15rem; block-size: 1.15rem; }
+
+      .brand:hover .brand-mark {
+        color: var(--on-accent);
+        background: var(--link);
+      }
+
+      .brand-copy {
+        display: flex;
+        flex-direction: column;
+        gap: 0.05rem;
+        min-inline-size: 0;
+        line-height: 1.15;
+      }
+
+      .brand-name {
+        font-size: 0.9rem;
+        font-weight: 500;
+        letter-spacing: -0.015em;
+      }
+
+      .brand-tag {
+        color: var(--muted);
+        font-size: 0.62rem;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      .app-bar-actions {
+        display: flex;
+        flex: 0 0 auto;
+        align-items: center;
+        gap: 0.45rem;
+      }
+
+      .app-status {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.66rem;
+        white-space: nowrap;
+      }
+
+      .app-status-dot {
+        inline-size: 0.42rem;
+        block-size: 0.42rem;
+        border-radius: 50%;
+        background: var(--link);
+        box-shadow: 0 0 0 0.18rem color-mix(in srgb, var(--link) 18%, transparent);
+      }
+
+      /* Buttons ----------------------------------------------------------- */
+
+      .button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.42rem;
+        min-block-size: 2.4rem;
+        padding: 0.4rem 0.8rem;
+        color: var(--text);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 0.5rem;
+        font-size: 0.72rem;
+        font-weight: 500;
+        line-height: 1;
+        text-decoration: none;
         cursor: pointer;
-        font-size: 0.76rem;
+        transition:
+          color 120ms ease,
+          background-color 120ms ease,
+          border-color 120ms ease;
+      }
+
+      .button svg {
+        flex: 0 0 auto;
+        inline-size: 0.95rem;
+        block-size: 0.95rem;
       }
 
       .button:hover {
-        border-color: var(--link);
         color: var(--link);
+        background: var(--surface-raised);
+        border-color: var(--link);
       }
 
-      .masthead-actions {
-        display: flex;
-        flex: 0 0 auto;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: flex-end;
-        gap: 0.5rem;
+      .button-primary {
+        color: var(--on-accent);
+        background: var(--link);
+        border-color: var(--link);
       }
 
-      .theme-toggle { flex: 0 0 auto; }
+      .button-primary:hover {
+        color: var(--on-accent);
+        background: var(--link-strong);
+        border-color: var(--link-strong);
+      }
+
+      .button-icon {
+        inline-size: 2.4rem;
+        padding: 0;
+      }
+
       .sidebar-toggle { display: none; }
-      .sidebar-close { display: none; flex: 0 0 auto; }
 
-      .theme-toggle .label-light { display: none; }
-      .theme-toggle .label-dark { display: inline; }
+      .sidebar-close {
+        display: none;
+        flex: 0 0 auto;
+      }
+
+      .theme-toggle .label-light,
+      .theme-toggle .label-dark {
+        display: none;
+        align-items: center;
+        gap: 0.42rem;
+      }
+
+      .theme-toggle .label-dark { display: inline-flex; }
 
       @media (prefers-color-scheme: dark) {
-        .theme-toggle .label-light { display: inline; }
+        .theme-toggle .label-light { display: inline-flex; }
         .theme-toggle .label-dark { display: none; }
+      }
+
+      /* Page shell -------------------------------------------------------- */
+
+      .page {
+        max-inline-size: 86rem;
+        margin-inline: auto;
+        padding-inline: clamp(1rem, 0.6rem + 2vw, 2rem);
+        padding-block-end: 0.5rem;
       }
 
       .layout {
         display: grid;
-        grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr);
-        gap: clamp(1rem, 0.6rem + 1.2vw, 1.75rem);
+        grid-template-columns: minmax(13.5rem, 17rem) minmax(0, 1fr);
+        gap: clamp(1.5rem, 1rem + 2.5vw, 3.25rem);
         align-items: start;
+        padding-block-start: clamp(1.5rem, 1rem + 2vw, 2.5rem);
       }
 
       .main-content {
         min-inline-size: 0;
-        padding-block-start: 1rem;
+        container: stream / inline-size;
       }
+
+      /* Library sidebar --------------------------------------------------- */
 
       .sidebar {
         position: sticky;
-        inset-block-start: 1rem;
+        inset-block-start: calc(var(--app-bar-height) + 1.25rem);
         display: flex;
         flex-direction: column;
         min-inline-size: 0;
-        max-block-size: calc(100dvh - 2rem);
-        padding: 0.7rem;
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 0.3rem;
+        max-block-size: calc(100dvh - var(--app-bar-height) - 2.5rem);
+        padding-inline-end: 1.15rem;
+        border-inline-end: 1px solid var(--border);
       }
 
       .sidebar-head {
         display: flex;
         align-items: baseline;
-        justify-content: space-between;
         gap: 0.5rem;
-        padding: 0.1rem 0.2rem 0.5rem;
-        border-block-end: 1px solid var(--border);
+        padding: 0 0.15rem 0.65rem;
       }
 
       .sidebar-head h2 {
         margin: 0;
-        font-size: 0.85rem;
+        font-size: 0.7rem;
         font-weight: 500;
-        line-height: 1.3;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
       }
 
       .sidebar-count {
-        margin: 0;
+        margin: 0 0 0 auto;
         color: var(--muted);
-        font-size: 0.7rem;
+        font-size: 0.65rem;
         white-space: nowrap;
       }
 
-      .sidebar-search { padding-block: 0.55rem; }
-
-      .sidebar-search input[type='search'] {
-        inline-size: 100%;
-        min-block-size: 2.4rem;
-        padding: 0.35rem 0.5rem;
-      }
+      .sidebar-search { padding-block-end: 0.55rem; }
 
       .sidebar-legend {
-        margin: 0 0 0.5rem;
-        padding-inline: 0.2rem;
-        color: var(--muted);
-        font-size: 0.66rem;
-        line-height: 1.35;
+        margin: 0 0 0.55rem;
+        padding-inline: 0.15rem;
+        color: var(--faint);
+        font-size: 0.62rem;
+        line-height: 1.45;
       }
 
       .blog-nav {
@@ -329,9 +459,13 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         overflow-y: auto;
         overscroll-behavior: contain;
         scrollbar-gutter: stable;
+        padding-block-end: 0.5rem;
       }
 
       .blog-list {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
         margin: 0;
         padding: 0;
         list-style: none;
@@ -340,36 +474,65 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
       .blog-list li[hidden] { display: none; }
 
       .blog-link {
+        position: relative;
         display: flex;
         align-items: flex-start;
-        gap: 0.45rem;
-        min-block-size: 2rem;
-        padding: 0.3rem 0.4rem;
+        gap: 0.5rem;
+        min-block-size: 2.25rem;
+        padding: 0.42rem 0.5rem;
         color: var(--text);
-        border-radius: 0.2rem;
-        font-size: 0.78rem;
+        border-radius: 0.45rem;
+        font-size: 0.75rem;
         line-height: 1.35;
         text-decoration: none;
         overflow-wrap: anywhere;
+        transition: background-color 120ms ease, color 120ms ease;
       }
+
+      .blog-link::before {
+        position: absolute;
+        inset-block: 0.55rem;
+        inset-inline-start: 0;
+        inline-size: 3px;
+        border-radius: 0 3px 3px 0;
+        background: transparent;
+        content: '';
+      }
+
+      .blog-link:hover {
+        color: var(--link);
+        background: var(--bg-soft);
+      }
+
+      .blog-link:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: -2px;
+      }
+
+      .blog-link[aria-current='true'] {
+        color: var(--accent-text);
+        background: var(--accent-bg);
+      }
+
+      .blog-link[aria-current='true']::before { background: var(--link); }
 
       .blog-icon-wrap {
         position: relative;
         display: grid;
         flex: 0 0 auto;
         place-items: center;
-        inline-size: 1.15rem;
-        block-size: 1.15rem;
-        margin-block-start: 0.1rem;
+        inline-size: 1.3rem;
+        block-size: 1.3rem;
+        margin-block-start: 0.02rem;
         overflow: hidden;
         color: var(--accent-text);
         background: var(--accent-bg);
-        border-radius: 0.2rem;
+        border-radius: 0.3rem;
       }
 
       .blog-initial {
         grid-area: 1 / 1;
-        font-size: 0.62rem;
+        font-size: 0.56rem;
         font-weight: 600;
         line-height: 1;
       }
@@ -389,8 +552,22 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         display: flex;
         flex: 1 1 auto;
         flex-direction: column;
-        gap: 0.05rem;
+        gap: 0.06rem;
         min-inline-size: 0;
+      }
+
+      .blog-name { min-inline-size: 0; }
+
+      .blog-host {
+        color: var(--muted);
+        font-size: 0.62rem;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+      }
+
+      .blog-link[aria-current='true'] .blog-host {
+        color: inherit;
+        opacity: 0.78;
       }
 
       .blog-today {
@@ -398,138 +575,114 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         align-self: flex-start;
         margin-block-start: 0.12rem;
         margin-inline-start: auto;
-        padding: 0.05rem 0.35rem;
+        padding: 0.04rem 0.34rem;
         color: var(--accent-text);
-        background: var(--accent-bg);
+        background: color-mix(in srgb, var(--accent-bg) 82%, transparent);
         border-radius: 999px;
-        font-size: 0.62rem;
+        font-size: 0.56rem;
         font-weight: 600;
-        line-height: 1.45;
+        line-height: 1.5;
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
       }
 
       .blog-link[aria-current='true'] .blog-today {
-        background: color-mix(in srgb, var(--accent-text) 14%, transparent);
-      }
-
-      .blog-link:hover {
-        color: var(--link);
-        background: color-mix(in srgb, var(--accent-bg) 45%, transparent);
-      }
-
-      .blog-link:focus-visible {
-        outline: 2px solid var(--focus);
-        outline-offset: -2px;
-      }
-
-      .blog-link[aria-current='true'] {
-        color: var(--accent-text);
-        background: var(--accent-bg);
-      }
-
-      .blog-name { min-inline-size: 0; }
-
-      .blog-host {
-        color: var(--muted);
-        font-size: 0.68rem;
-        overflow-wrap: anywhere;
-      }
-
-      .blog-link[aria-current='true'] .blog-host {
-        color: inherit;
-        opacity: 0.82;
+        background: color-mix(in srgb, var(--accent-text) 15%, transparent);
       }
 
       .sidebar-empty {
         margin: 0.4rem;
         color: var(--muted);
-        font-size: 0.75rem;
+        font-size: 0.72rem;
       }
 
-      .blog-view { min-inline-size: 0; }
-      .blog-view[hidden],
-      .latest-view[hidden] { display: none; }
+      /* Search fields ----------------------------------------------------- */
 
-      .detail-toolbar { margin-block-end: 0.85rem; }
-
-      .back-button {
-        display: inline-flex;
+      .search-field {
+        position: relative;
+        display: flex;
         align-items: center;
-        gap: 0.25rem;
+        min-inline-size: 0;
       }
 
-      .blog-detail-header {
-        padding-block-end: 0.8rem;
-        border-block-end: 1px solid var(--border);
+      .search-field > svg {
+        position: absolute;
+        inset-block-start: 50%;
+        inset-inline-start: 0.72rem;
+        inline-size: 0.9rem;
+        block-size: 0.9rem;
+        color: var(--faint);
+        pointer-events: none;
+        transform: translateY(-50%);
       }
 
-      .blog-detail-header h2 {
+      .search-field input[type='search'] {
+        inline-size: 100%;
+        min-block-size: 2.7rem;
+        padding: 0.45rem 0.8rem 0.45rem 2.25rem;
+        color: var(--text);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 0.55rem;
+      }
+
+      .search-field input[type='search']:hover { border-color: var(--link); }
+
+      .search-field input[type='search']::placeholder {
+        color: var(--faint);
+        opacity: 1;
+      }
+
+      .search-field-compact input[type='search'] {
+        min-block-size: 2.35rem;
+        padding-block: 0.35rem;
+        font-size: 0.74rem;
+      }
+
+      /* Reading stream ---------------------------------------------------- */
+
+      .stream-head {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 1.25rem;
+        margin-block-end: 1rem;
+      }
+
+      .stream-head h1 {
         margin: 0;
-        font-size: clamp(1.15rem, 1rem + 1vw, 1.5rem);
+        font-size: clamp(1.5rem, 1.2rem + 1.5vw, 2.1rem);
         font-weight: 500;
-        line-height: 1.3;
+        letter-spacing: -0.025em;
+        line-height: 1.1;
         text-wrap: balance;
-        overflow-wrap: anywhere;
       }
 
-      .blog-detail-header h2:focus-visible {
+      .stream-head h1:focus-visible {
         outline: 2px solid var(--focus);
         outline-offset: 4px;
       }
 
-      .blog-detail-meta {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.25rem 0.45rem;
-        margin: 0.35rem 0 0;
+      .stream-sub {
+        max-inline-size: 42rem;
+        margin: 0.45rem 0 0;
         color: var(--muted);
         font-size: 0.76rem;
+        line-height: 1.55;
+        text-wrap: pretty;
       }
 
-      .blog-detail-meta > span { min-inline-size: 0; }
-
-      .blog-detail-meta a {
-        color: var(--link);
-        text-underline-offset: 0.16em;
-      }
-
-      .blog-feed-url { overflow-wrap: anywhere; }
-
-      .blog-status-row {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.6rem;
-        min-block-size: 1.8rem;
-      }
-
-      .blog-status-row .count { margin: 0; }
-
-      .feed-progress {
-        inline-size: 6rem;
-        block-size: 0.4rem;
-        accent-color: var(--link);
-      }
-
-      .latest-heading {
-        margin: 0 0 0.6rem;
+      .stream-stamp {
+        flex: 0 0 auto;
+        margin: 0 0 0.2rem;
         color: var(--muted);
-        font-size: 0.75rem;
-        font-weight: 500;
-        letter-spacing: 0.08em;
-        line-height: 1.3;
-        text-transform: uppercase;
-      }
-
-      .latest-heading:focus-visible {
-        outline: 2px solid var(--focus);
-        outline-offset: 3px;
+        font-size: 0.66rem;
+        white-space: nowrap;
       }
 
       .filter-panel {
         display: block;
-        margin-block-end: 1rem;
+        margin-block-end: 0.9rem;
       }
 
       .controls {
@@ -548,30 +701,29 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         white-space: nowrap;
       }
 
-      input[type='search'] {
-        inline-size: min(100%, 32rem);
-        min-block-size: 2.75rem;
-        padding: 0.55rem 0.75rem;
-        color: var(--text);
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 0.25rem;
+      .controls .search-field {
+        flex: 1 1 22rem;
+        max-inline-size: 42rem;
       }
 
-      input[type='search']:hover { border-color: var(--link); }
-      input[type='search']::placeholder { color: var(--muted); opacity: 1; }
+      .controls .count { margin-inline-start: auto; }
 
-      .count { color: var(--muted); font-size: 0.8rem; }
-
-      .clear-search {
-        display: none;
-        min-block-size: 2.75rem;
+      .count {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.7rem;
+        font-variant-numeric: tabular-nums;
       }
+
+      .clear-search { display: none; }
 
       .clear-search:not([hidden]) {
         display: inline-flex;
         align-items: center;
       }
+
+      .latest-view[hidden],
+      .blog-view[hidden] { display: none; }
 
       .list {
         display: flex;
@@ -582,49 +734,46 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         border-block-start: 1px solid var(--border);
       }
 
-      .row { position: relative; }
-
-      .row-inner {
-        display: flex;
-        align-items: flex-start;
-        gap: 0.9rem;
-        padding: 0.7rem 0.55rem;
+      .row {
+        position: relative;
         border-block-end: 1px solid var(--border);
+        transition: background-color 140ms ease;
       }
 
       .row[hidden]:not([hidden='until-found' i]) { display: none; }
 
-      .row img {
-        flex: 0 0 3.25rem;
-        inline-size: 3.25rem;
-        block-size: 3.25rem;
-        aspect-ratio: 1;
-        object-fit: cover;
-        border: 1px solid var(--border);
-        border-radius: 0.2rem;
-        background: var(--image-placeholder);
-        margin-block-start: 0.1rem;
+      .row-inner {
+        display: flex;
+        align-items: flex-start;
+        gap: 1rem;
+        padding: 1rem 0.55rem;
       }
 
-      .row .body { min-inline-size: 0; }
+      @media (hover: hover) {
+        .row:hover { background: color-mix(in srgb, var(--surface) 72%, transparent); }
+      }
+
+      .row .body {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-inline-size: 0;
+      }
 
       .row h2,
       .row h3 {
         margin: 0;
-        font-size: 0.88rem;
+        font-size: 1rem;
         font-weight: 500;
-        line-height: 1.5;
+        letter-spacing: -0.012em;
+        line-height: 1.42;
         overflow-wrap: anywhere;
+        text-wrap: balance;
       }
 
       .row a.title {
         color: var(--text);
         text-decoration: none;
-        text-decoration-thickness: 1px;
-        text-underline-offset: 0.18em;
-        /* Grow the touch target to 24px without moving the text or overlapping
-           the site link below (the padding extends up into the row gap). */
-        padding-block: 0.55rem 0;
       }
 
       .row a.title::after {
@@ -633,80 +782,217 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         content: '';
       }
 
-      .row a.title:hover { color: var(--link); text-decoration: underline; }
+      .row a.title:hover { color: var(--link); }
       .row a.title:focus-visible { outline: none; }
-      .row:has(a.title:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+      .row:has(a.title:focus-visible) {
+        outline: 2px solid var(--focus);
+        outline-offset: -2px;
+      }
 
       .row .meta {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0.3rem 0.45rem;
-        margin: 0.1rem 0 0;
+        gap: 0.3rem 0.5rem;
+        margin: 0.35rem 0 0;
         color: var(--muted);
-        font-size: 0.75rem;
+        font-size: 0.68rem;
+        line-height: 1.4;
       }
 
       .row .meta a {
         position: relative;
         z-index: 1;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.38rem;
+        min-inline-size: 0;
         color: var(--link);
-        text-decoration: underline;
-        text-underline-offset: 0.16em;
-        /* Reach 24px tall; extend downward only so it cannot cover the title
-           link, and cancel the extra depth so row spacing stays unchanged. */
-        padding-block: 0 0.35rem;
-        margin-block-end: -0.35rem;
+        text-decoration: none;
+      }
+
+      .row .meta a:hover { text-decoration: underline; }
+
+      .row-avatar {
+        position: relative;
+        display: grid;
+        flex: 0 0 auto;
+        place-items: center;
+        inline-size: 1.05rem;
+        block-size: 1.05rem;
+        overflow: hidden;
+        border-radius: 0.24rem;
+        color: var(--accent-text);
+        background: var(--accent-bg);
+      }
+
+      .row-avatar-initial {
+        grid-area: 1 / 1;
+        font-size: 0.48rem;
+        font-weight: 600;
+        line-height: 1;
+      }
+
+      .row-avatar-img {
+        position: relative;
+        z-index: 1;
+        grid-area: 1 / 1;
+        inline-size: 100%;
+        block-size: 100%;
+        background: var(--surface);
+        object-fit: contain;
+      }
+
+      .row-source-name {
+        overflow: hidden;
+        max-inline-size: 34ch;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
 
       .row .desc {
         display: -webkit-box;
         overflow: hidden;
-        margin: 0.2rem 0 0;
+        margin: 0.3rem 0 0;
         color: var(--muted);
         font-size: 0.76rem;
-        line-height: 1.5;
+        line-height: 1.55;
         -webkit-box-orient: vertical;
-        -webkit-line-clamp: 1;
-        line-clamp: 1;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
         overflow-wrap: anywhere;
       }
 
-      .blog-view .row .desc {
-        -webkit-line-clamp: 2;
-        line-clamp: 2;
+      .row img.thumb {
+        flex: 0 0 4.75rem;
+        inline-size: 4.75rem;
+        block-size: 4.75rem;
+        margin-block-start: 0.1rem;
+        border: 1px solid var(--border);
+        border-radius: 0.5rem;
+        background: var(--image-placeholder);
+        object-fit: cover;
+      }
+
+      .row-arrow {
+        display: grid;
+        flex: 0 0 auto;
+        align-self: center;
+        place-items: center;
+        inline-size: 1.6rem;
+        block-size: 1.6rem;
+        color: var(--faint);
+      }
+
+      .row-arrow svg {
+        inline-size: 0.9rem;
+        block-size: 0.9rem;
+        transition: translate 140ms ease;
+      }
+
+      .row:has(a.title:hover) .row-arrow { color: var(--link); }
+
+      .row:has(a.title:hover) .row-arrow svg {
+        translate: 0.12rem -0.12rem;
       }
 
       .empty-state {
         margin: 0;
-        padding: 1.25rem 0.55rem;
+        padding: 1.4rem 0.55rem;
         color: var(--muted);
         border-block-end: 1px solid var(--border);
       }
 
-      /* Full-article reader: a modal dialog that slides in from the inline-end
-         edge. The browser handles the inert page, focus trap, Escape, and
-         focus restoration; the fallback below handles click-outside on
-         browsers without `closedby`. */
+      /* Blog detail ------------------------------------------------------- */
+
+      .detail-toolbar { margin-block-end: 1rem; }
+
+      .back-button { gap: 0.5rem; }
+
+      .blog-detail-header {
+        padding-block-end: 1rem;
+        border-block-end: 1px solid var(--border);
+      }
+
+      .blog-detail-header h1 {
+        margin: 0;
+        font-size: clamp(1.3rem, 1.05rem + 1.2vw, 1.85rem);
+        font-weight: 500;
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+        overflow-wrap: anywhere;
+        text-wrap: balance;
+      }
+
+      .blog-detail-header h1:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 4px;
+      }
+
+      .blog-detail-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        margin: 0.65rem 0 0;
+        color: var(--muted);
+        font-size: 0.68rem;
+      }
+
+      .blog-detail-meta > span:not([hidden]) {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 0.3rem;
+        max-inline-size: 100%;
+        padding: 0.24rem 0.55rem;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+      }
+
+      .blog-detail-meta a {
+        color: var(--link);
+        text-underline-offset: 0.16em;
+      }
+
+      .blog-feed-url { overflow-wrap: anywhere; }
+
+      .blog-status-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.6rem;
+        min-block-size: 2.2rem;
+        padding-block: 0.55rem;
+      }
+
+      .feed-progress {
+        inline-size: 6rem;
+        block-size: 0.35rem;
+        accent-color: var(--link);
+      }
+
+      /* Reading sheet ----------------------------------------------------- */
+
       .reader {
         position: fixed;
-        inset-block: 0;
-        inset-inline: auto 0;
-        inline-size: min(48rem, 100dvw);
-        block-size: 100dvh;
+        inset-block: 1rem;
+        inset-inline: auto 1rem;
+        inline-size: min(54rem, calc(100dvw - 2rem));
+        block-size: calc(100dvh - 2rem);
         max-inline-size: none;
         max-block-size: none;
         margin: 0;
         padding: 0;
         color: var(--text);
         background: var(--surface);
-        border: 0;
-        border-inline-start: 1px solid var(--border);
-        box-shadow: -1.5rem 0 3rem rgb(0 0 0 / 0.22);
+        border: 1px solid var(--border);
+        border-radius: 0.85rem;
+        box-shadow: 0 1.5rem 4rem var(--shadow);
         overflow: hidden;
-        transform: translateX(100%);
+        transform: translateX(calc(100% + 1rem));
         transition-property: transform, display, overlay;
-        transition-duration: 240ms;
+        transition-duration: 260ms;
         transition-timing-function: ease;
         transition-behavior: allow-discrete;
       }
@@ -722,15 +1008,15 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         overflow: hidden;
         overscroll-behavior: contain;
         transition-property: background-color, display, overlay;
-        transition-duration: 240ms;
+        transition-duration: 260ms;
         transition-timing-function: ease;
         transition-behavior: allow-discrete;
       }
 
-      .reader[open]::backdrop { background-color: rgb(0 0 0 / 0.45); }
+      .reader[open]::backdrop { background-color: rgb(0 0 0 / 0.42); }
 
       @starting-style {
-        .reader[open] { transform: translateX(100%); }
+        .reader[open] { transform: translateX(calc(100% + 1rem)); }
         .reader[open]::backdrop { background-color: transparent; }
       }
 
@@ -749,18 +1035,19 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         align-items: flex-start;
         justify-content: space-between;
         gap: 1rem;
-        padding: 0.9rem clamp(1rem, 0.6rem + 1.6vw, 1.6rem);
-        border-block-end: 1px solid var(--border);
+        padding: 1.1rem clamp(1.1rem, 0.7rem + 2vw, 2rem);
         background: var(--surface);
+        border-block-end: 1px solid var(--border);
       }
 
       .reader-heading { min-inline-size: 0; }
 
       .reader-title {
         margin: 0;
-        font-size: clamp(1.1rem, 0.95rem + 0.8vw, 1.4rem);
+        font-size: clamp(1.2rem, 1rem + 0.9vw, 1.6rem);
         font-weight: 500;
-        line-height: 1.35;
+        letter-spacing: -0.02em;
+        line-height: 1.28;
         text-wrap: balance;
         overflow-wrap: anywhere;
       }
@@ -769,36 +1056,44 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         display: flex;
         flex-wrap: wrap;
         gap: 0.2rem 0.5rem;
-        margin: 0.35rem 0 0;
+        margin: 0.4rem 0 0;
         color: var(--muted);
-        font-size: 0.72rem;
+        font-size: 0.68rem;
       }
 
       .reader-meta:empty { display: none; }
+
+      .reader-meta span + span::before {
+        margin-inline-end: 0.5rem;
+        color: var(--faint);
+        content: '·';
+      }
 
       .reader-close { flex: 0 0 auto; }
 
       .reader-body {
         min-block-size: 0;
-        padding: 1rem clamp(1rem, 0.6rem + 1.6vw, 1.6rem) 2rem;
+        padding: clamp(1.25rem, 1rem + 2vw, 2rem) max(1.25rem, calc((100% - 66ch) / 2)) 2.5rem;
         overflow-y: auto;
         overscroll-behavior: contain;
         scrollbar-gutter: stable;
-        font-size: 0.86rem;
-        line-height: 1.7;
+        font-size: clamp(0.95rem, 0.9rem + 0.15vw, 1.05rem);
+        line-height: 1.8;
         overflow-wrap: anywhere;
+        text-wrap: pretty;
       }
 
       .reader-body :where(h1, h2, h3, h4, h5, h6) {
-        margin: 1.6em 0 0.45em;
+        margin: 1.5em 0 0.45em;
         font-weight: 500;
-        line-height: 1.35;
+        letter-spacing: -0.015em;
+        line-height: 1.3;
         text-wrap: balance;
       }
 
-      .reader-body h1 { font-size: clamp(1.3rem, 1.1rem + 1vw, 1.7rem); }
-      .reader-body h2 { font-size: clamp(1.15rem, 1rem + 0.8vw, 1.4rem); }
-      .reader-body h3 { font-size: 1.05rem; }
+      .reader-body h1 { font-size: clamp(1.35rem, 1.1rem + 1vw, 1.8rem); }
+      .reader-body h2 { font-size: clamp(1.2rem, 1rem + 0.8vw, 1.5rem); }
+      .reader-body h3 { font-size: 1.1rem; }
       .reader-body h4,
       .reader-body h5,
       .reader-body h6 { font-size: 1rem; }
@@ -806,63 +1101,60 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
       .reader-body > :first-child { margin-block-start: 0; }
 
       .reader-body :where(p, ul, ol, dl, blockquote, pre, figure, table) {
-        margin-block: 0 1em;
+        margin-block: 0 1.1em;
       }
 
       .reader-body :where(ul, ol) { padding-inline-start: 1.4rem; }
-      .reader-body li + li { margin-block-start: 0.25em; }
+      .reader-body li + li { margin-block-start: 0.3em; }
 
-      .reader-body a {
-        text-underline-offset: 0.16em;
-        overflow-wrap: anywhere;
-      }
+      .reader-body a { overflow-wrap: anywhere; }
 
       .reader-body img {
         display: block;
         max-inline-size: 100%;
         block-size: auto;
-        margin-block: 1em;
-        border-radius: 0.2rem;
+        margin-block: 1.2em;
+        border-radius: 0.45rem;
       }
 
       .reader-body figure img { margin-block: 0; }
 
       .reader-body figcaption {
-        margin-block-start: 0.35rem;
+        margin-block-start: 0.4rem;
         color: var(--muted);
-        font-size: 0.72rem;
+        font-size: 0.7rem;
         line-height: 1.5;
       }
 
       .reader-body blockquote {
-        padding-inline-start: 0.9rem;
-        border-inline-start: 3px solid var(--accent-bg);
+        padding-inline-start: 1rem;
         color: var(--muted);
+        border-inline-start: 3px solid var(--accent-bg);
       }
 
       .reader-body pre {
         max-inline-size: 100%;
-        padding: 0.8rem;
+        padding: 0.85rem;
         overflow-x: auto;
-        background: var(--bg);
+        background: var(--bg-soft);
         border: 1px solid var(--border);
-        border-radius: 0.25rem;
+        border-radius: 0.45rem;
         font-size: 0.78rem;
-        line-height: 1.55;
+        line-height: 1.6;
       }
 
       .reader-body code { font-family: inherit; }
 
       .reader-body :not(pre) > code {
-        padding: 0.05rem 0.25rem;
-        background: var(--bg);
-        border: 1px solid var(--border);
-        border-radius: 0.2rem;
+        padding: 0.05rem 0.28rem;
+        background: var(--bg-soft);
+        border: 1px solid var(--border-soft);
+        border-radius: 0.25rem;
         font-size: 0.92em;
       }
 
       .reader-body hr {
-        margin-block: 1.5rem;
+        margin-block: 1.75rem;
         border: 0;
         border-block-start: 1px solid var(--border);
       }
@@ -876,104 +1168,133 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
       }
 
       .reader-body :where(th, td) {
-        padding: 0.35rem 0.5rem;
+        padding: 0.4rem 0.55rem;
         border: 1px solid var(--border);
         text-align: start;
       }
 
-      .reader-body th { background: var(--bg); font-weight: 500; }
+      .reader-body th {
+        background: var(--bg-soft);
+        font-weight: 500;
+      }
 
       .reader-state {
         display: grid;
-        gap: 0.5rem;
+        gap: 0.55rem;
         margin: 0;
-        padding: 1.25rem 0;
+        padding: 1.5rem 0;
         color: var(--muted);
       }
 
-      .reader-state strong { color: var(--text); font-weight: 500; }
+      .reader-state strong {
+        color: var(--text);
+        font-weight: 500;
+      }
+
       .reader-state p { margin: 0; }
 
       .reader-foot {
         display: flex;
-        justify-content: flex-end;
-        gap: 0.5rem;
-        padding: 0.7rem clamp(1rem, 0.6rem + 1.6vw, 1.6rem);
-        border-block-start: 1px solid var(--border);
-        background: var(--surface);
-      }
-
-      .reader-original {
-        display: inline-flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 0.35rem;
-        text-decoration: none;
+        justify-content: space-between;
+        gap: 0.6rem 1rem;
+        padding: 0.8rem clamp(1.1rem, 0.7rem + 2vw, 2rem);
+        background: var(--surface);
+        border-block-start: 1px solid var(--border);
       }
 
-      @media (max-width: 40em) {
-        .reader {
-          inline-size: 100dvw;
-          border-inline-start: 0;
-        }
+      .reader-foot-note {
+        margin: 0;
+        color: var(--faint);
+        font-size: 0.64rem;
       }
 
-      /* Reduced motion keeps a short cross-fade but drops the slide and the
-         moving panel, as the top-layer animation guidance recommends. */
-      @media (prefers-reduced-motion: reduce) {
-        .reader {
-          opacity: 0;
-          transform: none;
-          transition-property: opacity, display, overlay;
-          transition-duration: 0.1s;
-        }
+      .reader-original { gap: 0.45rem; }
 
-        .reader[open] {
-          opacity: 1;
-          transform: none;
-
-          @starting-style { opacity: 0; }
-        }
-
-        .reader::backdrop { transition-duration: 0.1s; }
-      }
+      /* Footer ------------------------------------------------------------ */
 
       footer.site-footer {
-        margin-block: 1.5rem 0.5rem;
-        padding-block-start: 0.8rem;
-        border-block-start: 1px solid var(--border);
+        margin-block-start: clamp(2rem, 1.5rem + 2vw, 3rem);
+        padding-block: 1.25rem 1.75rem;
         color: var(--muted);
-        font-size: 0.74rem;
+        border-block-start: 1px solid var(--border);
+        font-size: 0.68rem;
       }
 
-      footer.site-footer p { margin: 0; }
-      footer.site-footer a { text-underline-offset: 0.16em; }
+      .footer-inner {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.6rem 2.5rem;
+      }
+
+      .footer-inner p { margin: 0; }
+
+      .footer-brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        color: var(--text);
+        font-weight: 500;
+      }
+
+      .footer-mark {
+        display: grid;
+        place-items: center;
+        inline-size: 1.15rem;
+        block-size: 1.15rem;
+        color: var(--bg);
+        background: var(--text);
+        border-radius: 0.25rem;
+        font-size: 0.52rem;
+        font-weight: 600;
+      }
+
+      .footer-note {
+        max-inline-size: 34rem;
+        margin-block-start: 0.25rem;
+        line-height: 1.55;
+      }
+
+      .footer-credit {
+        color: var(--faint);
+        line-height: 1.6;
+        text-align: end;
+      }
+
+      .footer-credit a { text-underline-offset: 0.16em; }
+
+      /* Compact layout and drawer ----------------------------------------- */
 
       @media (max-width: 64em) {
-        .masthead { flex-wrap: wrap; }
         .layout { display: block; }
+
         .sidebar {
           position: static;
           max-block-size: min(70dvh, 34rem);
           margin-block-end: 1rem;
+          padding-inline-end: 0;
+          border-inline-end: 0;
         }
+
         .js .sidebar { display: none; }
 
-        /* On small screens the sidebar becomes a modal drawer that slides in
-           from the inline-start edge instead of pushing the content down. */
         .js .sidebar[popover] {
           position: fixed;
           inset: 0 auto 0 0;
-          z-index: 10;
-          inline-size: min(22rem, 85dvw);
-          block-size: 100svh;
+          z-index: 40;
+          inline-size: min(22rem, 88dvw);
+          block-size: 100dvh;
           max-block-size: none;
           margin: 0;
-          padding: 0.85rem;
+          padding: 1rem;
           background: var(--surface);
           border: 0;
           border-inline-end: 1px solid var(--border);
           border-radius: 0;
-          box-shadow: 0 0 2rem rgb(0 0 0 / 0.35);
+          box-shadow: 0 0 2.5rem rgb(0 0 0 / 0.35);
           overflow: hidden;
           overscroll-behavior: contain;
           transform: translateX(-100%);
@@ -985,7 +1306,7 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         }
 
         .js .sidebar[popover]::backdrop {
-          background: rgb(0 0 0 / 0.45);
+          background: rgb(0 0 0 / 0.42);
           opacity: 0;
         }
 
@@ -998,14 +1319,9 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
           align-items: center;
           justify-content: center;
           min-block-size: 2.25rem;
-          padding: 0.2rem 0.55rem;
-          line-height: 1;
         }
 
-        .sidebar-toggle {
-          display: inline-flex;
-          align-items: center;
-        }
+        .sidebar-toggle { display: inline-flex; }
         .no-js .sidebar-toggle { display: none; }
       }
 
@@ -1032,8 +1348,111 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         }
       }
 
-      @media (hover: hover) {
-        .row-inner:hover { background-color: var(--surface); }
+      @media (max-width: 56em) {
+        .app-status { display: none; }
+      }
+
+      @media (max-width: 40em) {
+        .app-bar-inner {
+          gap: 0.6rem;
+          padding-block: 0.5rem;
+        }
+
+        .brand-tag { display: none; }
+
+        .page { padding-inline: 0.85rem; }
+
+        .layout { padding-block-start: 1.25rem; }
+
+        .stream-head {
+          align-items: flex-start;
+          margin-block-end: 0.8rem;
+        }
+
+        .stream-head h1 { font-size: 1.55rem; }
+        .stream-stamp { display: none; }
+
+        .theme-toggle .label-text {
+          position: absolute;
+          inline-size: 1px;
+          block-size: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+          white-space: nowrap;
+        }
+
+        .theme-toggle { padding-inline: 0.65rem; }
+
+        .controls { gap: 0.5rem; }
+
+        .controls .search-field {
+          flex: 1 1 100%;
+          max-inline-size: none;
+        }
+
+        .controls .count { margin-inline-start: 0; }
+
+        .clear-search { margin-inline-start: auto; }
+
+        .row-inner {
+          gap: 0.65rem;
+          padding: 0.85rem 0.25rem;
+        }
+
+        .row h2,
+        .row h3 { font-size: 0.96rem; }
+
+        .row img.thumb {
+          flex-basis: 3.8rem;
+          inline-size: 3.8rem;
+          block-size: 3.8rem;
+        }
+
+        .row-arrow { display: none; }
+
+        .footer-credit {
+          text-align: start;
+        }
+
+        .reader {
+          inset: 0;
+          inline-size: 100dvw;
+          block-size: 100dvh;
+          border: 0;
+          border-radius: 0;
+        }
+
+        .reader-foot-note { display: none; }
+      }
+
+      @media (max-width: 30em) {
+        .sidebar-toggle { padding-inline: 0.6rem; }
+
+        .row .desc {
+          -webkit-line-clamp: 2;
+          line-clamp: 2;
+        }
+
+        .blog-detail-meta > span:not([hidden]) {
+          border-radius: 0.45rem;
+        }
+      }
+
+      @container stream (max-width: 32rem) {
+        .row-inner {
+          gap: 0.65rem;
+          padding: 0.85rem 0.25rem;
+        }
+
+        .row img.thumb {
+          flex-basis: 3.8rem;
+          inline-size: 3.8rem;
+          block-size: 3.8rem;
+        }
+
+        .row-arrow { display: none; }
+
+        .row-source-name { max-inline-size: 24ch; }
       }
 
       @media (pointer: coarse) {
@@ -1041,42 +1460,51 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
           min-block-size: 2.75rem;
           min-inline-size: 2.75rem;
         }
+
         .blog-link {
           min-block-size: 2.75rem;
-          padding-block: 0.45rem;
+          padding-block: 0.5rem;
         }
-        .sidebar-search input[type='search'] { min-block-size: 2.75rem; }
+
+        .search-field-compact input[type='search'] { min-block-size: 2.75rem; }
       }
 
-      @media (max-width: 34em) {
-        .masthead { gap: 0.5rem; }
-        .masthead-actions { gap: 0.35rem; }
-        .button { padding-inline: 0.5rem; }
-        .sidebar { max-block-size: 60dvh; }
-        .row-inner { gap: 0.65rem; padding-inline: 0.2rem; }
-        .row img { flex-basis: 2.75rem; inline-size: 2.75rem; block-size: 2.75rem; }
-        .row h2,
-        .row h3 { font-size: 0.8rem; }
-        .row .meta { font-size: 0.75rem; }
-      }
+      @media (prefers-reduced-motion: reduce) {
+        .reader {
+          opacity: 0;
+          transform: none;
+          transition-property: opacity, display, overlay;
+          transition-duration: 0.1s;
+        }
 
-      @media (prefers-reduced-motion: no-preference) {
-        .button { transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease; }
-        .row { transition: background-color 120ms ease; }
-        .blog-link { transition: background-color 120ms ease, color 120ms ease; }
-        .skip-link { transition: transform 120ms ease; }
+        .reader[open] {
+          opacity: 1;
+          transform: none;
+
+          @starting-style { opacity: 0; }
+        }
+
+        .reader::backdrop { transition-duration: 0.1s; }
       }
 
       @media (prefers-contrast: more) {
         :root {
           --border: light-dark(#000000, #ffffff);
           --muted: light-dark(#1a1a1a, #f0f0f0);
+          --faint: light-dark(#333333, #dddddd);
         }
       }
 
       @media (forced-colors: active) {
         :where(a, button, input):focus-visible,
         .row:has(a.title:focus-visible) { outline-color: Highlight; }
+
+        .brand-mark,
+        .blog-icon-wrap,
+        .row-avatar,
+        .footer-mark {
+          forced-color-adjust: none;
+        }
       }
     </style>
     <style is:global>
@@ -1094,11 +1522,11 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
       }
 
       :root:has(> head > meta[name='color-scheme'][content='light']) .theme-toggle .label-dark {
-        display: inline;
+        display: inline-flex;
       }
 
       :root:has(> head > meta[name='color-scheme'][content='dark']) .theme-toggle .label-light {
-        display: inline;
+        display: inline-flex;
       }
 
       :root:has(> head > meta[name='color-scheme'][content='dark']) .theme-toggle .label-dark {
@@ -1120,19 +1548,30 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
     </style>
   </head>
   <body>
-    <a class="skip-link" href="#main-content">Skip to posts</a>
-    <div class="page">
-      <header class="masthead">
-        <div>
-          <p class="eyebrow"><span aria-hidden="true">//</span> independent web <span aria-hidden="true">·</span> reader view</p>
-          <h1>Webring Daily</h1>
-          <p class="subtitle">
-            The latest post from each blog, grouped by site. Choose a blog to read its full feed.
-            Refreshed twice daily.{' '}
-            {generatedLabel && <>Updated {generatedLabel}.</>}
-          </p>
-        </div>
-        <div class="masthead-actions">
+    <a class="skip-link" href="#main-content">Skip to the reading list</a>
+
+    <header class="app-bar">
+      <div class="app-bar-inner">
+        <a class="brand" href={canonicalPath} aria-label="Webring Daily home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 6.5C10.5 5 8 4 4 4v14c4 0 6.5 1 8 2.5 1.5-1.5 4-2.5 8-2.5V4c-4 0-6.5 1-8 2.5Z"></path>
+              <path d="M12 6.5V20"></path>
+            </svg>
+          </span>
+          <span class="brand-copy">
+            <span class="brand-name">Webring Daily</span>
+            <span class="brand-tag">Independent web reader</span>
+          </span>
+        </a>
+
+        <div class="app-bar-actions">
+          {generatedLabel && (
+            <p class="app-status">
+              <span class="app-status-dot" aria-hidden="true"></span>
+              Updated {generatedLabel}
+            </p>
+          )}
           <button
             class="button sidebar-toggle"
             id="sidebar-toggle"
@@ -1140,38 +1579,66 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
             aria-controls="blog-sidebar"
             aria-expanded="false"
           >
-            Blogs
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16"></path>
+            </svg>
+            <span class="sidebar-toggle-text">Blogs</span>
           </button>
-          <button class="button theme-toggle" id="theme-toggle" type="button"><span class="label-light">Use light</span><span class="label-dark">Use dark</span></button>
+          <button class="button theme-toggle" id="theme-toggle" type="button">
+            <span class="label-light">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+              </svg>
+              <span class="label-text">Use light</span>
+            </span>
+            <span class="label-dark">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 14.5A7.5 7.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"></path>
+              </svg>
+              <span class="label-text">Use dark</span>
+            </span>
+          </button>
         </div>
-      </header>
+      </div>
+    </header>
 
+    <div class="page">
       <div class="layout">
         <aside class="sidebar" id="blog-sidebar" aria-labelledby="blogs-heading">
           <div class="sidebar-head">
             <h2 id="blogs-heading">Blogs</h2>
             <p class="sidebar-count" id="blog-count" role="status" aria-atomic="true">{blogs.length} blogs</p>
-            <button class="button sidebar-close" id="sidebar-close" type="button" aria-label="Close blogs">
-              <span aria-hidden="true">✕</span>
+            <button class="button button-icon sidebar-close" id="sidebar-close" type="button" aria-label="Close blogs">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                <path d="m6 6 12 12M18 6 6 18"></path>
+              </svg>
             </button>
           </div>
+
           <div class="sidebar-search">
             <label class="visually-hidden" for="blog-filter">Filter blogs by name or site</label>
-            <input
-              id="blog-filter"
-              type="search"
-              placeholder="Filter blogs…"
-              autocomplete="off"
-              autocapitalize="off"
-              autocorrect="off"
-              spellcheck="false"
-              enterkeyhint="search"
-              aria-controls="blog-list"
-            />
+            <div class="search-field search-field-compact">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="6"></circle>
+                <path d="m16 16 4 4"></path>
+              </svg>
+              <input
+                id="blog-filter"
+                type="search"
+                placeholder="Filter blogs…"
+                autocomplete="off"
+                autocapitalize="off"
+                autocorrect="off"
+                spellcheck="false"
+                enterkeyhint="search"
+                aria-controls="blog-list"
+              />
+            </div>
           </div>
-          <p class="sidebar-legend">
-            Blogs are ordered by newest post. A badge counts posts published today (UTC).
-          </p>
+
+          <p class="sidebar-legend">Newest first. Badges count posts published today (UTC).</p>
+
           <nav class="blog-nav" aria-label="All blogs">
             <ul class="blog-list" id="blog-list" role="list">
               {
@@ -1210,7 +1677,7 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
                           aria-label={`${blog.todayCount} post${blog.todayCount === 1 ? '' : 's'} published today (UTC)`}
                           title={`${blog.todayCount} post${blog.todayCount === 1 ? '' : 's'} published today (UTC)`}
                         >
-                          {blog.todayCount} today
+                          {blog.todayCount}
                         </span>
                       )}
                     </a>
@@ -1220,6 +1687,7 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
             </ul>
             <p class="sidebar-empty" id="blog-list-empty" hidden>No blogs match that filter.</p>
           </nav>
+
           <noscript>
             <p class="sidebar-empty">JavaScript is off, so blog feeds cannot open here. The latest posts below are still available.</p>
           </noscript>
@@ -1229,12 +1697,17 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
           <section class="blog-view" id="blog-view" aria-labelledby="blog-title" hidden>
             <div class="detail-toolbar">
               <button class="button back-button" id="back-to-latest" type="button">
-                <span aria-hidden="true">←</span> All latest posts
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M19 12H5"></path>
+                  <path d="m11 6-6 6 6 6"></path>
+                </svg>
+                All latest posts
               </button>
             </div>
 
             <header class="blog-detail-header">
-              <h2 id="blog-title" tabindex="-1">Blog</h2>
+              <p class="eyebrow"><span aria-hidden="true">//</span> Blog feed</p>
+              <h1 id="blog-title" tabindex="-1">Blog</h1>
               <p class="blog-detail-meta" id="blog-detail-meta">
                 <span id="blog-site-part" hidden>Site: <a id="blog-site-link"></a></span>
                 <span id="blog-feed-part" hidden>Feed: <a class="blog-feed-url" id="blog-feed-link"></a></span>
@@ -1255,24 +1728,42 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
           </section>
 
           <section class="latest-view" id="latest-view" aria-labelledby="latest-heading">
-            <h2 class="latest-heading" id="latest-heading" tabindex="-1">Latest posts</h2>
+            <header class="stream-head">
+              <div>
+                <p class="eyebrow"><span aria-hidden="true">//</span> The daily edition</p>
+                <h1 id="latest-heading" tabindex="-1">Latest posts</h1>
+                <p class="stream-sub">One story from each corner of the personal web, refreshed twice a day.</p>
+              </div>
+            </header>
+
             <search class="filter-panel" aria-label="Search posts">
               <div class="controls">
                 <label for="q">Search posts by title or blog name</label>
-                <input
-                  id="q"
-                  name="q"
-                  type="search"
-                  placeholder="Search titles and blog names…"
-                  autocomplete="off"
-                  autocapitalize="off"
-                  autocorrect="off"
-                  spellcheck="false"
-                  enterkeyhint="search"
-                  aria-controls="post-list"
-                />
+                <div class="search-field">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="6"></circle>
+                    <path d="m16 16 4 4"></path>
+                  </svg>
+                  <input
+                    id="q"
+                    name="q"
+                    type="search"
+                    placeholder="Search titles and blogs…"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    autocorrect="off"
+                    spellcheck="false"
+                    enterkeyhint="search"
+                    aria-controls="post-list"
+                  />
+                </div>
                 <span class="count" id="count" role="status" aria-atomic="true">{posts.length} posts</span>
-                <button class="button clear-search" id="clear-search" type="button" aria-label="Clear search" hidden>Clear</button>
+                <button class="button clear-search" id="clear-search" type="button" aria-label="Clear search" hidden>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                    <path d="m6 6 12 12M18 6 6 18"></path>
+                  </svg>
+                  <span>Clear</span>
+                </button>
               </div>
             </search>
 
@@ -1284,31 +1775,62 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
                   const postUrl = safeHttpUrl(p.link, siteUrl) || '#';
                   const siteHref = siteUrl || '#';
                   const postDate = fmtDate(p.date);
+                  const blogId = blogIdForPost(p);
+                  const blog = blogDirectory.get(blogId);
                   return (
-                    <li class="row" data-blog-id={blogIdForPost(p)}>
+                    <li class="row" data-blog-id={blogId}>
                       <div class="row-inner">
+                        <div class="body">
+                          <h2>
+                            <a class="title" href={postUrl}>{p.title}</a>
+                          </h2>
+                          <p class="meta">
+                            <a class="row-source" href={siteHref}>
+                              <span class="row-avatar" aria-hidden="true">
+                                {blog?.icon && (
+                                  <img
+                                    class="row-avatar-img"
+                                    src={blog.icon}
+                                    alt=""
+                                    width="16"
+                                    height="16"
+                                    loading="lazy"
+                                    decoding="async"
+                                    onerror="this.remove()"
+                                  />
+                                )}
+                                <span class="row-avatar-initial">{initialOf(blog?.title || p.site)}</span>
+                              </span>
+                              <span class="row-source-name">{p.site}</span>
+                            </a>
+                            {postDate && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <time datetime={p.date}>{postDate}</time>
+                              </>
+                            )}
+                          </p>
+                          {p.desc && <p class="desc">{p.desc}</p>}
+                        </div>
                         {imageUrl && (
                           <img
+                            class="thumb"
                             src={imageUrl}
                             alt=""
-                            width="52"
-                            height="52"
+                            width="80"
+                            height="80"
                             loading={i === lcpIndex ? undefined : 'lazy'}
                             fetchpriority={i === lcpIndex ? 'high' : undefined}
                             decoding="async"
                             referrerpolicy="no-referrer"
                           />
                         )}
-                        <div class="body">
-                          <h2>
-                            <a class="title" href={postUrl}>{p.title}</a>
-                          </h2>
-                          <p class="meta">
-                            <a href={siteHref}>{p.site}</a>
-                            {postDate && <>· <time datetime={p.date}>{postDate}</time></>}
-                          </p>
-                          {p.desc && <p class="desc">{p.desc}</p>}
-                        </div>
+                        <span class="row-arrow" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M7 17 17 7"></path>
+                            <path d="M8 7h9v9"></path>
+                          </svg>
+                        </span>
                       </div>
                     </li>
                   );
@@ -1320,62 +1842,82 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         </main>
       </div>
 
-      <template id="blog-item-template">
-        <li class="row">
-          <div class="row-inner">
-            <img
-              alt=""
-              width="52"
-              height="52"
-              loading="lazy"
-              decoding="async"
-              referrerpolicy="no-referrer"
-            />
-            <div class="body">
-              <h3><a class="title" href="#"></a></h3>
-              <p class="meta" hidden><time></time></p>
-              <p class="desc" hidden></p>
-            </div>
-          </div>
-        </li>
-      </template>
-
       <footer class="site-footer">
-        <p>
-          Source: blog feeds stored in a self-hosted Miniflux reader. Choose a post title to read the stored article here, or follow its original link. Choose a blog in the sidebar to browse its full feed.
-        </p>
-        <p>Typeface: IBM Plex Mono, licensed under the SIL Open Font License 1.1. Font source: <a href="https://github.com/google/fonts/tree/main/ofl/ibmplexmono">Google Fonts</a>.</p>
+        <div class="footer-inner">
+          <div>
+            <p class="footer-brand"><span class="footer-mark" aria-hidden="true">W</span> Webring Daily</p>
+            <p class="footer-note">A daily reading room for the independent web. Posts are stored by a self-hosted Miniflux reader.</p>
+          </div>
+          <p class="footer-credit">
+            {generatedLabel && <>Updated {generatedLabel}. </>}
+            Set in <a href="https://github.com/google/fonts/tree/main/ofl/ibmplexmono">IBM Plex Mono</a>, SIL OFL 1.1.
+          </p>
+        </div>
       </footer>
     </div>
+
+    <template id="blog-item-template">
+      <li class="row">
+        <div class="row-inner">
+          <div class="body">
+            <h3><a class="title" href="#"></a></h3>
+            <p class="meta" hidden><time></time></p>
+            <p class="desc" hidden></p>
+          </div>
+          <img
+            class="thumb"
+            alt=""
+            width="80"
+            height="80"
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer"
+          />
+          <span class="row-arrow" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7 17 17 7"></path>
+              <path d="M8 7h9v9"></path>
+            </svg>
+          </span>
+        </div>
+      </li>
+    </template>
 
     <dialog class="reader" id="reader" aria-labelledby="reader-title" closedby="any">
       <div class="reader-panel">
         <header class="reader-head">
           <div class="reader-heading">
-            <p class="eyebrow"><span aria-hidden="true">//</span> article</p>
+            <p class="eyebrow"><span aria-hidden="true">//</span> Reading</p>
             <h1 class="reader-title" id="reader-title">Article</h1>
             <p class="reader-meta" id="reader-meta"></p>
           </div>
           <button
-            class="button reader-close"
+            class="button button-icon reader-close"
             id="reader-close"
             type="button"
             aria-label="Close article"
             autofocus
           >
-            <span aria-hidden="true">✕</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+              <path d="m6 6 12 12M18 6 6 18"></path>
+            </svg>
           </button>
         </header>
         <div class="reader-body" id="reader-body" tabindex="-1"></div>
         <footer class="reader-foot">
+          <p class="reader-foot-note">Reading stored feed content</p>
           <a
-            class="button reader-original"
+            class="button button-primary reader-original"
             id="reader-original"
             href="#"
             target="_blank"
             rel="noopener noreferrer"
           >
-            Open original article <span aria-hidden="true">↗</span>
+            Open original article
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 17 17 7"></path>
+              <path d="M8 7h9v9"></path>
+            </svg>
           </a>
         </footer>
         <p class="visually-hidden" id="reader-status" role="status" aria-atomic="true"></p>
@@ -1409,7 +1951,7 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
 
       const searchIndex = rows.map((row) => {
         const title = row.querySelector('a.title');
-        const site = row.querySelector('.meta a');
+        const site = row.querySelector('.row-source-name') || row.querySelector('.meta a');
         return {
           row,
           title,
@@ -1925,7 +2467,7 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         sidebar.removeAttribute('role');
         sidebar.removeAttribute('aria-modal');
         sidebarToggle.setAttribute('aria-expanded', 'false');
-        sidebarToggle.textContent = 'Blogs';
+        sidebarToggle.querySelector('.sidebar-toggle-text').textContent = 'Blogs';
         setPageInert(false);
         document.documentElement.classList.remove('drawer-open');
       }
@@ -1947,7 +2489,7 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         }
 
         sidebarToggle.setAttribute('aria-expanded', String(open));
-        sidebarToggle.textContent = open ? 'Hide blogs' : 'Blogs';
+        sidebarToggle.querySelector('.sidebar-toggle-text').textContent = open ? 'Hide blogs' : 'Blogs';
         if (!open && returnFocus) sidebarToggle.focus();
       }
 
@@ -2358,7 +2900,10 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         const title = link.textContent.trim() || 'Article';
         const blog = blogById.get(blogId);
         const site =
-          row.querySelector('.meta a')?.textContent.trim() || blog?.title || '';
+          row.querySelector('.row-source-name')?.textContent.trim() ||
+          row.querySelector('.meta a')?.textContent.trim() ||
+          blog?.title ||
+          '';
         const date = row.querySelector('.meta time')?.textContent.trim() || '';
         const summary = row.querySelector('.desc')?.textContent.trim() || '';
 
