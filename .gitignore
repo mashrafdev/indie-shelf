@@ -1,7 +1,8 @@
 node_modules/
 dist/
 .astro/
-data/feed-cache.json
 .wrangler/
+.env
+public/icons/
 
 .agents/

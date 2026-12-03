@@ -22,13 +22,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
-      - name: Verify Cloudflare credentials
+      - name: Verify deployment credentials
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MINIFLUX_TOKEN: ${{ secrets.MINIFLUX_TOKEN }}
+          MINIFLUX_SERVER: ${{ secrets.MINIFLUX_SERVER }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID under Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+          if [ -z "$MINIFLUX_TOKEN" ] || [ -z "$MINIFLUX_SERVER" ]; then
+            echo "::error::Add MINIFLUX_TOKEN and MINIFLUX_SERVER under Settings → Secrets and variables → Actions."
             exit 1
           fi
 
@@ -39,24 +45,11 @@ jobs:
 
       - run: npm ci
 
-      - name: Restore feed cache
-        id: feed-cache
-        uses: actions/cache/restore@v6.1.0
-        with:
-          path: data/feed-cache.json
-          key: feed-cache-${{ github.run_id }}
-          restore-keys: |
-            feed-cache-
-
       - name: Build site
+        env:
+          MINIFLUX_TOKEN: ${{ secrets.MINIFLUX_TOKEN }}
+          MINIFLUX_SERVER: ${{ secrets.MINIFLUX_SERVER }}
         run: npm run build
-
-      - name: Save feed cache
-        if: always() && steps.feed-cache.outputs.cache-hit != 'true' && hashFiles('data/feed-cache.json') != ''
-        uses: actions/cache/save@v6.1.0
-        with:
-          path: data/feed-cache.json
-          key: feed-cache-${{ github.run_id }}
 
       - name: Deploy to Cloudflare
         env:

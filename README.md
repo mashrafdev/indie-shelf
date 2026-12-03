@@ -1,12 +1,21 @@
 # Webring Daily
 
-A compact, searchable feed page for the 197 blogs in the [IndieWeb webring](https://🕸💍.ws/). The default view shows the latest post from each blog. A sidebar lists every blog; choosing one shows its site link, RSS feed URL, and every item in that feed. Each row links to its original post and the author's site.
+A compact, searchable feed page backed by a self-hosted [Miniflux](https://miniflux.app/) instance. The default view shows the latest post from each site. A sidebar lists every site; choosing one shows its site link, representative RSS feed URL, and the entries Miniflux has stored. Each row links to its original post and the author's site.
 
-The page's interface is in English. Blog names, post titles, descriptions, and other feed content are shown as their authors publish them, so they may be in other languages.
+Feeds are grouped by site hostname, so Atom/RSS/JSON variants and comment feeds for the same site appear as one blog instead of several duplicate rows. The page's interface is in English. Blog names, post titles, descriptions, and other feed content are shown as their authors publish them, so they may be in other languages.
 
 ## Run locally
 
 Requirements: Node.js 22.23.5 or later. Astro 7 requires Node.js 22.23.4 or later.
+
+Create a `.env` file in the project root with your Miniflux credentials. The token is created under **Settings → API Keys** in Miniflux.
+
+```sh
+MINIFLUX_SERVER=https://rss.example.com
+MINIFLUX_TOKEN=your-miniflux-api-token
+```
+
+`.env.example` shows the same keys. `.env` is gitignored and is only read by the build script; it is never bundled into the site.
 
 ```sh
 npm ci
@@ -14,14 +23,14 @@ npm run fetch
 npm run dev
 ```
 
-Run `npm run fetch` to refresh the bundled snapshot, then `npm run dev` starts Astro. To build the static site and fetch fresh feeds:
+Run `npm run fetch` to refresh `src/data/posts.json` from Miniflux, then `npm run dev` starts Astro. To build the static site and fetch fresh entries:
 
 ```sh
 npm run build
 npm run preview
 ```
 
-To build from the bundled feed snapshot without fetching feeds:
+To build from the bundled snapshot without contacting Miniflux:
 
 ```sh
 npm run build:cached
@@ -41,6 +50,8 @@ The site is hosted on Cloudflare Workers as static assets. `wrangler.jsonc` poin
 
 Before the first deploy, add these repository secrets under **Settings → Secrets and variables → Actions**:
 
+- `MINIFLUX_SERVER`: the base URL of your Miniflux instance, such as `https://rss.example.com`. A bare hostname also works.
+- `MINIFLUX_TOKEN`: an API key from **Settings → API Keys** in Miniflux.
 - `CLOUDFLARE_API_TOKEN`: a Cloudflare API token created from the **Edit Cloudflare Workers** template, scoped to the account that owns the Worker.
 - `CLOUDFLARE_ACCOUNT_ID`: the account ID from the Cloudflare dashboard.
 
@@ -62,13 +73,17 @@ Full feed items are loaded on demand from `/feeds/<id>.json`, so the initial pag
 
 ## Feed and image notes
 
-- The fetch script reads the 197 feed URLs in `data/webring.opml`, writes the latest post and full item list for each feed to `src/data/posts.json`, and sorts the latest-post list newest first.
-- Feed requests use `ETag`/`Last-Modified` validators from `data/feed-cache.json`, so unchanged feeds return `304` and are not downloaded or parsed again. GitHub Actions restores this cache between runs; the cache is not committed.
-- Some sites block automated requests from datacenter addresses. When a feed cannot be fetched after a retry, the script keeps that blog's previous entry from the cache or the bundled snapshot. Those entries can be older than the rest.
-- Post descriptions and images come from each blog's feed or page. An article page is only fetched when a new post has no feed image. Images are loaded from their original sites; if an image fails to load, it is removed from the row.
-- The bundled `src/data/posts.json` is the initial snapshot and fallback. New feed content is fetched by each workflow run; the workflow deploys the generated output and does not commit fetched content back to the repository.
+- The fetch script calls Miniflux's `GET /v1/feeds` endpoint, then `GET /v1/feeds/<id>/entries` for each subscription. It writes one blog per site to `src/data/posts.json` and sorts the latest-post list newest first.
+- Feeds that share a site hostname are merged. Alternate RSS/Atom/JSON feeds and comment feeds do not create duplicate blogs, and entries that appear in more than one feed are deduplicated by URL.
+- Each feed request asks for up to 100 entries, and each blog keeps up to 200 merged items. Miniflux only returns the entries it has already stored, so older posts may be absent if your instance pruned them.
+- Sites with no stored entries are left out of the page. Feeds that fail are logged, and the remaining feeds still produce a page; the build only stops if Miniflux returns no entries at all.
+- Post descriptions and images come from the HTML content and enclosures stored by Miniflux. Images are loaded from their original sites; if an image fails to load, it is removed from the row.
+- Sidebar icons come from Miniflux's cached feed icons. The fetch script writes usable icons to `public/icons/` and records their paths in the snapshot. `public/icons/` is generated and gitignored, so a cached build without a fetch shows the built-in letter fallback instead.
+- A blog without a usable Miniflux icon also shows a letter badge made from its name, so every sidebar row keeps the same alignment.
+- Sidebar blogs are sorted by their newest post. A row with posts from the UTC build day shows a `2 today`-style badge, and the sidebar legend explains that the number counts posts published today (UTC).
+- The bundled `src/data/posts.json` is the initial snapshot and the source for `npm run build:cached`. Each workflow run fetches fresh content, deploys the generated output, and does not commit fetched content back to the repository.
 - The fetch script runs during `npm run build` on the GitHub Actions runner, before Wrangler uploads `dist/`. Cloudflare only serves the resulting static files, so the script needs no Cloudflare bindings or runtime changes.
-- Deployment needs the two Cloudflare secrets above; the feed fetch itself needs no API keys.
+- Deployment needs the four secrets above. The Miniflux token is used only by the build script and is not exposed to the browser.
 
 ## Project files
 
@@ -77,9 +92,9 @@ Full feed items are loaded on demand from `/feeds/<id>.json`, so the initial pag
 - `src/lib/blogs.js`: normalizes the blog directory and creates stable per-blog IDs.
 - `src/assets/fonts/`: the locally served IBM Plex Mono font files, registered in `astro.config.mjs` with Astro's Fonts API.
 - `src/data/posts.json`: the bundled feed snapshot used for the initial render and cached builds.
-- `data/webring.opml`: the feed directory.
-- `data/feed-cache.json`: generated HTTP/parse cache for the fetch script (gitignored).
-- `scripts/fetch-feeds.mjs`: feed retrieval and parsing.
+- `public/icons/`: generated sidebar icons (gitignored; created by `npm run fetch`).
+- `scripts/fetch-feeds.mjs`: Miniflux API client, site grouping, icon writing, and entry normalization.
 - `wrangler.jsonc`: Cloudflare Worker name, compatibility date, and static asset directory.
 - `public/_headers`: Cloudflare cache policy for fingerprinted assets, copied into `dist/`.
 - `.github/workflows/daily.yml`: scheduled and push-triggered build and Cloudflare deployment.
+- `.env.example`: the environment variables the build script expects.

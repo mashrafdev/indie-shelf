@@ -11,10 +11,38 @@ const slugOf = (value) => {
   return host.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 };
 
+const siteKeyOf = (value) => String(value || '').trim().replace(/\/+$/, '').toLowerCase();
+
+const dateOf = (value) =>
+  typeof value === 'string' ? value.trim().slice(0, 10) : '';
+
+const latestDateOf = (post) => {
+  if (typeof post?.date === 'string' && post.date.trim()) return post.date.trim();
+
+  let latest = '';
+  for (const item of Array.isArray(post?.items) ? post.items : []) {
+    const date = typeof item?.date === 'string' ? item.date.trim() : '';
+    if (date && date > latest) latest = date;
+  }
+  return latest;
+};
+
+const countPostedToday = (post, today) => {
+  let count = 0;
+  for (const item of Array.isArray(post?.items) ? post.items : []) {
+    if (dateOf(item?.date) === today) count += 1;
+  }
+  return count;
+};
+
 /**
  * Normalize the directory into the shape used by both the page and the
  * per-blog JSON endpoints. Falls back to the latest-post list so cached
  * snapshots written before `blogs` existed still render.
+ *
+ * Blogs are ordered by their newest post so active sites appear first in the
+ * sidebar. The "today" count uses the UTC day of the build, matching the dates
+ * shown on the cards.
  */
 export function getBlogEntries(data) {
   const source =
@@ -26,6 +54,13 @@ export function getBlogEntries(data) {
           feedUrl: post.feedUrl,
         }));
 
+  const postsBySite = new Map();
+  for (const post of Array.isArray(data?.posts) ? data.posts : []) {
+    const key = siteKeyOf(post?.siteUrl || post?.feedUrl);
+    if (key && !postsBySite.has(key)) postsBySite.set(key, post);
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
   const titleCounts = new Map();
   for (const blog of source) {
     const key = (blog.title || '').trim().toLowerCase();
@@ -33,22 +68,35 @@ export function getBlogEntries(data) {
   }
 
   const usedIds = new Map();
-  return source.map((blog, index) => {
-    const base = slugOf(blog.feedUrl || blog.siteUrl) || `blog-${index + 1}`;
+  const entries = source.map((blog, index) => {
+    const base = slugOf(blog.siteUrl || blog.feedUrl) || `blog-${index + 1}`;
     const count = (usedIds.get(base) || 0) + 1;
     usedIds.set(base, count);
 
     const title = (blog.title || '').trim();
     const host = hostOf(blog.siteUrl || blog.feedUrl);
     const titleKey = title.toLowerCase();
+    const post = postsBySite.get(siteKeyOf(blog.siteUrl || blog.feedUrl));
 
     return {
       id: count === 1 ? base : `${base}-${count}`,
       title: title || host || 'Untitled blog',
       siteUrl: blog.siteUrl || '',
       feedUrl: blog.feedUrl || '',
+      icon: blog.icon || '',
       host,
       showHost: (titleCounts.get(titleKey) || 0) > 1,
+      latestDate: latestDateOf(post),
+      todayCount: countPostedToday(post, today),
     };
+  });
+
+  return entries.sort((a, b) => {
+    if (a.latestDate !== b.latestDate) {
+      if (!a.latestDate) return 1;
+      if (!b.latestDate) return -1;
+      return a.latestDate < b.latestDate ? 1 : -1;
+    }
+    return a.title.localeCompare(b.title, 'en', { sensitivity: 'base' });
   });
 }
