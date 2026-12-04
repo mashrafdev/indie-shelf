@@ -62,11 +62,20 @@ MINIFLUX_TOKEN=your-miniflux-api-token
 
 ## Current state
 
-The repository is in the middle of the refactor described in `PRD.md`. Phases 0–1 are complete and phases 2–6 have not started, so most presentation behavior still lives in one large file.
+The repository is in the middle of the refactor described in `PRD.md`. Phases 0–2 are complete and phases 3–6 have not started. Helpers and CSS are extracted; `index.astro` still owns the document head, markup, and browser scripts.
 
 | Path | Role |
 |---|---|
-| `src/pages/index.astro` | Page composition: frontmatter built from `buildPageModel`, document head, global CSS, markup, and both browser scripts (~2,953 lines). |
+| `src/pages/index.astro` | Page composition: frontmatter built from `buildPageModel`, document head, markup, and both browser scripts (~1,515 lines). Imports `../styles/global.css`. |
+| `src/styles/global.css` | Import entry for the area CSS files, in fixed order: tokens, base, app-bar, sidebar, stream, blog-detail, reader, footer. |
+| `src/styles/tokens.css` | `:root` variables, contrast token overrides, color-scheme meta overrides, `::selection`, `::highlight(search-match)`. |
+| `src/styles/base.css` | Reset, `body`, links, form controls, `.visually-hidden`, skip link, focus styles, `.eyebrow`, page shell, `.button*`, `.search-field*`, pointer and forced-colors rules. |
+| `src/styles/app-bar.css` | App bar, brand, actions, status, theme-toggle label visibility, app-bar responsive rules. |
+| `src/styles/sidebar.css` | Sidebar, blog nav/list/link, icons, today badge, empty state, drawer, sidebar toggle/close, drawer motion. |
+| `src/styles/stream.css` | Stream head, filter controls, view visibility, list, rows, avatars, thumbnails, empty state, container/mobile row rules. |
+| `src/styles/blog-detail.css` | Detail toolbar, blog header, meta pills, status row, feed progress. |
+| `src/styles/reader.css` | Reader dialog/panel/header/body/state/footer, mobile and reduced-motion reader rules. |
+| `src/styles/footer.css` | Site footer and footer credit. |
 | `src/lib/blogs.js` | `getBlogEntries(data)`: normalizes the blog directory, merges duplicate site URLs, creates stable IDs, sorts by newest post, and computes UTC today counts. Also exports `createBlogIndex(blogs)`. |
 | `src/lib/dates.js` | `formatPostDate(iso)` and `formatGeneratedDate(iso)` with UTC formatters. |
 | `src/lib/urls.js` | `safeHttpUrl`, `siteKeyOf`, `hostOf`, `urlKey` URL helpers. |
@@ -258,6 +267,7 @@ The Playwright suite in `tests/e2e/` covers rendering, search, blog filter, draw
 - Preserve existing markup, URLs, styling, accessibility behavior, and client-side behavior unless the PRD explicitly allows a change.
 - Move CSS rules verbatim. Do not restyle while moving.
 - Use area-based global CSS, not scoped component CSS, because client-inserted DOM must be covered.
+- CSS lives in `src/styles/` and is imported once through `global.css`; keep the fixed import order and do not add `<style>` blocks to pages.
 - Keep `PostRow` and `BlogItemTemplate` row classes/data attributes in sync; add a short comment linking them.
 - Keep the inline theme bootstrap in `BaseLayout` before body paint to avoid a flash of the wrong theme.
 - Prefer domain-named helpers over a generic utility module.
@@ -269,6 +279,7 @@ The Playwright suite in `tests/e2e/` covers rendering, search, blog filter, draw
 
 - `public/articles/` and `public/icons/` are generated and gitignored. A cached build without a fetch cannot show stored article bodies or real icons.
 - `PRD.md` and `audit/` are gitignored; `git status --short` should not show them.
+- Astro/Vite inlines the `global.css` `@import` chain into one bundled stylesheet; the order in `global.css` is the cascade order.
 - The article sheet is a native modal dialog and must not push a history entry of its own.
 - The mobile drawer is a navigation panel, not a page; it must not push history.
 - Article HTML is sanitized twice: at build time and again in the browser before insertion.

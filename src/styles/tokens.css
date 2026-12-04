@@ -1,0 +1,73 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f4f1e7, #11130e);
+  --bg-soft: light-dark(#ebe6d9, #171a14);
+  --surface: light-dark(#fffcf3, #191c15);
+  --surface-raised: light-dark(#ffffff, #20241b);
+  --text: light-dark(#1b1e17, #f2f0e4);
+  --muted: light-dark(#5a6053, #b8bbaa);
+  --faint: light-dark(#828779, #909485);
+  --link: light-dark(#235c40, #a5e7b9);
+  --link-strong: light-dark(#16452e, #c9f7d5);
+  --on-accent: light-dark(#fafffa, #112016);
+  --border: light-dark(#d7d1c1, #353a2c);
+  --border-soft: light-dark(#e7e1d3, #252a20);
+  --accent-bg: light-dark(#e3eddf, #23382a);
+  --accent-text: light-dark(#16402a, #e8fff0);
+  --focus: light-dark(#1e6a45, #b9f4ca);
+  --image-placeholder: light-dark(#e5dfd1, #23271d);
+  --shadow: light-dark(rgb(40 34 20 / 0.13), rgb(0 0 0 / 0.5));
+  --scrollbar-thumb: light-dark(#b8b2a1, #4a5040);
+  --scrollbar-track: light-dark(#ece7da, #171a14);
+  --app-bar-height: 3.5rem;
+  accent-color: var(--link);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-gutter: stable;
+  font-synthesis: none;
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --border: light-dark(#000000, #ffffff);
+    --muted: light-dark(#1a1a1a, #f0f0f0);
+    --faint: light-dark(#333333, #dddddd);
+  }
+}
+
+/* The <meta name="color-scheme"> value is the source of truth for the manual override. */
+:root:has(> head > meta[name='color-scheme'][content='light']) {
+  color-scheme: light;
+}
+
+:root:has(> head > meta[name='color-scheme'][content='dark']) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name='color-scheme'][content='light']) .theme-toggle .label-light {
+  display: none;
+}
+
+:root:has(> head > meta[name='color-scheme'][content='light']) .theme-toggle .label-dark {
+  display: inline-flex;
+}
+
+:root:has(> head > meta[name='color-scheme'][content='dark']) .theme-toggle .label-light {
+  display: inline-flex;
+}
+
+:root:has(> head > meta[name='color-scheme'][content='dark']) .theme-toggle .label-dark {
+  display: none;
+}
+
+::selection {
+  background-color: var(--accent-bg);
+  color: var(--accent-text);
+}
+
+::highlight(search-match) {
+  background-color: var(--accent-bg);
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}

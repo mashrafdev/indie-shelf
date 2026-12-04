@@ -1,0 +1,287 @@
+.sidebar-toggle { display: none; }
+
+.sidebar-close {
+  display: none;
+  flex: 0 0 auto;
+}
+
+/* Library sidebar --------------------------------------------------- */
+
+.sidebar {
+  position: sticky;
+  inset-block-start: calc(var(--app-bar-height) + 1.25rem);
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  max-block-size: calc(100dvh - var(--app-bar-height) - 2.5rem);
+  padding-inline-end: 1.15rem;
+  border-inline-end: 1px solid var(--border);
+}
+
+.sidebar-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0 0.15rem 0.65rem;
+}
+
+.sidebar-head h2 {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.sidebar-count {
+  margin: 0 0 0 auto;
+  color: var(--muted);
+  font-size: 0.65rem;
+  white-space: nowrap;
+}
+
+.sidebar-search { padding-block-end: 0.55rem; }
+
+.sidebar-legend {
+  margin: 0 0 0.55rem;
+  padding-inline: 0.15rem;
+  color: var(--faint);
+  font-size: 0.62rem;
+  line-height: 1.45;
+}
+
+.blog-nav {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-block-end: 0.5rem;
+}
+
+.blog-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.blog-list li[hidden] { display: none; }
+
+.blog-link {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-block-size: 2.25rem;
+  padding: 0.42rem 0.5rem;
+  color: var(--text);
+  border-radius: 0.45rem;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.blog-link::before {
+  position: absolute;
+  inset-block: 0.55rem;
+  inset-inline-start: 0;
+  inline-size: 3px;
+  border-radius: 0 3px 3px 0;
+  background: transparent;
+  content: '';
+}
+
+.blog-link:hover {
+  color: var(--link);
+  background: var(--bg-soft);
+}
+
+.blog-link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.blog-link[aria-current='true'] {
+  color: var(--accent-text);
+  background: var(--accent-bg);
+}
+
+.blog-link[aria-current='true']::before { background: var(--link); }
+
+.blog-icon-wrap {
+  position: relative;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  inline-size: 1.3rem;
+  block-size: 1.3rem;
+  margin-block-start: 0.02rem;
+  overflow: hidden;
+  color: var(--accent-text);
+  background: var(--accent-bg);
+  border-radius: 0.3rem;
+}
+
+.blog-initial {
+  grid-area: 1 / 1;
+  font-size: 0.56rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.blog-icon {
+  position: relative;
+  z-index: 1;
+  grid-area: 1 / 1;
+  inline-size: 100%;
+  block-size: 100%;
+  background: var(--surface);
+  border-radius: inherit;
+  object-fit: contain;
+}
+
+.blog-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.06rem;
+  min-inline-size: 0;
+}
+
+.blog-name { min-inline-size: 0; }
+
+.blog-host {
+  color: var(--muted);
+  font-size: 0.62rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.blog-link[aria-current='true'] .blog-host {
+  color: inherit;
+  opacity: 0.78;
+}
+
+.blog-today {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  margin-block-start: 0.12rem;
+  margin-inline-start: auto;
+  padding: 0.04rem 0.34rem;
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent-bg) 82%, transparent);
+  border-radius: 999px;
+  font-size: 0.56rem;
+  font-weight: 600;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.blog-link[aria-current='true'] .blog-today {
+  background: color-mix(in srgb, var(--accent-text) 15%, transparent);
+}
+
+.sidebar-empty {
+  margin: 0.4rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+/* Compact layout and drawer ----------------------------------------- */
+
+@media (max-width: 64em) {
+  .layout { display: block; }
+
+  .sidebar {
+    position: static;
+    max-block-size: min(70dvh, 34rem);
+    margin-block-end: 1rem;
+    padding-inline-end: 0;
+    border-inline-end: 0;
+  }
+
+  .js .sidebar { display: none; }
+
+  .js .sidebar[popover] {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 40;
+    inline-size: min(22rem, 88dvw);
+    block-size: 100dvh;
+    max-block-size: none;
+    margin: 0;
+    padding: 1rem;
+    background: var(--surface);
+    border: 0;
+    border-inline-end: 1px solid var(--border);
+    border-radius: 0;
+    box-shadow: 0 0 2.5rem rgb(0 0 0 / 0.35);
+    overflow: hidden;
+    /* Swiping the blog list to its end must not chain into the page
+       behind the drawer; the fallback lock below covers browsers that
+       ignore overscroll-behavior on the non-scrolling surfaces. */
+    overscroll-behavior: contain;
+    transform: translateX(-100%);
+  }
+
+  .js .sidebar[popover]:popover-open {
+    display: flex;
+    transform: translateX(0);
+  }
+
+  .js .sidebar[popover]::backdrop {
+    background: rgb(0 0 0 / 0.42);
+    opacity: 0;
+    /* Traps drags that start on the dimmed area so they cannot scroll
+       the inert page underneath. */
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  .js .sidebar[popover]:popover-open::backdrop { opacity: 1; }
+
+  .js .sidebar[popover] .sidebar-head { align-items: center; }
+
+  .js .sidebar[popover] .sidebar-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 2.25rem;
+  }
+
+  .sidebar-toggle { display: inline-flex; }
+  .no-js .sidebar-toggle { display: none; }
+}
+
+html.drawer-open { overflow: hidden; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .js .sidebar[popover] {
+    transition:
+      transform 220ms ease,
+      overlay 220ms allow-discrete,
+      display 220ms allow-discrete;
+  }
+
+  .js .sidebar[popover]::backdrop {
+    transition:
+      opacity 220ms ease,
+      overlay 220ms allow-discrete,
+      display 220ms allow-discrete;
+  }
+
+  @starting-style {
+    .js .sidebar[popover]:popover-open { transform: translateX(-100%); }
+    .js .sidebar[popover]:popover-open::backdrop { opacity: 0; }
+  }
+}
+
+@media (max-width: 30em) {
+  .sidebar-toggle { padding-inline: 0.6rem; }
+}

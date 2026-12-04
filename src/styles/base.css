@@ -1,0 +1,209 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ibm-plex-mono);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a { color: var(--link); text-underline-offset: 0.16em; }
+
+button,
+input { font: inherit; }
+
+button { color: inherit; }
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  inline-size: 1px !important;
+  block-size: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+}
+
+.skip-link {
+  position: fixed;
+  inset-block-start: 0.65rem;
+  inset-inline-start: 0.65rem;
+  z-index: 100;
+  padding: 0.6rem 0.85rem;
+  color: var(--on-accent);
+  background: var(--link);
+  border: 2px solid var(--text);
+  border-radius: 0.45rem;
+  font-size: 0.78rem;
+  transform: translateY(-180%);
+}
+
+.skip-link:focus { transform: translateY(0); }
+
+:where(a, button, input, summary):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.eyebrow {
+  margin: 0 0 0.3rem;
+  color: var(--muted);
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.eyebrow span { color: var(--faint); }
+
+/* Page shell -------------------------------------------------------- */
+
+.page {
+  max-inline-size: 86rem;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 0.6rem + 2vw, 2rem);
+  padding-block-end: 0.5rem;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(13.5rem, 17rem) minmax(0, 1fr);
+  gap: clamp(1.5rem, 1rem + 2.5vw, 3.25rem);
+  align-items: start;
+  padding-block-start: clamp(1.5rem, 1rem + 2vw, 2.5rem);
+}
+
+.main-content {
+  min-inline-size: 0;
+  container: stream / inline-size;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+  min-block-size: 2.4rem;
+  padding: 0.4rem 0.8rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.button svg {
+  flex: 0 0 auto;
+  inline-size: 0.95rem;
+  block-size: 0.95rem;
+}
+
+.button:hover {
+  color: var(--link);
+  background: var(--surface-raised);
+  border-color: var(--link);
+}
+
+.button-primary {
+  color: var(--on-accent);
+  background: var(--link);
+  border-color: var(--link);
+}
+
+.button-primary:hover {
+  color: var(--on-accent);
+  background: var(--link-strong);
+  border-color: var(--link-strong);
+}
+
+.button-icon {
+  inline-size: 2.4rem;
+  padding: 0;
+}
+
+.search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.search-field > svg {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 0.72rem;
+  inline-size: 0.9rem;
+  block-size: 0.9rem;
+  color: var(--faint);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.search-field input[type='search'] {
+  inline-size: 100%;
+  min-block-size: 2.7rem;
+  padding: 0.45rem 0.8rem 0.45rem 2.25rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.55rem;
+}
+
+.search-field input[type='search']:hover { border-color: var(--link); }
+
+.search-field input[type='search']::placeholder {
+  color: var(--faint);
+  opacity: 1;
+}
+
+.search-field-compact input[type='search'] {
+  min-block-size: 2.35rem;
+  padding-block: 0.35rem;
+  font-size: 0.74rem;
+}
+
+@media (max-width: 40em) {
+  .page { padding-inline: 0.85rem; }
+
+  .layout { padding-block-start: 1.25rem; }
+}
+
+@media (pointer: coarse) {
+  .button {
+    min-block-size: 2.75rem;
+    min-inline-size: 2.75rem;
+  }
+
+  .blog-link {
+    min-block-size: 2.75rem;
+    padding-block: 0.5rem;
+  }
+
+  .search-field-compact input[type='search'] { min-block-size: 2.75rem; }
+}
+
+@media (forced-colors: active) {
+  :where(a, button, input):focus-visible,
+  .row:has(a.title:focus-visible) { outline-color: Highlight; }
+
+  .brand-mark,
+  .blog-icon-wrap,
+  .row-avatar,
+  .footer-mark {
+    forced-color-adjust: none;
+  }
+}
