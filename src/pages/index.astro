@@ -1423,6 +1423,10 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         }
 
         .reader-foot-note { display: none; }
+
+        .reader-foot { justify-content: stretch; }
+
+        .reader-original { flex: 1 1 auto; }
       }
 
       @media (max-width: 30em) {

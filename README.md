@@ -1,6 +1,6 @@
 # Webring Daily
 
-A compact, searchable feed page backed by a self-hosted [Miniflux](https://miniflux.app/) instance. The default view shows the latest post from each site. A sidebar lists every site; choosing one shows its site link, representative RSS feed URL, and the entries Miniflux has stored. Each row links to its original post and the author's site. Choosing a post title opens the stored article in a reader panel on the same page, with a link to the original.
+A reader-first page backed by a self-hosted [Miniflux](https://miniflux.app/) instance. A compact sticky app bar holds the brand, freshness status, and theme control. A library rail lists every site, and the main column presents the latest story from each blog as a readable list with source avatars, excerpts, and thumbnails. Choosing a blog shows its site link, representative RSS feed URL, and the entries Miniflux has stored. Choosing a post opens the stored article in a right-hand reading sheet on the same page, with a link to the original.
 
 Feeds are grouped by site hostname, so Atom/RSS/JSON variants and comment feeds for the same site appear as one blog instead of several duplicate rows. The page's interface is in English. Blog names, post titles, descriptions, and other feed content are shown as their authors publish them, so they may be in other languages.
 
@@ -63,17 +63,19 @@ The production URL is hardcoded as `https://webring-daily.mashrafdev.workers.dev
 
 ## Visual design and theme
 
-The page uses IBM Plex Mono, served locally under the SIL Open Font License 1.1 through Astro's Fonts API (source files in `src/assets/fonts/`). It follows the operating system's light/dark preference by default. The theme button lets you override that choice, saves the override in local storage, and returns to the system preference when you toggle back. The saved theme is applied before styles are painted to avoid a flash of the wrong theme.
+The page is arranged as a reading room: a slim sticky app bar, a library rail for blogs, a typographic reading list, and a reading sheet for full articles. The app bar stays under a single compact row, while the library rail is sticky on wide screens and becomes a drawer on smaller ones. The article sheet uses a roughly 66-character measure, generous line height, and a restrained footer so the reading surface stays the focus.
+
+The page uses IBM Plex Mono, served locally under the SIL Open Font License 1.1 through Astro's Fonts API (source files in `src/assets/fonts/`). It follows the operating system's light/dark preference by default. The theme button lets you override that choice, saves the override in local storage, and returns to the system preference when you toggle back. The saved theme is applied before styles are painted to avoid a flash of the wrong theme. On narrow screens the theme button collapses to its icon while keeping its accessible name.
 
 ## Search and browsing
 
-Use the main search box to find latest posts by title or blog name. Matches are highlighted, and filtered-out posts stay reachable through the browser's own Find in page feature.
+Use the search field above the reading list to find latest posts by title or blog name. Matches are highlighted, and filtered-out posts stay reachable through the browser's own Find in page feature.
 
-The sidebar filter searches blog names and site hosts without changing the selected blog. On small screens, the **Blogs** button opens the sidebar and <kbd>Esc</kbd> closes it. Choosing a blog opens its full feed, updates the URL to `?blog=<id>`, and moves focus to the blog heading. The **All latest posts** button returns to the main list.
+The library filter searches blog names and site hosts without changing the selected blog. On small screens, the **Blogs** button opens the library drawer and <kbd>Esc</kbd> closes it. Choosing a blog opens its full feed, updates the URL to `?blog=<id>`, and moves focus to the blog heading. The **All latest posts** button returns to the main list.
 
 Full feed items are loaded on demand from `/feeds/<id>.json`, so the initial page only contains the latest posts and the blog directory.
 
-Choosing a post title opens a modal reader panel that slides in from the right and shows the article HTML stored by Miniflux. The panel can be closed with its close button, <kbd>Esc</kbd>, or a click outside it. Modifier-clicks, middle-clicks, and opening the link in a new tab still go straight to the original post, and the panel has a visible **Open original article** link. Keyboard focus moves into the panel and returns to the post title when it closes.
+Choosing a post title opens the reading sheet, which slides in from the right on wide screens and fills the viewport on phones. It shows the article HTML stored by Miniflux. The sheet can be closed with its close button, <kbd>Esc</kbd>, or a click outside it. Modifier-clicks, middle-clicks, and opening the link in a new tab still go straight to the original post, and the sheet has a visible **Open original article** button. Keyboard focus moves into the sheet and returns to the post title when it closes.
 
 ## Feed and image notes
 
@@ -85,14 +87,14 @@ Choosing a post title opens a modal reader panel that slides in from the right a
 - Article bodies are sanitized at build time and written to `public/articles/<blog-id>.json`, keyed by the post's canonical URL. The reader fetches only the selected blog's file, caches it in memory for the rest of the visit, and sanitizes the HTML again before inserting it. Miniflux sometimes stores only an excerpt or no body at all; in that case the reader shows the summary plus the original link.
 - Sidebar icons come from Miniflux's cached feed icons. The fetch script writes usable icons to `public/icons/` and records their paths in the snapshot. `public/icons/` is generated and gitignored, so a cached build without a fetch shows the built-in letter fallback instead.
 - A blog without a usable Miniflux icon also shows a letter badge made from its name, so every sidebar row keeps the same alignment.
-- Sidebar blogs are sorted by their newest post. A row with posts from the UTC build day shows a `2 today`-style badge, and the sidebar legend explains that the number counts posts published today (UTC).
+- Sidebar blogs are sorted by their newest post. A blog with posts from the UTC build day shows a small numeric badge, and the sidebar legend explains that the number counts posts published today (UTC).
 - The bundled `src/data/posts.json` is the initial snapshot and the source for `npm run build:cached`. Each workflow run fetches fresh content, deploys the generated output, and does not commit fetched content back to the repository.
 - The fetch script runs during `npm run build` on the GitHub Actions runner, before Wrangler uploads `dist/`. Cloudflare only serves the resulting static files, so the script needs no Cloudflare bindings or runtime changes.
 - Deployment needs the four secrets above. The Miniflux token is used only by the build script and is not exposed to the browser.
 
 ## Project files
 
-- `src/pages/index.astro`: the page, sidebar, compact row layout, search, feed detail view, and theme toggle.
+- `src/pages/index.astro`: the app bar, library rail, reading list, blog feed view, reading sheet, search, and theme toggle.
 - `src/pages/feeds/[id].json.js`: prerendered per-blog feed item endpoints used by the detail view.
 - `src/lib/blogs.js`: normalizes the blog directory and creates stable per-blog IDs.
 - `src/assets/fonts/`: the locally served IBM Plex Mono font files, registered in `astro.config.mjs` with Astro's Fonts API.
