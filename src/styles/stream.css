@@ -127,6 +127,14 @@
 .row a.title:hover { color: var(--link); }
 .row a.title:focus-visible { outline: none; }
 
+mark {
+  background-color: var(--accent-bg);
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
 .row:has(a.title:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: -2px;

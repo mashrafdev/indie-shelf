@@ -1,7 +1,11 @@
 <script>
-  let { post, variant = 'latest' } = $props();
+  import { highlightParts } from '../lib/highlight.js';
+
+  let { post, variant = 'latest', hidden = undefined, highlight = '' } = $props();
 
   const showSource = variant !== 'blog';
+  const titleParts = $derived(highlightParts(post.title, highlight));
+  const sourceParts = $derived(highlightParts(post.sourceName, highlight));
 
   // Rows are server-rendered without hydration, so broken images need an inline
   // handler. Svelte strips event attributes from SSR output, so build the tag.
@@ -21,11 +25,11 @@
     } decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`;
 </script>
 
-<li class="row" data-blog-id={post.blogId}>
+<li class="row" data-blog-id={post.blogId} {hidden}>
   <div class="row-inner">
     <div class="body">
       <h2>
-        <a class="title" href={post.postUrl}>{post.title}</a>
+        <a class="title" href={post.postUrl}>{#each titleParts as part}{#if part.match}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</a>
       </h2>
       {#if showSource}
         <p class="meta">
@@ -36,7 +40,7 @@
               {/if}
               <span class="row-avatar-initial">{post.sourceInitial}</span>
             </span>
-            <span class="row-source-name">{post.sourceName}</span>
+            <span class="row-source-name">{#each sourceParts as part}{#if part.match}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</span>
           </a>
           {#if post.dateLabel}
             <span aria-hidden="true">·</span>

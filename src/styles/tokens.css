@@ -63,11 +63,3 @@
   background-color: var(--accent-bg);
   color: var(--accent-text);
 }
-
-::highlight(search-match) {
-  background-color: var(--accent-bg);
-  color: var(--accent-text);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.18em;
-}

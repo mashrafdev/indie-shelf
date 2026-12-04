@@ -1,5 +1,4 @@
 import { initTheme } from './theme.js';
-import { initLatestSearch } from './latest-search.js';
 import { initSidebar } from './sidebar.js';
 import { initArticleReader } from './article-reader.js';
 
@@ -18,7 +17,6 @@ function init() {
   initializedBodies.add(body);
 
   initTheme();
-  initLatestSearch();
   initSidebar();
   initArticleReader();
 
