@@ -12,9 +12,15 @@
     "deploy": "npm run build && wrangler deploy",
     "test": "npm run test:e2e",
     "test:e2e": "playwright test",
+    "test:e2e:red": "playwright test --grep @red",
+    "test:e2e:parity": "playwright test --grep-invert @red",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:ui": "playwright test --ui",
-    "test:e2e:report": "playwright show-report"
+    "test:e2e:report": "playwright show-report",
+    "audit:measure": "node audit/tools/measure.mjs",
+    "audit:inventory": "node audit/tools/inventory.mjs",
+    "audit:shots": "node audit/tools/screenshots.mjs",
+    "audit:verify": "node audit/tools/verify-build.mjs"
   },
   "dependencies": {
     "astro": "7.4.13"

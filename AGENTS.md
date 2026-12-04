@@ -34,9 +34,15 @@ npm run build:cached      # build from committed snapshot only
 npm run preview           # serve dist/
 npm run deploy            # fetch, build, wrangler deploy
 npm run test:e2e          # Playwright smoke suite (builds cached site + preview)
+npm run test:e2e:red      # only cases tagged @red (the TDD gate)
+npm run test:e2e:parity   # every case not tagged @red
 npm run test:e2e:headed
 npm run test:e2e:ui
 npm run test:e2e:report
+npm run audit:measure     # audit/metrics/<label>.json and .md
+npm run audit:inventory   # audit/test-inventory.md
+npm run audit:shots       # screenshots; needs a running preview server
+npm run audit:verify      # prerendered blog pages and home links
 ```
 
 Syntax-check plain JS after changing helpers or browser modules:
@@ -264,10 +270,26 @@ The site currently guarantees:
 
 The Playwright suite in `tests/e2e/` covers rendering, search, blog filter, drawer, blog view, reader, theme, no-JS, and accessibility hooks.
 
-- Run `npm run test:e2e` after every behavior-affecting change and after every completed refactor phase.
+### Test-first workflow
+
+Phased work follows TDD and is tracked in the local `PRD.md`:
+
+1. Write the behavior test first and tag it `@red` until the owning phase lands.
+2. Run `npm run test:e2e:red`, confirm each failure is an assertion or a 404, and save the output to `audit/phase-<n>/red-run.txt`.
+3. Only then implement. The same test must pass without being edited.
+4. Untagged tests are characterization tests and must pass at every phase boundary.
+
+```js
+test('opens a blog at /blog/<id>/', { tag: '@red' }, async ({ page }) => { ... });
+```
+
+- `npm run test:e2e:parity` must be green before and after every phase.
+- `npm run test:e2e:red` must be all-failing before implementation and all-passing after it.
+- Never tag a test `@red` if it already passes; that is a characterization test.
+- A test changes only with a PRD note explaining the contract change. Never bend a test to match code.
+- Run `npm run test:e2e` after every behavior-affecting change and after every completed phase.
 - Also run `npm run build:cached`, `node --check` on changed plain JS, and `git diff --check`.
 - Do not mark a phase complete while tests fail.
-- Update or add tests when a contract changes intentionally.
 - The config builds the cached site, starts `astro preview` on `4399` (override with `E2E_PORT`), and reuses an existing server outside CI.
 - It prefers `/usr/bin/chromium`, `/usr/bin/chromium-browser`, or `/usr/bin/google-chrome`; otherwise run `npx playwright install chromium` once.
 - Failures write artifacts to `test-results/` and `playwright-report/`, both gitignored.
@@ -278,11 +300,16 @@ The Playwright suite in `tests/e2e/` covers rendering, search, blog filter, draw
 - `AGENTS.md` is the LLM source of truth. Keep it current whenever structure, commands, architecture, contracts, or gotchas change.
 - For any future phased work, keep a local `PRD.md` progress table and `audit/` evidence, and record test evidence before marking a phase complete.
 - `PRD.md` and `audit/` are local planning artifacts and must remain gitignored. Do not commit them.
+- `audit/README.md` documents the artifact layout, commands, and phase gate.
+- `audit/tools/` holds the measure, inventory, screenshot, and verify scripts. Extend them instead of writing one-off shell.
+- `audit/traceability.md` maps every behavior contract to its test and owning phase. Update it in the same commit as the test.
+- Copy `audit/templates/phase-evidence.md` to `audit/phase-<n>/evidence.md` and fill it before marking a phase complete.
 - Keep `tests/README.md` aligned with the suite's scope.
 
 ## Conventions
 
 - Preserve existing markup, URLs, styling, accessibility behavior, and client-side behavior unless a change is intentional and covered by tests.
+- Add the failing test before the implementation for any behavior change, and keep it in `@red` until the owning phase lands.
 - Move CSS rules verbatim when relocating them. Do not restyle while moving.
 - Use area-based global CSS, not scoped component CSS, because client-inserted DOM must be covered.
 - CSS lives in `src/styles/` and is imported once through `global.css`; keep the fixed import order and do not add `<style>` blocks to pages.
@@ -298,6 +325,8 @@ The Playwright suite in `tests/e2e/` covers rendering, search, blog filter, draw
 
 - `public/articles/` and `public/icons/` are generated and gitignored. A cached build without a fetch cannot show stored article bodies or real icons.
 - `PRD.md` and `audit/` are gitignored so `git status --short` stays clean; the completed refactor's artifacts were archived outside the repo and are not in the working tree.
+- Audit scripts write under `audit/` only. `audit:shots` needs a running `astro preview`; `audit:verify --strict` is meaningful only after the blog routes exist.
+- The cached snapshot can reference icons that no longer exist in `public/icons/`; a couple of 404s in a cached build are pre-existing data staleness, not a regression.
 - Astro/Vite inlines the `global.css` `@import` chain into one bundled stylesheet; the order in `global.css` is the cascade order.
 - The article sheet is a native modal dialog and must not push a history entry of its own.
 - The mobile drawer is a navigation panel, not a page; it must not push history.
