@@ -3,6 +3,7 @@ import { sanitizeReaderHtml } from './reader-sanitize.js';
 import { getBlog } from './sidebar.js';
 
 const articleCache = new Map();
+let readerDelegation = null;
 
 const headingKey = (value) =>
   String(value || '')
@@ -11,6 +12,11 @@ const headingKey = (value) =>
     .toLowerCase();
 
 export function initArticleReader() {
+  // ClientRouter swaps <body>, so drop the previous document-level listener
+  // instead of leaving it bound to the detached reader element.
+  readerDelegation?.abort();
+  readerDelegation = null;
+
   const reader = document.querySelector('#reader');
   const readerTitle = document.querySelector('#reader-title');
   const readerMeta = document.querySelector('#reader-meta');
@@ -210,6 +216,7 @@ export function initArticleReader() {
     });
   }
 
+  readerDelegation = new AbortController();
   document.addEventListener('click', (event) => {
     if (
       event.defaultPrevented ||
@@ -237,5 +244,5 @@ export function initArticleReader() {
 
     event.preventDefault();
     openReader(row, link, original);
-  });
+  }, { signal: readerDelegation.signal });
 }

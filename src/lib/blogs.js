@@ -1,4 +1,4 @@
-import { hostOf, siteKeyOf } from './urls.js';
+import { hostOf, siteKeyOf, urlKey } from './urls.js';
 
 const slugOf = (value) => {
   const host = hostOf(value);
@@ -91,6 +91,46 @@ export function getBlogEntries(data) {
     }
     return a.title.localeCompare(b.title, 'en', { sensitivity: 'base' });
   });
+}
+
+const newestFirst = (a, b) => {
+  const aDate = typeof a?.date === 'string' ? a.date : '';
+  const bDate = typeof b?.date === 'string' ? b.date : '';
+  if (aDate === bDate) return 0;
+  return aDate < bDate ? 1 : -1;
+};
+
+/**
+ * Group every stored entry under its blog ID. Feeds for one site are merged
+ * and entries sharing a URL are kept once, mirroring the fetch-time merge.
+ */
+export function blogItemsFromData(data) {
+  const blogs = getBlogEntries(data);
+  const blogIndex = createBlogIndex(blogs);
+  const itemsByBlog = new Map(blogs.map((blog) => [blog.id, []]));
+  const seenByBlog = new Map();
+
+  for (const post of Array.isArray(data?.posts) ? data.posts : []) {
+    const id = blogIndex.idForPost(post);
+    if (!id || !itemsByBlog.has(id)) continue;
+
+    const items = itemsByBlog.get(id);
+    let seen = seenByBlog.get(id);
+    if (!seen) {
+      seen = new Set();
+      seenByBlog.set(id, seen);
+    }
+
+    for (const item of Array.isArray(post?.items) ? post.items : []) {
+      const key = urlKey(item?.link);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      items.push(item);
+    }
+  }
+
+  for (const items of itemsByBlog.values()) items.sort(newestFirst);
+  return itemsByBlog;
 }
 
 export function createBlogIndex(blogs) {

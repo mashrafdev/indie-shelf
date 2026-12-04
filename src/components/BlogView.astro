@@ -1,33 +1,46 @@
 ---
 import Icon from './Icon.astro';
+import PostRow from './PostRow.svelte';
+import { hostOf, safeHttpUrl } from '../lib/urls.js';
+
+const { blog, rows } = Astro.props;
+const siteUrl = safeHttpUrl(blog.siteUrl);
+const feedUrl = safeHttpUrl(blog.feedUrl);
+const itemCount = rows.length;
+const countLabel = `${itemCount} ${itemCount === 1 ? 'item' : 'items'} in this feed`;
 ---
 
-<section class="blog-view" id="blog-view" aria-labelledby="blog-title" hidden>
+<section class="blog-view" id="blog-view" aria-labelledby="blog-title">
   <div class="detail-toolbar">
-    <button class="button back-button" id="back-to-latest" type="button">
+    <a class="button back-button" id="back-to-latest" href="/">
       <Icon name="back" />
       All latest posts
-    </button>
+    </a>
   </div>
 
   <header class="blog-detail-header">
     <p class="eyebrow"><span aria-hidden="true">//</span> Blog feed</p>
-    <h1 id="blog-title" tabindex="-1">Blog</h1>
+    <h1 id="blog-title" tabindex="-1">{blog.title}</h1>
     <p class="blog-detail-meta" id="blog-detail-meta">
-      <span id="blog-site-part" hidden>Site: <a id="blog-site-link"></a></span>
-      <span id="blog-feed-part" hidden>Feed: <a class="blog-feed-url" id="blog-feed-link"></a></span>
-      <span id="blog-meta-empty" hidden>No site or feed URL is available for this blog.</span>
+      <span id="blog-site-part">
+        Site: <a id="blog-site-link" href={siteUrl}>{hostOf(siteUrl) || 'Visit site'}</a>
+      </span>
+      <span id="blog-feed-part">
+        Feed: <a class="blog-feed-url" id="blog-feed-link" href={feedUrl}>{feedUrl}</a>
+      </span>
     </p>
   </header>
 
   <div class="blog-status-row">
     <p class="count" id="blog-status" role="status" aria-atomic="true">
-      <span id="blog-status-text"></span>
-      <a id="blog-status-link" hidden>Open the feed directly</a>
+      <span id="blog-status-text">{countLabel}</span>
     </p>
-    <progress class="feed-progress" id="feed-progress" aria-label="Loading feed items" hidden></progress>
   </div>
 
-  <ul class="list" id="blog-items" role="list" aria-label="Feed items"></ul>
-  <p class="empty-state" id="blog-empty-state" hidden>No items are available for this feed right now.</p>
+  <ul class="list" id="blog-items" role="list" aria-label="Feed items">
+    {rows.map((post) => <PostRow post={post} variant="blog" />)}
+  </ul>
+  {itemCount === 0 && (
+    <p class="empty-state" id="blog-empty-state">No items are available for this feed right now.</p>
+  )}
 </section>

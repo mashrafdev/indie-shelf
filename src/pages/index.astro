@@ -2,9 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import AppBar from '../components/AppBar.astro';
 import ArticleReader from '../components/ArticleReader.astro';
-import BlogItemTemplate from '../components/BlogItemTemplate.astro';
 import BlogSidebar from '../components/BlogSidebar.astro';
-import BlogView from '../components/BlogView.astro';
 import LatestView from '../components/LatestView.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import data from '../data/posts.json';
@@ -28,7 +26,6 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
       <BlogSidebar blogs={blogs} />
 
       <main class="main-content" id="main-content" tabindex="-1">
-        <BlogView />
         <LatestView posts={posts} />
       </main>
     </div>
@@ -36,7 +33,6 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
     <SiteFooter generatedLabel={generatedLabel} />
   </div>
 
-  <BlogItemTemplate />
   <ArticleReader />
 
   <script>

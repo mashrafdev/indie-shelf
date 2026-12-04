@@ -18,16 +18,47 @@ export function preparePosts(posts, blogIndex, lcpIndex) {
     const blog = blogIndex.byId.get(blogId);
 
     return {
-      ...post,
       blogId,
+      title: post.title,
+      postUrl: safeHttpUrl(post.link, siteUrl) || '#',
+      date: post.date,
+      dateLabel: formatPostDate(post.date),
+      desc: post.desc,
+      imageUrl: post.image ? safeHttpUrl(post.image, siteUrl) : '',
+      siteHref: siteUrl || '#',
       sourceName: post.site,
       sourceInitial: initialOf(blog?.title || post.site),
       sourceIcon: blog?.icon || '',
-      siteHref: siteUrl || '#',
-      postUrl: safeHttpUrl(post.link, siteUrl) || '#',
-      imageUrl: post.image ? safeHttpUrl(post.image, siteUrl) : '',
-      dateLabel: formatPostDate(post.date),
       isLcp: index === lcpIndex,
     };
   });
+}
+
+export function prepareBlogItems(items, blog) {
+  const siteUrl = safeHttpUrl(blog?.siteUrl);
+  const rows = (Array.isArray(items) ? items : []).flatMap((item) => {
+    const postUrl = safeHttpUrl(item?.link, siteUrl);
+    if (!postUrl) return [];
+
+    return [
+      {
+        blogId: blog?.id || '',
+        title:
+          typeof item?.title === 'string' && item.title.trim()
+            ? item.title
+            : '(untitled)',
+        postUrl,
+        date: typeof item?.date === 'string' ? item.date : '',
+        dateLabel: formatPostDate(item?.date),
+        desc: typeof item?.desc === 'string' ? item.desc : '',
+        imageUrl: item?.image ? safeHttpUrl(item.image, siteUrl) : '',
+        isLcp: false,
+      },
+    ];
+  });
+
+  const lcpIndex = findLcpIndex(rows.map((row) => ({ image: row.imageUrl })));
+  for (const [index, row] of rows.entries()) row.isLcp = index === lcpIndex;
+
+  return rows;
 }

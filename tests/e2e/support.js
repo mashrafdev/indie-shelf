@@ -81,10 +81,6 @@ export function sampleBlogWithItems() {
   throw new Error('Snapshot has no blog with stored items');
 }
 
-export function firstRowTitle(page, scope = '#blog-items') {
-  return page.locator(`${scope} .row a.title`).first();
-}
-
 export function firstReaderRow(page) {
   return page
     .locator('#post-list .row[data-blog-id]:has(a.title[href^="http"])')
@@ -105,25 +101,4 @@ export async function mockArticles(page, blogId, items, options = {}) {
       body: JSON.stringify({ items }),
     });
   });
-}
-
-export function syntheticFeedItems() {
-  return [
-    {
-      title: 'Synthetic first item',
-      link: 'https://example.com/first',
-      date: '2026-12-01T00:00:00.000Z',
-      desc: 'First synthetic summary.',
-      image: 'https://example.com/first.png',
-    },
-    {
-      title: 'Unsafe item should be skipped',
-      link: 'javascript:alert(1)',
-      date: '2026-12-02T00:00:00.000Z',
-    },
-    {
-      title: 'Synthetic second item',
-      link: 'https://example.com/second',
-    },
-  ];
 }

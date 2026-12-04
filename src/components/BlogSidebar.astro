@@ -3,7 +3,7 @@ import Icon from './Icon.astro';
 import SearchField from './SearchField.astro';
 import { initialOf, toSearchKey } from '../lib/search.js';
 
-const { blogs } = Astro.props;
+const { blogs, selectedId = null } = Astro.props;
 ---
 
 <aside class="sidebar" id="blog-sidebar" aria-labelledby="blogs-heading">
@@ -34,7 +34,8 @@ const { blogs } = Astro.props;
           <li data-blog-key={toSearchKey(`${blog.title} ${blog.host}`)}>
             <a
               class="blog-link"
-              href={`?blog=${encodeURIComponent(blog.id)}`}
+              href={`/blog/${encodeURIComponent(blog.id)}/`}
+              aria-current={blog.id === selectedId ? 'true' : undefined}
               data-blog-id={blog.id}
               data-blog-title={blog.title}
               data-site-url={blog.siteUrl}

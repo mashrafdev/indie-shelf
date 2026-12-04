@@ -1,5 +1,6 @@
 ---
 import { Font } from 'astro:assets';
+import { ClientRouter } from 'astro:transitions';
 import '../styles/global.css';
 
 const { title, description, canonical } = Astro.props;
@@ -32,6 +33,7 @@ const { title, description, canonical } = Astro.props;
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <Font cssVariable="--font-ibm-plex-mono" preload />
+    <ClientRouter />
   </head>
   <body>
     <slot />
