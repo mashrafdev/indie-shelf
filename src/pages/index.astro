@@ -1,8 +1,7 @@
 ---
-import { Font } from 'astro:assets';
+import BaseLayout from '../layouts/BaseLayout.astro';
 import data from '../data/posts.json';
 import { buildPageModel } from '../lib/page.js';
-import '../styles/global.css';
 import { initialOf, toSearchKey } from '../lib/search.js';
 
 const { posts, blogs, description, generatedLabel } = buildPageModel(data);
@@ -13,35 +12,7 @@ const canonicalPath = Astro.url.pathname.endsWith('/')
 const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
 ---
 
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="text-scale" content="scale" />
-    <meta name="color-scheme" content="light dark" />
-    <script is:inline>
-      document.documentElement.classList.add('js');
-      try {
-        const savedTheme = localStorage.getItem('webring-daily-theme');
-        const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
-        if (colorSchemeMeta && (savedTheme === 'light' || savedTheme === 'dark')) {
-          colorSchemeMeta.content = savedTheme;
-        }
-      } catch {
-        // If storage is unavailable, the system color preference remains in effect.
-      }
-    </script>
-    <title>Webring Daily</title>
-    <meta name="description" content={description} />
-    <link rel="canonical" href={canonical.href} />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="Webring Daily" />
-    <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonical.href} />
-    <Font cssVariable="--font-ibm-plex-mono" preload />
-  </head>
-  <body>
+<BaseLayout title="Webring Daily" description={description} canonical={canonical.href}>
     <a class="skip-link" href="#main-content">Skip to the reading list</a>
 
     <header class="app-bar">
@@ -1511,5 +1482,4 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
       syncDrawerMode();
       syncFromUrl();
     </script>
-  </body>
-</html>
+</BaseLayout>

@@ -62,11 +62,12 @@ MINIFLUX_TOKEN=your-miniflux-api-token
 
 ## Current state
 
-The repository is in the middle of the refactor described in `PRD.md`. Phases 0–2 are complete and phases 3–6 have not started. Helpers and CSS are extracted; `index.astro` still owns the document head, markup, and browser scripts.
+The repository is in the middle of the refactor described in `PRD.md`. Phases 0–3 are complete and phases 4–6 have not started. Helpers, CSS, and the shared document shell are extracted; `index.astro` still owns the body markup and browser scripts.
 
 | Path | Role |
 |---|---|
-| `src/pages/index.astro` | Page composition: frontmatter built from `buildPageModel`, document head, markup, and both browser scripts (~1,515 lines). Imports `../styles/global.css`. |
+| `src/layouts/BaseLayout.astro` | Document shell: doctype, `<html>`/`<head>`, charset/viewport/text-scale/color-scheme meta, inline theme bootstrap before paint, title, description, canonical, Open Graph tags, Font preload, and the single `../styles/global.css` import. Props: `title`, `description`, `canonical` (final absolute URL string). |
+| `src/pages/index.astro` | Page composition: frontmatter built from `buildPageModel`, canonical URL calculation, body markup wrapped in `BaseLayout`, and both browser scripts (~1,485 lines). |
 | `src/styles/global.css` | Import entry for the area CSS files, in fixed order: tokens, base, app-bar, sidebar, stream, blog-detail, reader, footer. |
 | `src/styles/tokens.css` | `:root` variables, contrast token overrides, color-scheme meta overrides, `::selection`, `::highlight(search-match)`. |
 | `src/styles/base.css` | Reset, `body`, links, form controls, `.visually-hidden`, skip link, focus styles, `.eyebrow`, page shell, `.button*`, `.search-field*`, pointer and forced-colors rules. |
