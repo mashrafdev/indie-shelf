@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { data } from './support.js';
+import { blogUrl, data, sampleBlogWithItems } from './support.js';
 
 test.use({ javaScriptEnabled: false });
 
@@ -9,10 +9,36 @@ test.describe('no-JavaScript fallback', () => {
 
     await expect(page.locator('html')).not.toHaveClass(/\bjs\b/);
     await expect(page.locator('#latest-view')).toBeVisible();
-    await expect(page.locator('#blog-view')).toBeHidden();
     await expect(page.locator('#post-list .row')).toHaveCount(data.posts.length);
     await expect(page.locator('#blog-list .blog-link')).toHaveCount(data.blogs.length);
     await expect(page.locator('#blog-sidebar')).toBeVisible();
     expect(await page.content()).toContain('JavaScript is off');
   });
+
+  test(
+    'a no-JS blog page lists items and the back link',
+    { tag: '@red' },
+    async ({ page }) => {
+      const blog = sampleBlogWithItems();
+      await page.goto(blogUrl(blog.id), { waitUntil: 'domcontentloaded' });
+
+      await expect(page.locator('#blog-items .row').first()).toBeAttached();
+      await expect(page.locator('#back-to-latest')).toBeVisible();
+    }
+  );
+
+  test(
+    'no-JS sidebar links navigate to /blog/<id>/',
+    { tag: '@red' },
+    async ({ page }) => {
+      await page.goto('/', { waitUntil: 'domcontentloaded' });
+
+      const hrefs = await page
+        .locator('#blog-list .blog-link')
+        .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+
+      expect(hrefs.length).toBeGreaterThan(0);
+      expect(hrefs.every((href) => /^\/blog\/[^/]+\/$/.test(href || ''))).toBe(true);
+    }
+  );
 });

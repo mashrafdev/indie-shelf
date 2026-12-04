@@ -1,8 +1,10 @@
 import { defineConfig, fontProviders } from 'astro/config';
+import svelte from '@astrojs/svelte';
 
 export default defineConfig({
   output: 'static',
   site: 'https://webring-daily.mashrafdev.workers.dev/',
+  integrations: [svelte()],
   fonts: [
     {
       provider: fontProviders.local(),

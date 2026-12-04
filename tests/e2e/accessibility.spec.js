@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { gotoLatest } from './support.js';
+import { blogUrl, gotoLatest, sampleBlogWithItems } from './support.js';
 
 test.describe('accessibility smoke checks', () => {
   test('exposes labels, landmarks, and dialog hooks', async ({ page }) => {
@@ -18,10 +18,6 @@ test.describe('accessibility smoke checks', () => {
       'aria-labelledby',
       'reader-title'
     );
-    await expect(page.locator('#blog-view')).toHaveAttribute(
-      'aria-labelledby',
-      'blog-title'
-    );
     await expect(page.locator('#latest-view')).toHaveAttribute(
       'aria-labelledby',
       'latest-heading'
@@ -35,4 +31,55 @@ test.describe('accessibility smoke checks', () => {
     await expect(firstRow.getByRole('heading', { level: 2 })).toBeVisible();
     await expect(firstRow.getByRole('link').first()).toHaveAttribute('href', /.+/);
   });
+});
+
+test.describe('accessibility on a blog page', () => {
+  test(
+    'a blog page has one h1 and labelled landmarks',
+    { tag: '@red' },
+    async ({ page }) => {
+      const blog = sampleBlogWithItems();
+      await page.goto(blogUrl(blog.id), { waitUntil: 'domcontentloaded' });
+
+      await expect(page.locator('h1')).toHaveCount(1);
+      await expect(page.getByRole('main')).toHaveAttribute('id', 'main-content');
+      await expect(page.getByRole('navigation', { name: 'All blogs' })).toBeVisible();
+    }
+  );
+
+  test(
+    'the reader dialog has an accessible name on a blog page',
+    { tag: '@red' },
+    async ({ page }) => {
+      const blog = sampleBlogWithItems();
+      await page.goto(blogUrl(blog.id), { waitUntil: 'domcontentloaded' });
+
+      await expect(page.locator('#reader')).toHaveAttribute(
+        'aria-labelledby',
+        /^(?!\s*$).+/
+      );
+    }
+  );
+
+  test(
+    'the skip link targets main content on both pages',
+    { tag: '@red' },
+    async ({ page }) => {
+      await gotoLatest(page);
+      await expect(page.locator('a.skip-link')).toHaveAttribute(
+        'href',
+        '#main-content'
+      );
+      await expect(page.locator('#main-content')).toHaveCount(1);
+
+      const blog = sampleBlogWithItems();
+      await page.goto(blogUrl(blog.id), { waitUntil: 'domcontentloaded' });
+
+      await expect(page.locator('a.skip-link')).toHaveAttribute(
+        'href',
+        '#main-content'
+      );
+      await expect(page.locator('#main-content')).toHaveCount(1);
+    }
+  );
 });

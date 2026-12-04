@@ -1,5 +1,13 @@
 import { test, expect } from './fixtures.js';
-import { data, firstWord, gotoLatest, toSearchKey } from './support.js';
+import {
+  data,
+  firstWord,
+  gotoLatest,
+  sampleBlogWithItems,
+  toSearchKey,
+} from './support.js';
+
+const blog = sampleBlogWithItems();
 
 const expectedMatches = (term) => {
   const needle = toSearchKey(term);
@@ -7,6 +15,18 @@ const expectedMatches = (term) => {
     toSearchKey(`${post.title} ${post.site}`).includes(needle)
   ).length;
 };
+
+const countLabel = (matches) => `${matches} ${matches === 1 ? 'post' : 'posts'}`;
+
+const visibleRows = (page) => page.locator('#post-list .row:not([hidden])');
+
+async function visitBlogAndReturn(page) {
+  await page.locator(`#blog-list .blog-link[data-blog-id="${blog.id}"]`).click();
+  await expect(page.locator('#blog-title')).toHaveText(blog.title);
+
+  await page.goBack({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#post-list .row').first()).toBeVisible();
+}
 
 test.describe('latest-post search', () => {
   test('filters by title, updates the count, and clears with the button', async ({
@@ -113,25 +133,81 @@ test.describe('latest-post search', () => {
     await expect(page.locator('#injected-thumb')).toHaveCount(0);
   });
 
-  test('paints search highlights when the browser supports them', async ({ page }) => {
-    await gotoLatest(page);
-
+  test('keeps non-matching rows mounted with hidden="until-found"', async ({
+    page,
+  }) => {
     const supported = await page.evaluate(
-      () => typeof CSS !== 'undefined' && 'highlights' in CSS && typeof Highlight !== 'undefined'
+      () => 'onbeforematch' in HTMLElement.prototype
     );
-    test.skip(!supported, 'CSS Custom Highlight API is not available in this browser');
+    test.skip(!supported, 'hidden="until-found" is not supported in this browser');
+
+    await gotoLatest(page);
+    await page.locator('#q').fill('zzzz-no-such-post-zzzz');
+
+    const firstRow = page.locator('#post-list .row').first();
+    await expect(firstRow).toBeAttached();
+    await expect(firstRow).toHaveAttribute('hidden', 'until-found');
+  });
+
+  test('wraps matches in <mark>', { tag: '@red' }, async ({ page }) => {
+    await gotoLatest(page);
 
     const term = firstWord(data.posts[0].title);
     await page.locator('#q').fill(term);
 
-    await expect
-      .poll(() => page.evaluate(() => CSS.highlights.has('search-match')))
-      .toBe(true);
+    const marks = page.locator('#post-list mark');
+    await expect(marks.first()).toBeVisible();
 
-    await page.locator('#q').fill('');
+    const texts = await marks.allTextContents();
+    expect(texts.length).toBeGreaterThan(0);
+    for (const text of texts) {
+      expect(toSearchKey(text)).toContain(toSearchKey(term));
+    }
+  });
 
-    await expect
-      .poll(() => page.evaluate(() => CSS.highlights.has('search-match')))
-      .toBe(false);
+  test(
+    'removes <mark> elements when the query is cleared',
+    { tag: '@red' },
+    async ({ page }) => {
+      await gotoLatest(page);
+
+      const term = firstWord(data.posts[0].title);
+      await page.locator('#q').fill(term);
+      await expect(page.locator('#post-list mark').first()).toBeVisible();
+
+      await page.locator('#clear-search').click();
+
+      await expect(page.locator('#q')).toHaveValue('');
+      await expect(page.locator('#post-list mark')).toHaveCount(0);
+    }
+  );
+
+  test('search works after returning from a blog page', async ({ page }) => {
+    await gotoLatest(page);
+
+    const input = page.locator('#q');
+    const term = firstWord(data.posts[0].title);
+    const matches = expectedMatches(term);
+
+    await input.fill(term);
+    await expect(visibleRows(page)).toHaveCount(matches);
+    await page.locator('#clear-search').click();
+
+    await visitBlogAndReturn(page);
+
+    await input.fill(term);
+    await expect(page.locator('#count')).toHaveText(countLabel(matches));
+    await expect(visibleRows(page)).toHaveCount(matches);
+  });
+
+  test('count and empty state stay in sync after navigation', async ({ page }) => {
+    await gotoLatest(page);
+    await visitBlogAndReturn(page);
+
+    await page.locator('#q').fill('zzzz-no-such-post-zzzz');
+
+    await expect(page.locator('#count')).toHaveText('0 posts');
+    await expect(visibleRows(page)).toHaveCount(0);
+    await expect(page.locator('#empty-state')).toBeVisible();
   });
 });

@@ -11,6 +11,7 @@
     "preview": "astro preview",
     "deploy": "npm run build && wrangler deploy",
     "test": "npm run test:e2e",
+    "test:unit": "node --test 'tests/unit/**/*.test.js'",
     "test:e2e": "playwright test",
     "test:e2e:red": "playwright test --grep @red",
     "test:e2e:parity": "playwright test --grep-invert @red",
@@ -23,7 +24,9 @@
     "audit:verify": "node audit/tools/verify-build.mjs"
   },
   "dependencies": {
-    "astro": "7.4.13"
+    "@astrojs/svelte": "^9.1.6",
+    "astro": "7.4.13",
+    "svelte": "^5.60.2"
   },
   "engines": {
     "node": ">=22.23.4",

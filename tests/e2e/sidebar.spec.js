@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { gotoLatest, mockFeed } from './support.js';
+import { blogUrl, gotoBlog, gotoLatest, sampleBlogWithItems } from './support.js';
 
 const isPopoverOpen = (sidebar) =>
   sidebar.evaluate((element) => element.matches(':popover-open'));
@@ -90,27 +90,27 @@ test.describe('compact drawer', () => {
     await expect(toggle).toBeFocused();
   });
 
-  test('choosing a blog closes the drawer and focuses the blog heading', async ({
-    page,
-  }) => {
-    await gotoLatest(page);
+  test(
+    'choosing a blog closes the drawer and focuses the blog heading',
+    { tag: '@red' },
+    async ({ page }) => {
+      await gotoLatest(page);
 
-    const firstLink = page.locator('#blog-list .blog-link').first();
-    const blogId = await firstLink.getAttribute('data-blog-id');
-    await mockFeed(page, blogId, []);
+      const firstLink = page.locator('#blog-list .blog-link').first();
+      const blogId = await firstLink.getAttribute('data-blog-id');
 
-    const sidebar = page.locator('#blog-sidebar');
-    await page.locator('#sidebar-toggle').click();
-    await expect.poll(() => isPopoverOpen(sidebar)).toBe(true);
+      const sidebar = page.locator('#blog-sidebar');
+      await page.locator('#sidebar-toggle').click();
+      await expect.poll(() => isPopoverOpen(sidebar)).toBe(true);
 
-    await firstLink.click();
+      await firstLink.click();
 
-    await expect.poll(() => isPopoverOpen(sidebar)).toBe(false);
-    await expect(page).toHaveURL(new RegExp(`\\?blog=${blogId}$`));
-    await expect(page.locator('#blog-view')).toBeVisible();
-    await expect(page.locator('#latest-view')).toBeHidden();
-    await expect(page.locator('#blog-title')).toBeFocused();
-  });
+      await expect.poll(() => isPopoverOpen(sidebar)).toBe(false);
+      await expect(page).toHaveURL(blogUrl(blogId));
+      await expect(page.locator('#blog-items .row').first()).toBeAttached();
+      await expect(page.locator('#blog-title')).toBeFocused();
+    }
+  );
 
   test('leaving the compact layout removes the popover mode', async ({ page }) => {
     await gotoLatest(page);
@@ -147,4 +147,24 @@ test.describe('wide layout', () => {
     await expect(page.locator('#sidebar-toggle')).toBeHidden();
     await expect(page.locator('#main-content')).toHaveJSProperty('inert', false);
   });
+});
+
+test.describe('sidebar selection without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test(
+    'selected state comes from the URL, not from a click handler',
+    { tag: '@red' },
+    async ({ page }) => {
+      const blog = sampleBlogWithItems();
+      await gotoBlog(page, blog.id);
+
+      const current = page.locator(
+        '#blog-list .blog-link[aria-current]:not([aria-current="false"])'
+      );
+
+      await expect(current).toHaveCount(1);
+      await expect(current).toHaveAttribute('data-blog-id', blog.id);
+    }
+  );
 });

@@ -1,12 +1,13 @@
 import { test, expect } from './fixtures.js';
 import {
+  blogUrl,
   escapeHtml,
   firstReaderRow,
+  gotoBlog,
   gotoLatest,
   mockArticles,
-  mockFeed,
   onePixelPng,
-  syntheticFeedItems,
+  sampleBlogWithItems,
   urlKey,
 } from './support.js';
 
@@ -44,6 +45,22 @@ async function openFirstReader(page) {
   await row.locator('a.title').click();
   await expect(page.locator('#reader')).toHaveJSProperty('open', true);
   return info;
+}
+
+const firstBlogReaderRow = (page) =>
+  page
+    .locator('#blog-items .row[data-blog-id]:has(a.title[href^="http"])')
+    .first();
+
+async function rowInfo(row) {
+  return row.evaluate((element) => {
+    const link = element.querySelector('a.title');
+    return {
+      blogId: element.dataset.blogId || '',
+      href: link.getAttribute('href'),
+      title: link.textContent.trim(),
+    };
+  });
 }
 
 test.describe('article reader', () => {
@@ -248,23 +265,136 @@ test.describe('article reader', () => {
     await expect(page.locator('#reader')).toHaveJSProperty('open', false);
   });
 
-  test('opens reader rows rendered from a blog feed', async ({ page }) => {
-    await gotoLatest(page);
+  test(
+    'opens reader rows rendered from a blog feed',
+    { tag: '@red' },
+    async ({ page }) => {
+      const blog = sampleBlogWithItems();
+      await gotoBlog(page, blog.id);
+      await expect(page.locator('#blog-status-text')).toHaveText(/\d+ items?/);
 
-    const sidebarLink = page.locator('#blog-list .blog-link').first();
-    const blogId = await sidebarLink.getAttribute('data-blog-id');
-    await mockFeed(page, blogId, syntheticFeedItems());
-    await mockArticles(page, blogId, {
-      'https://example.com/first': '<p>Article from the blog feed.</p>',
+      const row = firstBlogReaderRow(page);
+      const info = await rowInfo(row);
+      await mockArticles(page, blog.id, {
+        [urlKey(info.href)]: '<p>Article from the blog page.</p>',
+      });
+
+      await row.locator('a.title').click();
+
+      await expect(page.locator('#reader')).toHaveJSProperty('open', true);
+      await expect(page.locator('#reader-title')).toHaveText(info.title);
+      await expect(page.locator('#reader-body')).toContainText(
+        'Article from the blog page.'
+      );
+    }
+  );
+});
+
+test.describe('article reader on a blog page', () => {
+  test('opens from a directly loaded blog page', { tag: '@red' }, async ({ page }) => {
+    const blog = sampleBlogWithItems();
+    await gotoBlog(page, blog.id);
+
+    const row = firstBlogReaderRow(page);
+    const info = await rowInfo(row);
+    await mockArticles(page, blog.id, {
+      [urlKey(info.href)]: '<p>Directly loaded blog page article.</p>',
     });
 
-    await gotoLatest(page, `/?blog=${blogId}`);
-    await expect(page.locator('#blog-status-text')).toHaveText('2 items in this feed');
-
-    await page.locator('#blog-items .row a.title').first().click();
+    await row.locator('a.title').click();
 
     await expect(page.locator('#reader')).toHaveJSProperty('open', true);
-    await expect(page.locator('#reader-title')).toHaveText('Synthetic first item');
-    await expect(page.locator('#reader-body')).toContainText('Article from the blog feed.');
+    await expect(page.locator('#reader-title')).toHaveText(info.title);
+    await expect(page.locator('#reader-original')).toHaveAttribute('href', info.href);
+    await expect(page.locator('#reader-body')).toContainText(
+      'Directly loaded blog page article.'
+    );
   });
+
+  test('opens after a ClientRouter navigation from home', async ({ page }) => {
+    const blog = sampleBlogWithItems();
+    await gotoLatest(page);
+    await page.locator(`#blog-list .blog-link[data-blog-id="${blog.id}"]`).click();
+
+    const row = firstBlogReaderRow(page);
+    await expect(row).toBeAttached();
+
+    const info = await rowInfo(row);
+    await mockArticles(page, info.blogId, {
+      [urlKey(info.href)]: '<p>Article after navigation.</p>',
+    });
+
+    await row.locator('a.title').click();
+
+    await expect(page.locator('#reader')).toHaveJSProperty('open', true);
+    await expect(page.locator('#reader-body')).toContainText('Article after navigation.');
+  });
+
+  test(
+    "uses the blog page's own rows and article file",
+    { tag: '@red' },
+    async ({ page }) => {
+      const blog = sampleBlogWithItems();
+      await gotoBlog(page, blog.id);
+
+      const row = firstBlogReaderRow(page);
+      const info = await rowInfo(row);
+      expect(info.blogId).toBe(blog.id);
+
+      await mockArticles(page, blog.id, {
+        [urlKey(info.href)]: '<p>Body from the blog page article file.</p>',
+      });
+
+      const articleRequest = page.waitForRequest((request) =>
+        new URL(request.url()).pathname.endsWith(`/articles/${blog.id}.json`)
+      );
+      await row.locator('a.title').click();
+
+      await articleRequest;
+      await expect(page.locator('#reader-body')).toContainText(
+        'Body from the blog page article file.'
+      );
+    }
+  );
+
+  test('does not push history on a blog page', { tag: '@red' }, async ({ page }) => {
+    const blog = sampleBlogWithItems();
+    await gotoBlog(page, blog.id);
+
+    const row = firstBlogReaderRow(page);
+    const info = await rowInfo(row);
+    await mockArticles(page, blog.id, {
+      [urlKey(info.href)]: '<p>History stays put.</p>',
+    });
+
+    const historyLength = await page.evaluate(() => history.length);
+    await row.locator('a.title').click();
+    await expect(page.locator('#reader')).toHaveJSProperty('open', true);
+
+    expect(await page.evaluate(() => history.length)).toBe(historyLength);
+    expect(new URL(page.url()).pathname).toBe(blogUrl(blog.id));
+  });
+
+  test(
+    'restores focus to the triggering row on close',
+    { tag: '@red' },
+    async ({ page }) => {
+      const blog = sampleBlogWithItems();
+      await gotoBlog(page, blog.id);
+
+      const row = firstBlogReaderRow(page);
+      const info = await rowInfo(row);
+      await mockArticles(page, blog.id, {
+        [urlKey(info.href)]: '<p>Focus returns to the row.</p>',
+      });
+
+      const link = row.locator('a.title');
+      await link.click();
+      await expect(page.locator('#reader')).toHaveJSProperty('open', true);
+
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#reader')).toHaveJSProperty('open', false);
+      await expect(link).toBeFocused();
+    }
+  );
 });

@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { firstWord, gotoLatest, hostOf, mockFeed, toSearchKey } from './support.js';
+import { blogUrl, firstWord, gotoBlog, gotoLatest, hostOf, toSearchKey } from './support.js';
 
 const blogKeys = (page) =>
   page
@@ -67,22 +67,42 @@ test.describe('blog directory filter', () => {
     await expect(page.locator('#blog-list-empty')).toBeHidden();
   });
 
-  test('does not change the selected blog while filtering', async ({ page }) => {
+  test(
+    'does not change the selected blog while filtering',
+    { tag: '@red' },
+    async ({ page }) => {
+      await gotoLatest(page);
+
+      const firstLink = page.locator('#blog-list .blog-link').first();
+      const blogId = await firstLink.getAttribute('data-blog-id');
+      const currentLink = page.locator(`#blog-list .blog-link[data-blog-id="${blogId}"]`);
+
+      await gotoBlog(page, blogId);
+      await expect(currentLink).toHaveAttribute('aria-current', /^(true|page)$/);
+
+      await page.locator('#blog-filter').fill('zzzz-no-such-blog-zzzz');
+
+      await expect(currentLink).toHaveAttribute('aria-current', /^(true|page)$/);
+      await expect(page.locator('#blog-list-empty')).toBeVisible();
+      await expect(page).toHaveURL(blogUrl(blogId));
+    }
+  );
+
+  test('the filter resets after navigation', { tag: '@red' }, async ({ page }) => {
     await gotoLatest(page);
 
     const firstLink = page.locator('#blog-list .blog-link').first();
-    const blogId = await firstLink.getAttribute('data-blog-id');
-    await mockFeed(page, blogId, []);
+    const title = await firstLink.getAttribute('data-blog-title');
 
-    await gotoLatest(page, `/?blog=${blogId}`);
-    await expect(page.locator('#blog-view')).toBeVisible();
-    await expect(firstLink).toHaveAttribute('aria-current', 'true');
+    await page.locator('#blog-filter').fill(firstWord(title));
+    await expect(page.locator('#blog-list > li:not([hidden])')).not.toHaveCount(0);
 
-    await page.locator('#blog-filter').fill('zzzz-no-such-blog-zzzz');
+    await firstLink.click();
+    await expect(page.locator('#blog-title')).toHaveText(title);
 
-    await expect(firstLink).toHaveAttribute('aria-current', 'true');
-    await expect(page.locator('#blog-view')).toBeVisible();
-    await expect(page.locator('#latest-view')).toBeHidden();
-    await expect(page.locator('#blog-list-empty')).toBeVisible();
+    await page.goBack({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#post-list .row').first()).toBeVisible();
+
+    await expect(page.locator('#blog-filter')).toHaveValue('');
   });
 });

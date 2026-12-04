@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { getBlogEntries } from '../../src/lib/blogs.js';
 
 export const data = JSON.parse(
   readFileSync(new URL('../../src/data/posts.json', import.meta.url), 'utf8')
@@ -51,27 +52,43 @@ export async function gotoLatest(page, path = '/') {
   await page.locator('#post-list .row').first().waitFor({ state: 'attached' });
 }
 
+export const blogUrl = (id) => `/blog/${encodeURIComponent(id)}/`;
+
+export async function gotoBlog(page, id) {
+  await page.goto(blogUrl(id), { waitUntil: 'domcontentloaded' });
+  await page.locator('#blog-items .row').first().waitFor({ state: 'attached' });
+}
+
+const siteKey = (value) =>
+  String(value || '').trim().replace(/\/+$/, '').toLowerCase();
+
+export function sampleBlogWithItems() {
+  const blogs = getBlogEntries(data);
+  const postBySite = new Map();
+
+  for (const post of Array.isArray(data.posts) ? data.posts : []) {
+    const key = siteKey(post.siteUrl || post.feedUrl);
+    if (key && !postBySite.has(key)) postBySite.set(key, post);
+  }
+
+  for (const blog of blogs) {
+    const post = postBySite.get(siteKey(blog.siteUrl || blog.feedUrl));
+    if (Array.isArray(post?.items) && post.items.length) {
+      return { ...blog, items: post.items };
+    }
+  }
+
+  throw new Error('Snapshot has no blog with stored items');
+}
+
+export function firstRowTitle(page, scope = '#blog-items') {
+  return page.locator(`${scope} .row a.title`).first();
+}
+
 export function firstReaderRow(page) {
   return page
     .locator('#post-list .row[data-blog-id]:has(a.title[href^="http"])')
     .first();
-}
-
-export async function mockFeed(page, blogId, items, options = {}) {
-  const { status = 200, delay = 0 } = options;
-
-  await page.route(`**/feeds/${blogId}.json`, async (route) => {
-    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
-    if (status !== 200) {
-      await route.fulfill({ status, contentType: 'text/plain', body: 'feed error' });
-      return;
-    }
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ generatedAt: data.generatedAt, items }),
-    });
-  });
 }
 
 export async function mockArticles(page, blogId, items, options = {}) {

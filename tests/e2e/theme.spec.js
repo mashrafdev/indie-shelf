@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { gotoLatest } from './support.js';
+import { blogUrl, gotoLatest, sampleBlogWithItems } from './support.js';
 
 const THEME_KEY = 'webring-daily-theme';
 const storedTheme = (page) =>
@@ -165,4 +165,55 @@ test.describe('theme sync events', () => {
       'dark'
     );
   });
+});
+
+test.describe('theme across navigation', () => {
+  test.use({ colorScheme: 'light' });
+
+  test('an explicit theme survives a ClientRouter navigation', async ({
+    page,
+  }) => {
+    await page.addInitScript((key) => {
+      localStorage.setItem(key, 'dark');
+    }, THEME_KEY);
+
+    await gotoLatest(page);
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
+      'content',
+      'dark'
+    );
+
+    const blog = sampleBlogWithItems();
+    await page
+      .locator(`#blog-list .blog-link[data-blog-id="${blog.id}"]`)
+      .click();
+    await expect(page.locator('#blog-title')).toHaveText(blog.title);
+
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
+      'content',
+      'dark'
+    );
+  });
+
+  test(
+    'a blog page does not flash the wrong theme',
+    { tag: '@red' },
+    async ({ page }) => {
+      await page.addInitScript((key) => {
+        localStorage.setItem(key, 'dark');
+        document.addEventListener('DOMContentLoaded', () => {
+          window.__blogInitialColorScheme = document.querySelector(
+            'meta[name="color-scheme"]'
+          )?.content;
+        });
+      }, THEME_KEY);
+
+      const blog = sampleBlogWithItems();
+      await page.goto(blogUrl(blog.id), { waitUntil: 'domcontentloaded' });
+
+      expect(await page.evaluate(() => window.__blogInitialColorScheme)).toBe(
+        'dark'
+      );
+    }
+  );
 });
