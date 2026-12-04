@@ -62,12 +62,12 @@ MINIFLUX_TOKEN=your-miniflux-api-token
 
 ## Current state
 
-The repository is in the middle of the refactor described in `PRD.md`. Phases 0–4 are complete and phases 5–6 have not started. Helpers, CSS, the shared document shell, and the presentational components are extracted; `index.astro` is now composition plus the two browser scripts.
+The repository is in the middle of the refactor described in `PRD.md`. Phases 0–5 are complete and phase 6 has not started. Helpers, CSS, the shared document shell, presentational components, and browser modules are extracted; `index.astro` is a composition file plus the `main.js` import.
 
 | Path | Role |
 |---|---|
 | `src/layouts/BaseLayout.astro` | Document shell: doctype, `<html>`/`<head>`, charset/viewport/text-scale/color-scheme meta, inline theme bootstrap before paint, title, description, canonical, Open Graph tags, Font preload, and the single `../styles/global.css` import. Props: `title`, `description`, `canonical` (final absolute URL string). |
-| `src/pages/index.astro` | Page composition: `buildPageModel`, canonical URL calculation, `<BaseLayout>` wrapping `AppBar`, `BlogSidebar`, `BlogView`, `LatestView`, `SiteFooter`, `BlogItemTemplate`, and `ArticleReader`. Also still holds both browser scripts (~1,144 lines) until phase 5. |
+| `src/pages/index.astro` | Page composition: `buildPageModel`, canonical URL calculation, `<BaseLayout>` wrapping `AppBar`, `BlogSidebar`, `BlogView`, `LatestView`, `SiteFooter`, `BlogItemTemplate`, and `ArticleReader`, plus the processed `<script>` that imports `../scripts/main.js`. |
 | `src/components/Icon.astro` | Shared inline SVG set: `book`, `menu`, `sun`, `moon`, `search`, `close`, `arrow-up-right`, `back`. Props: `name`, `class?`, `strokeWidth?` (default `1.7`). |
 | `src/components/SearchField.astro` | Visually hidden label plus `.search-field` wrapper and search input. Props: `id`, `label`, `placeholder`, `controls`, `name?`, `compact?`, `class?`. |
 | `src/components/AppBar.astro` | Brand, updated status, sidebar toggle, theme toggle. Props: `generatedLabel`, `homeHref`. |
@@ -93,6 +93,13 @@ The repository is in the middle of the refactor described in `PRD.md`. Phases 0�
 | `src/lib/search.js` | `toSearchKey(value)` and `initialOf(value)`. |
 | `src/lib/posts.js` | `findLcpIndex(posts)` and `preparePosts(posts, blogIndex, lcpIndex)`; builds the latest-row view model. |
 | `src/lib/page.js` | `buildPageModel(data)`: returns `{ posts, blogs, description, generatedLabel }`. |
+| `src/scripts/main.js` | Single browser entry point; imports and initializes the modules in fixed order. |
+| `src/scripts/theme.js` | Theme toggle, `localStorage` override, system preference fallback, `storage` and `pageshow` sync. |
+| `src/scripts/latest-search.js` | Latest-post filter over `#post-list .row`, count, clear button, `beforematch`, highlights, and row image cleanup. |
+| `src/scripts/sidebar.js` | Blog map from the DOM, blog filter, compact popover drawer, selected-blog state, and reveal/close helpers. Exports `initSidebar`, `getBlog`, `setSelectedBlog`, `revealSelectedBlog`, `closeSidebar`. |
+| `src/scripts/blog-browser.js` | Latest/blog view switching, feed loading and caching, URL/history sync, blog-list clicks, and `pageshow`/`popstate` handling. |
+| `src/scripts/article-reader.js` | Reader dialog open/close, stored-article loading, fallback states, image cleanup, and light-dismiss fallback. |
+| `src/scripts/reader-sanitize.js` | Browser-only allowlist sanitizer and URL checks for stored article HTML. |
 | `src/pages/feeds/[id].json.js` | Prerendered `/feeds/<id>.json` endpoints with a blog's stored entries. |
 | `src/data/posts.json` | Committed Miniflux snapshot; initial render and source for `build:cached`. |
 | `scripts/fetch-feeds.mjs` | Miniflux client, site grouping, icon writing, article sanitizing, entry normalization. |
@@ -107,7 +114,7 @@ Generated and gitignored: `public/icons/`, `public/articles/`, `dist/`, `.astro/
 
 ## Target architecture
 
-`PRD.md` is the authoritative migration plan. Phases 0–4 have produced the layout, components, helpers, and styles below; the `scripts/` modules are still pending in phase 5. The intended structure after the refactor is:
+`PRD.md` is the authoritative migration plan. Phases 0–5 have produced the layout, components, helpers, styles, and browser modules below; phase 6 is cleanup and final documentation. The intended structure after the refactor is:
 
 ```text
 src/
