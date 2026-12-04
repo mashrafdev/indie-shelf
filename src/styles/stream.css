@@ -31,14 +31,6 @@
   text-wrap: pretty;
 }
 
-.stream-stamp {
-  flex: 0 0 auto;
-  margin: 0 0 0.2rem;
-  color: var(--muted);
-  font-size: 0.66rem;
-  white-space: nowrap;
-}
-
 .filter-panel {
   display: block;
   margin-block-end: 0.9rem;
@@ -261,7 +253,6 @@
   }
 
   .stream-head h1 { font-size: 1.55rem; }
-  .stream-stamp { display: none; }
 
   .controls { gap: 0.5rem; }
 

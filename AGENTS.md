@@ -62,7 +62,7 @@ MINIFLUX_TOKEN=your-miniflux-api-token
 
 ## Current state
 
-The repository is in the middle of the refactor described in `PRD.md`. Phases 0–5 are complete and phase 6 has not started. Helpers, CSS, the shared document shell, presentational components, and browser modules are extracted; `index.astro` is a composition file plus the `main.js` import.
+The refactor described in `PRD.md` is complete. Helpers, CSS, the shared document shell, presentational components, and browser modules are extracted; `index.astro` is a composition file plus the `main.js` import. Phase 6 removed the remaining dead CSS (`.no-js`, `.stream-stamp`) and finalized these docs.
 
 | Path | Role |
 |---|---|
@@ -112,9 +112,9 @@ The repository is in the middle of the refactor described in `PRD.md`. Phases 0�
 
 Generated and gitignored: `public/icons/`, `public/articles/`, `dist/`, `.astro/`, `.wrangler/`, test artifacts. `src/data/posts.json` is the only fetched content committed to git.
 
-## Target architecture
+## Architecture
 
-`PRD.md` is the authoritative migration plan. Phases 0–5 have produced the layout, components, helpers, styles, and browser modules below; phase 6 is cleanup and final documentation. The intended structure after the refactor is:
+`PRD.md` records the migration plan and is now a historical planning artifact. The current structure is:
 
 ```text
 src/
@@ -158,9 +158,9 @@ src/
   pages/index.astro   # short composition file
 ```
 
-Target rules:
+Structure rules:
 
-- `src/pages/index.astro` is at most 150 lines, with no `<style>` block and no feature JavaScript.
+- `src/pages/index.astro` stays at most 150 lines, with no `<style>` block and no feature JavaScript.
 - Components have one responsibility and stay under ~200 lines.
 - Script modules stay under ~350 lines, CSS files under ~350, helper files under ~150.
 - Global area-based CSS is intentional: selectors cross component boundaries and client-inserted rows/article HTML must be styled.
@@ -191,7 +191,7 @@ main.js
   +-- article-reader.js -> reader-sanitize.js
 ```
 
-The server renders the initial page. Browser modules rely on existing DOM contracts (`id`, classes, `data-*`) and existing JSON endpoints. Do not change the snapshot shape or data-fetching model during the refactor.
+The server renders the initial page. Browser modules rely on the DOM contracts (`id`, classes, `data-*`) and the existing JSON endpoints. Do not change the snapshot shape or data-fetching model as part of routine work.
 
 ## Helper API contracts
 
@@ -214,7 +214,7 @@ Keep the existing description text and LCP rule unchanged: promote only the firs
 
 ## DOM contract
 
-These hooks are the contract between markup and browser modules. Do not rename them during the refactor.
+These hooks are the contract between markup and browser modules. Rename or remove them only together with the owning module and its tests.
 
 | Owner | Required hooks |
 |---|---|
@@ -228,7 +228,7 @@ These hooks are the contract between markup and browser modules. Do not rename t
 
 ## Behavior contract
 
-The refactor must preserve:
+The site currently guarantees:
 
 - Initial render shows latest view; blog view is hidden.
 - Latest search filters by title and blog name, updates count, toggles clear, updates highlights when supported, and clears on `Escape`.
@@ -275,15 +275,15 @@ The Playwright suite in `tests/e2e/` covers rendering, search, blog filter, draw
 ## Documentation workflow
 
 - `README.md` stays a compact human quick start. Do not add deep architecture or behavior detail there.
-- `AGENTS.md` is the LLM source of truth. **After each completed PRD phase**, update it to reflect the new current state: file map, commands, architecture, contracts, and any changed gotchas. Then update the PRD progress table and audit log.
-- Before marking a phase complete, run the required tests above and record the evidence.
+- `AGENTS.md` is the LLM source of truth. Keep it current whenever structure, commands, architecture, contracts, or gotchas change.
+- For any future phased work, update the PRD progress table and audit log after each completed phase, and record test evidence before marking it complete.
 - `PRD.md` and `audit/` are local planning artifacts and must remain gitignored. Do not commit them.
 - Keep `tests/README.md` aligned with the suite's scope.
 
 ## Conventions
 
-- Preserve existing markup, URLs, styling, accessibility behavior, and client-side behavior unless the PRD explicitly allows a change.
-- Move CSS rules verbatim. Do not restyle while moving.
+- Preserve existing markup, URLs, styling, accessibility behavior, and client-side behavior unless a change is intentional and covered by tests.
+- Move CSS rules verbatim when relocating them. Do not restyle while moving.
 - Use area-based global CSS, not scoped component CSS, because client-inserted DOM must be covered.
 - CSS lives in `src/styles/` and is imported once through `global.css`; keep the fixed import order and do not add `<style>` blocks to pages.
 - Keep `PostRow` and `BlogItemTemplate` row classes/data attributes in sync; add a short comment linking them.
@@ -292,7 +292,7 @@ The Playwright suite in `tests/e2e/` covers rendering, search, blog filter, draw
 - Prefer domain-named helpers over a generic utility module.
 - Scope latest-search row queries to `#post-list`.
 - Comments explain non-obvious behavior only; do not restate code.
-- One commit per refactor phase on a refactor branch. Keep markup-only, CSS-only, and script-only changes separate.
+- Keep markup-only, CSS-only, and script-only changes separate when practical.
 
 ## Gotchas
 

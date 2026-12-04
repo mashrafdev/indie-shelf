@@ -256,7 +256,6 @@
   }
 
   .sidebar-toggle { display: inline-flex; }
-  .no-js .sidebar-toggle { display: none; }
 }
 
 html.drawer-open { overflow: hidden; }
