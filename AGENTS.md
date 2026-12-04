@@ -1,0 +1,271 @@
+# AGENTS.md
+
+This file is the source of truth for AI agents working in this repository. Read it before changing code. `README.md` is intentionally a short human quick start; do not grow it into an implementation guide. Durable technical detail belongs here.
+
+## Project overview
+
+Webring Daily is a fully static Astro site that reads a self-hosted [Miniflux](https://miniflux.app/) instance and presents personal blogs as a reading room.
+
+- Feeds are grouped by site hostname, so RSS/Atom/JSON variants and comment feeds for one site become one blog.
+- The home page lists the latest story from each blog, with source avatar, excerpt, and optional thumbnail.
+- Selecting a blog shows its site link, representative feed URL, and the entries Miniflux has stored.
+- Selecting a post opens the stored article in a same-page reading sheet, with a link to the original.
+- The interface is English. Blog names, titles, descriptions, and feed content are shown as published and may be in other languages.
+- The site is hosted on Cloudflare Workers as static assets. Production URL: `https://webring-daily.mashrafdev.workers.dev/`.
+
+## Stack and runtime
+
+- Astro `7.4.13`, `output: 'static'`, no Astro adapter.
+- Node.js `>=22.23.4`; `.nvmrc` pins `22.23.5`.
+- Plain JavaScript modules. No TypeScript, no client framework, no router, no state library.
+- Playwright for end-to-end tests.
+- `sanitize-html` at build time for stored article HTML.
+- Wrangler `4.170.0` for Cloudflare deployment.
+- IBM Plex Mono is served locally from `src/assets/fonts/` through Astro's Fonts API.
+
+## Commands
+
+```sh
+npm ci                    # install
+npm run fetch             # refresh snapshot and generated assets from Miniflux
+npm run dev               # Astro dev server
+npm run build             # fetch, then static build to dist/
+npm run build:cached      # build from committed snapshot only
+npm run preview           # serve dist/
+npm run deploy            # fetch, build, wrangler deploy
+npm run test:e2e          # Playwright smoke suite (builds cached site + preview)
+npm run test:e2e:headed
+npm run test:e2e:ui
+npm run test:e2e:report
+```
+
+Syntax-check plain JS after changing helpers or browser modules:
+
+```sh
+for f in src/lib/*.js src/scripts/*.js; do node --check "$f"; done
+```
+
+## Environment and secrets
+
+Local `.env`:
+
+```sh
+MINIFLUX_SERVER=https://rss.example.com
+MINIFLUX_TOKEN=your-miniflux-api-token
+```
+
+- `.env` is gitignored and read only by `scripts/fetch-feeds.mjs`; it is never bundled.
+- GitHub Actions needs `MINIFLUX_SERVER`, `MINIFLUX_TOKEN`, `CLOUDFLARE_API_TOKEN`, and `CLOUDFLARE_ACCOUNT_ID` as repository secrets.
+- `CLOUDFLARE_API_TOKEN` should come from the **Edit Cloudflare Workers** template and be scoped to the owning account.
+- On a new Cloudflare account, register a `workers.dev` subdomain once before the first deploy.
+- The production URL is hardcoded in `astro.config.mjs` for canonical and Open Graph URLs. Update it if a custom domain is attached.
+
+## Current state
+
+The repository is in the middle of the refactor described in `PRD.md`. Phase 0 is complete and phases 1–6 have not started, so most behavior still lives in one large file.
+
+| Path | Role |
+|---|---|
+| `src/pages/index.astro` | Page frontmatter, document head, global CSS, markup, and both browser scripts (~3,041 lines). |
+| `src/lib/blogs.js` | `getBlogEntries(data)`: normalizes the blog directory, merges duplicate site URLs, creates stable IDs, sorts by newest post, and computes UTC today counts. |
+| `src/pages/feeds/[id].json.js` | Prerendered `/feeds/<id>.json` endpoints with a blog's stored entries. |
+| `src/data/posts.json` | Committed Miniflux snapshot; initial render and source for `build:cached`. |
+| `scripts/fetch-feeds.mjs` | Miniflux client, site grouping, icon writing, article sanitizing, entry normalization. |
+| `src/assets/fonts/` | Locally served IBM Plex Mono files registered in `astro.config.mjs`. |
+| `public/_headers` | Cloudflare cache policy copied into `dist/`. |
+| `wrangler.jsonc` | Worker name, compatibility date, static asset directory. |
+| `playwright.config.js` | Builds cached site, starts preview on port `4399`, prefers system Chromium. |
+| `tests/e2e/` | Playwright smoke suite. |
+| `.github/workflows/daily.yml` | Scheduled and push-triggered build and Cloudflare deploy. |
+
+Generated and gitignored: `public/icons/`, `public/articles/`, `dist/`, `.astro/`, `.wrangler/`, test artifacts. `src/data/posts.json` is the only fetched content committed to git.
+
+## Target architecture
+
+`PRD.md` is the authoritative migration plan. The intended structure after the refactor is:
+
+```text
+src/
+  layouts/BaseLayout.astro
+  components/
+    AppBar.astro
+    ArticleReader.astro
+    BlogItemTemplate.astro
+    BlogSidebar.astro
+    BlogView.astro
+    Icon.astro
+    LatestView.astro
+    PostRow.astro
+    SearchField.astro
+    SiteFooter.astro
+  lib/
+    blogs.js
+    dates.js
+    page.js
+    posts.js
+    search.js
+    urls.js
+  scripts/
+    main.js
+    article-reader.js
+    blog-browser.js
+    latest-search.js
+    reader-sanitize.js
+    sidebar.js
+    theme.js
+  styles/
+    app-bar.css
+    base.css
+    blog-detail.css
+    footer.css
+    global.css
+    reader.css
+    sidebar.css
+    stream.css
+    tokens.css
+  pages/index.astro   # short composition file
+```
+
+Target rules:
+
+- `src/pages/index.astro` is at most 150 lines, with no `<style>` block and no feature JavaScript.
+- Components have one responsibility and stay under ~200 lines.
+- Script modules stay under ~350 lines, CSS files under ~350, helper files under ~150.
+- Global area-based CSS is intentional: selectors cross component boundaries and client-inserted rows/article HTML must be styled.
+- One browser entry point, `src/scripts/main.js`, with this init order:
+  `initTheme()`, `initLatestSearch()`, `initSidebar()`, `initBlogBrowser()`, `initArticleReader()`.
+- Named exports only. Each browser module exports an `init...()` function. No generic `utils.js`.
+- Do not add dependencies, TypeScript, a client router, or a state library.
+
+## Data flow
+
+```text
+src/data/posts.json
+        |
+        v
+lib/page.js: buildPageModel(data)
+        |
+        +--> posts[] ----------> LatestView -> PostRow
+        +--> blogs[] ----------> BlogSidebar
+        +--> description ------> BaseLayout
+        +--> generatedLabel ---> AppBar / SiteFooter
+
+Browser:
+main.js
+  +-- theme.js
+  +-- latest-search.js
+  +-- sidebar.js
+  +-- blog-browser.js
+  +-- article-reader.js -> reader-sanitize.js
+```
+
+The server renders the initial page. Browser modules rely on existing DOM contracts (`id`, classes, `data-*`) and existing JSON endpoints. Do not change the snapshot shape or data-fetching model during the refactor.
+
+## Helper API contracts
+
+| Function | Contract |
+|---|---|
+| `formatPostDate(iso)` | Validates a `YYYY-MM-DD` UTC date; returns `''` for invalid input. |
+| `formatGeneratedDate(iso)` | Returns `''` for an invalid date. |
+| `safeHttpUrl(value, base?)` | Returns an absolute `http:`/`https:` URL or `''`. Never `javascript:` or `data:`. |
+| `siteKeyOf(value)` | Trims, removes trailing slashes, lowercases. |
+| `hostOf(value)` | Hostname without leading `www.`, lowercased, or `''`. |
+| `urlKey(value, base?)` | Absolute URL without the hash; used for article lookup. |
+| `toSearchKey(value)` | NFD-normalizes, strips diacritics, lowercases, collapses whitespace. |
+| `initialOf(value)` | First Unicode code point uppercased, or `'?'`. |
+| `createBlogIndex(blogs)` | `{ byId, idForPost }` using current site/feed URL matching rules. |
+| `findLcpIndex(posts)` | First image index only when within the first six posts; otherwise `-1`. |
+| `preparePosts(posts, blogIndex, lcpIndex)` | Resolves safe URLs, dates, blog identity, source label/initial/icon, LCP flag. |
+| `buildPageModel(data)` | Returns `{ posts, blogs, description, generatedLabel }`. |
+
+Keep the existing description text and LCP rule unchanged: promote only the first image when it is within the first six posts; all other thumbnails stay `loading="lazy"`.
+
+## DOM contract
+
+These hooks are the contract between markup and browser modules. Do not rename them during the refactor.
+
+| Owner | Required hooks |
+|---|---|
+| Theme | `#theme-toggle`, `meta[name="color-scheme"]`, `localStorage['webring-daily-theme']`, `.theme-toggle .label-light`, `.theme-toggle .label-dark` |
+| Latest search | `#q`, `#post-list`, `#count`, `#empty-state`, `#clear-search`, `.row`, `a.title`, `.row-source-name`, `.meta a` |
+| Sidebar | `#blog-sidebar`, `#sidebar-toggle`, `.sidebar-toggle-text`, `#sidebar-close`, `#blog-filter`, `#blog-count`, `#blog-list`, `#blog-list-empty`, `.blog-nav`, `.blog-link[data-blog-id]`, `li[data-blog-key]`, `data-blog-title`, `data-site-url`, `data-feed-url` |
+| Blog view | `#blog-view`, `#latest-view`, `#blog-title`, `#blog-site-part`, `#blog-site-link`, `#blog-feed-part`, `#blog-feed-link`, `#blog-meta-empty`, `#blog-status-text`, `#blog-status-link`, `#feed-progress`, `#blog-items`, `#blog-empty-state`, `#back-to-latest`, `#latest-heading`, `#blog-item-template` |
+| Rows | `.row[data-blog-id]`, `a.title`, `.meta`, `.meta time`, `.desc`, `.thumb`, `.row-source-name`, `.row-avatar`, `.row-avatar-img`, `.row-avatar-initial`, `.row-arrow` |
+| Reader | `#reader`, `#reader-title`, `#reader-meta`, `#reader-body`, `#reader-status`, `#reader-original`, `#reader-close` |
+| Layout | `#main-content`, `#blogs-heading`, `.page`, `.layout`, `.main-content` |
+
+## Behavior contract
+
+The refactor must preserve:
+
+- Initial render shows latest view; blog view is hidden.
+- Latest search filters by title and blog name, updates count, toggles clear, updates highlights when supported, and clears on `Escape`.
+- `beforematch` clears search when the browser's find feature reaches a hidden row.
+- Blog filter searches blog names and hosts without changing the selected blog.
+- On compact screens the sidebar becomes a manual popover drawer with inert background, `Escape`/backdrop close, and focus return.
+- Choosing a blog pushes `?blog=<id>`, shows the blog view, updates the document title, and focuses the blog heading.
+- Back returns to latest, pushes history, and focuses the latest heading.
+- `popstate` and persisted `pageshow` sync the view from the URL.
+- Invalid `?blog=` values are removed with `replaceState`.
+- Blog feed items load from `/feeds/<id>.json`, cache in memory, and show loading, empty, and error states.
+- Article rows open the reader only when the row has a blog ID and a safe URL.
+- Modifier-clicks, middle-clicks, and "open in new tab" go directly to the original post.
+- The reader loads `/articles/<id>.json`, looks up by URL without the hash, and sanitizes HTML before insertion.
+- The reader falls back to summary + original link when the full article is unavailable.
+- Theme follows system preference by default, persists an explicit override, updates the `color-scheme` meta tag, and restores on `pageshow`/`storage`.
+- No-JS users still see latest posts and a static sidebar.
+- Broken images are removed from rows and reader content.
+
+## Feed and asset pipeline
+
+- `scripts/fetch-feeds.mjs` calls `GET /v1/feeds`, then `GET /v1/feeds/<id>/entries` per subscription.
+- Feeds sharing a site hostname are merged; entries duplicated across feeds are deduplicated by URL.
+- Each feed request asks for up to 100 entries; each blog keeps up to 200 merged items.
+- Sites with no stored entries are omitted. Failed feeds are logged; the build stops only if Miniflux returns no entries at all.
+- Descriptions and images come from stored HTML content and enclosures. Images load from original sites and are removed on error.
+- Article bodies are sanitized at build time into `public/articles/<blog-id>.json`, keyed by canonical URL. The reader fetches only the selected blog's file, caches it in memory, and sanitizes again before inserting.
+- Sidebar icons come from Miniflux's cached feed icons and are written to `public/icons/`. Blogs without a usable icon show a letter badge.
+- `src/data/posts.json` is the committed initial snapshot. CI fetches fresh content, deploys the output, and does not commit fetched content back.
+- `build:cached` without a prior fetch still renders, but article bodies and generated icons are unavailable; the reader falls back to summary + original link.
+
+## Testing requirements
+
+The Playwright suite in `tests/e2e/` covers rendering, search, blog filter, drawer, blog view, reader, theme, no-JS, and accessibility hooks.
+
+- Run `npm run test:e2e` after every behavior-affecting change and after every completed refactor phase.
+- Also run `npm run build:cached`, `node --check` on changed plain JS, and `git diff --check`.
+- Do not mark a phase complete while tests fail.
+- Update or add tests when a contract changes intentionally.
+- The config builds the cached site, starts `astro preview` on `4399` (override with `E2E_PORT`), and reuses an existing server outside CI.
+- It prefers `/usr/bin/chromium`, `/usr/bin/chromium-browser`, or `/usr/bin/google-chrome`; otherwise run `npx playwright install chromium` once.
+- Failures write artifacts to `test-results/` and `playwright-report/`, both gitignored.
+
+## Documentation workflow
+
+- `README.md` stays a compact human quick start. Do not add deep architecture or behavior detail there.
+- `AGENTS.md` is the LLM source of truth. **After each completed PRD phase**, update it to reflect the new current state: file map, commands, architecture, contracts, and any changed gotchas. Then update the PRD progress table and audit log.
+- Before marking a phase complete, run the required tests above and record the evidence.
+- `PRD.md` and `audit/` are local planning artifacts and must remain gitignored. Do not commit them.
+- Keep `tests/README.md` aligned with the suite's scope.
+
+## Conventions
+
+- Preserve existing markup, URLs, styling, accessibility behavior, and client-side behavior unless the PRD explicitly allows a change.
+- Move CSS rules verbatim. Do not restyle while moving.
+- Use area-based global CSS, not scoped component CSS, because client-inserted DOM must be covered.
+- Keep `PostRow` and `BlogItemTemplate` row classes/data attributes in sync; add a short comment linking them.
+- Keep the inline theme bootstrap in `BaseLayout` before body paint to avoid a flash of the wrong theme.
+- Prefer domain-named helpers over a generic utility module.
+- Scope latest-search row queries to `#post-list`.
+- Comments explain non-obvious behavior only; do not restate code.
+- One commit per refactor phase on a refactor branch. Keep markup-only, CSS-only, and script-only changes separate.
+
+## Gotchas
+
+- `public/articles/` and `public/icons/` are generated and gitignored. A cached build without a fetch cannot show stored article bodies or real icons.
+- `PRD.md` and `audit/` are gitignored; `git status --short` should not show them.
+- The article sheet is a native modal dialog and must not push a history entry of its own.
+- The mobile drawer is a navigation panel, not a page; it must not push history.
+- Article HTML is sanitized twice: at build time and again in the browser before insertion.
+- Inline `onerror="this.remove()"` is retained for now; CSP hardening is out of scope.
+- Cloudflare serves only static files; the fetch script runs during build and needs no runtime bindings.
