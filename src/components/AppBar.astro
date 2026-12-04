@@ -1,0 +1,48 @@
+---
+import Icon from './Icon.astro';
+
+const { generatedLabel, homeHref } = Astro.props;
+---
+
+<header class="app-bar">
+  <div class="app-bar-inner">
+    <a class="brand" href={homeHref} aria-label="Webring Daily home">
+      <span class="brand-mark" aria-hidden="true">
+        <Icon name="book" strokeWidth={1.6} />
+      </span>
+      <span class="brand-copy">
+        <span class="brand-name">Webring Daily</span>
+        <span class="brand-tag">Independent web reader</span>
+      </span>
+    </a>
+
+    <div class="app-bar-actions">
+      {generatedLabel && (
+        <p class="app-status">
+          <span class="app-status-dot" aria-hidden="true"></span>
+          Updated {generatedLabel}
+        </p>
+      )}
+      <button
+        class="button sidebar-toggle"
+        id="sidebar-toggle"
+        type="button"
+        aria-controls="blog-sidebar"
+        aria-expanded="false"
+      >
+        <Icon name="menu" />
+        <span class="sidebar-toggle-text">Blogs</span>
+      </button>
+      <button class="button theme-toggle" id="theme-toggle" type="button">
+        <span class="label-light">
+          <Icon name="sun" />
+          <span class="label-text">Use light</span>
+        </span>
+        <span class="label-dark">
+          <Icon name="moon" />
+          <span class="label-text">Use dark</span>
+        </span>
+      </button>
+    </div>
+  </div>
+</header>

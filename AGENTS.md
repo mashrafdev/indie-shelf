@@ -62,12 +62,22 @@ MINIFLUX_TOKEN=your-miniflux-api-token
 
 ## Current state
 
-The repository is in the middle of the refactor described in `PRD.md`. Phases 0–3 are complete and phases 4–6 have not started. Helpers, CSS, and the shared document shell are extracted; `index.astro` still owns the body markup and browser scripts.
+The repository is in the middle of the refactor described in `PRD.md`. Phases 0–4 are complete and phases 5–6 have not started. Helpers, CSS, the shared document shell, and the presentational components are extracted; `index.astro` is now composition plus the two browser scripts.
 
 | Path | Role |
 |---|---|
 | `src/layouts/BaseLayout.astro` | Document shell: doctype, `<html>`/`<head>`, charset/viewport/text-scale/color-scheme meta, inline theme bootstrap before paint, title, description, canonical, Open Graph tags, Font preload, and the single `../styles/global.css` import. Props: `title`, `description`, `canonical` (final absolute URL string). |
-| `src/pages/index.astro` | Page composition: frontmatter built from `buildPageModel`, canonical URL calculation, body markup wrapped in `BaseLayout`, and both browser scripts (~1,485 lines). |
+| `src/pages/index.astro` | Page composition: `buildPageModel`, canonical URL calculation, `<BaseLayout>` wrapping `AppBar`, `BlogSidebar`, `BlogView`, `LatestView`, `SiteFooter`, `BlogItemTemplate`, and `ArticleReader`. Also still holds both browser scripts (~1,144 lines) until phase 5. |
+| `src/components/Icon.astro` | Shared inline SVG set: `book`, `menu`, `sun`, `moon`, `search`, `close`, `arrow-up-right`, `back`. Props: `name`, `class?`, `strokeWidth?` (default `1.7`). |
+| `src/components/SearchField.astro` | Visually hidden label plus `.search-field` wrapper and search input. Props: `id`, `label`, `placeholder`, `controls`, `name?`, `compact?`, `class?`. |
+| `src/components/AppBar.astro` | Brand, updated status, sidebar toggle, theme toggle. Props: `generatedLabel`, `homeHref`. |
+| `src/components/BlogSidebar.astro` | Blog filter, blog list with icons and UTC today badges, close button, legend, no-JS note. Props: `blogs`. |
+| `src/components/PostRow.astro` | One server-rendered latest-post row. Props: `post` (prepared `PostView`). |
+| `src/components/LatestView.astro` | Stream head, search panel, count, clear button, post list, empty state. Props: `posts`. |
+| `src/components/BlogView.astro` | Static blog-detail shell, toolbar, header, status row, list, empty state. No props. |
+| `src/components/BlogItemTemplate.astro` | Hidden `<template>` row used by the browser. No props; keep its row markup in sync with `PostRow.astro`. |
+| `src/components/ArticleReader.astro` | Static article reader `<dialog>` shell. No props. |
+| `src/components/SiteFooter.astro` | Footer brand, note, credit. Props: `generatedLabel`. |
 | `src/styles/global.css` | Import entry for the area CSS files, in fixed order: tokens, base, app-bar, sidebar, stream, blog-detail, reader, footer. |
 | `src/styles/tokens.css` | `:root` variables, contrast token overrides, color-scheme meta overrides, `::selection`, `::highlight(search-match)`. |
 | `src/styles/base.css` | Reset, `body`, links, form controls, `.visually-hidden`, skip link, focus styles, `.eyebrow`, page shell, `.button*`, `.search-field*`, pointer and forced-colors rules. |
@@ -97,7 +107,7 @@ Generated and gitignored: `public/icons/`, `public/articles/`, `dist/`, `.astro/
 
 ## Target architecture
 
-`PRD.md` is the authoritative migration plan. The intended structure after the refactor is:
+`PRD.md` is the authoritative migration plan. Phases 0–4 have produced the layout, components, helpers, and styles below; the `scripts/` modules are still pending in phase 5. The intended structure after the refactor is:
 
 ```text
 src/
@@ -270,6 +280,7 @@ The Playwright suite in `tests/e2e/` covers rendering, search, blog filter, draw
 - Use area-based global CSS, not scoped component CSS, because client-inserted DOM must be covered.
 - CSS lives in `src/styles/` and is imported once through `global.css`; keep the fixed import order and do not add `<style>` blocks to pages.
 - Keep `PostRow` and `BlogItemTemplate` row classes/data attributes in sync; add a short comment linking them.
+- `SearchField` renders its own `.visually-hidden` label, so `.controls label` styling is not needed.
 - Keep the inline theme bootstrap in `BaseLayout` before body paint to avoid a flash of the wrong theme.
 - Prefer domain-named helpers over a generic utility module.
 - Scope latest-search row queries to `#post-list`.

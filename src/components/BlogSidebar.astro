@@ -1,0 +1,82 @@
+---
+import Icon from './Icon.astro';
+import SearchField from './SearchField.astro';
+import { initialOf, toSearchKey } from '../lib/search.js';
+
+const { blogs } = Astro.props;
+---
+
+<aside class="sidebar" id="blog-sidebar" aria-labelledby="blogs-heading">
+  <div class="sidebar-head">
+    <h2 id="blogs-heading">Blogs</h2>
+    <p class="sidebar-count" id="blog-count" role="status" aria-atomic="true">{blogs.length} blogs</p>
+    <button class="button button-icon sidebar-close" id="sidebar-close" type="button" aria-label="Close blogs">
+      <Icon name="close" />
+    </button>
+  </div>
+
+  <div class="sidebar-search">
+    <SearchField
+      id="blog-filter"
+      label="Filter blogs by name or site"
+      placeholder="Filter blogs…"
+      controls="blog-list"
+      compact
+    />
+  </div>
+
+  <p class="sidebar-legend">Newest first. Badges count posts published today (UTC).</p>
+
+  <nav class="blog-nav" aria-label="All blogs">
+    <ul class="blog-list" id="blog-list" role="list">
+      {
+        blogs.map((blog) => (
+          <li data-blog-key={toSearchKey(`${blog.title} ${blog.host}`)}>
+            <a
+              class="blog-link"
+              href={`?blog=${encodeURIComponent(blog.id)}`}
+              data-blog-id={blog.id}
+              data-blog-title={blog.title}
+              data-site-url={blog.siteUrl}
+              data-feed-url={blog.feedUrl}
+            >
+              <span class="blog-icon-wrap" aria-hidden="true">
+                {blog.icon && (
+                  <img
+                    class="blog-icon"
+                    src={blog.icon}
+                    alt=""
+                    width="18"
+                    height="18"
+                    loading="lazy"
+                    decoding="async"
+                    onerror="this.remove()"
+                  />
+                )}
+                <span class="blog-initial">{initialOf(blog.title)}</span>
+              </span>
+              <span class="blog-text">
+                <span class="blog-name">{blog.title}</span>
+                {blog.showHost && <span class="blog-host">{blog.host}</span>}
+              </span>
+              {blog.todayCount > 0 && (
+                <span
+                  class="blog-today"
+                  aria-label={`${blog.todayCount} post${blog.todayCount === 1 ? '' : 's'} published today (UTC)`}
+                  title={`${blog.todayCount} post${blog.todayCount === 1 ? '' : 's'} published today (UTC)`}
+                >
+                  {blog.todayCount}
+                </span>
+              )}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+    <p class="sidebar-empty" id="blog-list-empty" hidden>No blogs match that filter.</p>
+  </nav>
+
+  <noscript>
+    <p class="sidebar-empty">JavaScript is off, so blog feeds cannot open here. The latest posts below are still available.</p>
+  </noscript>
+</aside>

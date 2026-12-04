@@ -1,0 +1,59 @@
+---
+import Icon from './Icon.astro';
+
+const { post } = Astro.props;
+---
+
+{/* Keep row classes and data attributes in sync with BlogItemTemplate.astro. */}
+<li class="row" data-blog-id={post.blogId}>
+  <div class="row-inner">
+    <div class="body">
+      <h2>
+        <a class="title" href={post.postUrl}>{post.title}</a>
+      </h2>
+      <p class="meta">
+        <a class="row-source" href={post.siteHref}>
+          <span class="row-avatar" aria-hidden="true">
+            {post.sourceIcon && (
+              <img
+                class="row-avatar-img"
+                src={post.sourceIcon}
+                alt=""
+                width="16"
+                height="16"
+                loading="lazy"
+                decoding="async"
+                onerror="this.remove()"
+              />
+            )}
+            <span class="row-avatar-initial">{post.sourceInitial}</span>
+          </span>
+          <span class="row-source-name">{post.sourceName}</span>
+        </a>
+        {post.dateLabel && (
+          <>
+            <span aria-hidden="true">·</span>
+            <time datetime={post.date}>{post.dateLabel}</time>
+          </>
+        )}
+      </p>
+      {post.desc && <p class="desc">{post.desc}</p>}
+    </div>
+    {post.imageUrl && (
+      <img
+        class="thumb"
+        src={post.imageUrl}
+        alt=""
+        width="80"
+        height="80"
+        loading={post.isLcp ? undefined : 'lazy'}
+        fetchpriority={post.isLcp ? 'high' : undefined}
+        decoding="async"
+        referrerpolicy="no-referrer"
+      />
+    )}
+    <span class="row-arrow" aria-hidden="true">
+      <Icon name="arrow-up-right" />
+    </span>
+  </div>
+</li>

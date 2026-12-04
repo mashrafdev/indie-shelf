@@ -1,0 +1,33 @@
+---
+import Icon from './Icon.astro';
+---
+
+<section class="blog-view" id="blog-view" aria-labelledby="blog-title" hidden>
+  <div class="detail-toolbar">
+    <button class="button back-button" id="back-to-latest" type="button">
+      <Icon name="back" />
+      All latest posts
+    </button>
+  </div>
+
+  <header class="blog-detail-header">
+    <p class="eyebrow"><span aria-hidden="true">//</span> Blog feed</p>
+    <h1 id="blog-title" tabindex="-1">Blog</h1>
+    <p class="blog-detail-meta" id="blog-detail-meta">
+      <span id="blog-site-part" hidden>Site: <a id="blog-site-link"></a></span>
+      <span id="blog-feed-part" hidden>Feed: <a class="blog-feed-url" id="blog-feed-link"></a></span>
+      <span id="blog-meta-empty" hidden>No site or feed URL is available for this blog.</span>
+    </p>
+  </header>
+
+  <div class="blog-status-row">
+    <p class="count" id="blog-status" role="status" aria-atomic="true">
+      <span id="blog-status-text"></span>
+      <a id="blog-status-link" hidden>Open the feed directly</a>
+    </p>
+    <progress class="feed-progress" id="feed-progress" aria-label="Loading feed items" hidden></progress>
+  </div>
+
+  <ul class="list" id="blog-items" role="list" aria-label="Feed items"></ul>
+  <p class="empty-state" id="blog-empty-state" hidden>No items are available for this feed right now.</p>
+</section>

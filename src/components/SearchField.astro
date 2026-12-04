@@ -1,0 +1,26 @@
+---
+import Icon from './Icon.astro';
+
+const { id, label, placeholder, controls, name, compact = false, class: className } = Astro.props;
+
+const classes = ['search-field', compact && 'search-field-compact', className]
+  .filter(Boolean)
+  .join(' ');
+---
+
+<label class="visually-hidden" for={id}>{label}</label>
+<div class={classes}>
+  <Icon name="search" />
+  <input
+    id={id}
+    name={name}
+    type="search"
+    placeholder={placeholder}
+    autocomplete="off"
+    autocapitalize="off"
+    autocorrect="off"
+    spellcheck="false"
+    enterkeyhint="search"
+    aria-controls={controls}
+  />
+</div>

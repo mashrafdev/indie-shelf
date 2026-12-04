@@ -1,0 +1,16 @@
+---
+const { generatedLabel } = Astro.props;
+---
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div>
+      <p class="footer-brand"><span class="footer-mark" aria-hidden="true">W</span> Webring Daily</p>
+      <p class="footer-note">A daily reading room for the independent web. Posts are stored by a self-hosted Miniflux reader.</p>
+    </div>
+    <p class="footer-credit">
+      {generatedLabel && <>Updated {generatedLabel}. </>}
+      Set in <a href="https://github.com/google/fonts/tree/main/ofl/ibmplexmono">IBM Plex Mono</a>, SIL OFL 1.1.
+    </p>
+  </div>
+</footer>
