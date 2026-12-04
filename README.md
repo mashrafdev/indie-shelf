@@ -38,5 +38,5 @@ The site is deployed to Cloudflare Workers as static assets. GitHub Actions buil
 ## Documentation
 
 - `AGENTS.md` is the source of truth for architecture, behavior, conventions, and verification.
-- `PRD.md` and `audit/` are local planning artifacts and are gitignored.
+- Local planning artifacts (`PRD.md`, `audit/`) are gitignored if future phased work needs them.
 - `tests/README.md` describes the end-to-end suite.

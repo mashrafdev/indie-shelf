@@ -13,6 +13,6 @@ public/articles/
 /playwright-report/
 /blob-report/
 
-# Local refactor planning and audit artifacts
+# Local planning artifacts for phased work (keep untracked)
 /PRD.md
 /audit/

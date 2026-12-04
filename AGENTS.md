@@ -62,7 +62,7 @@ MINIFLUX_TOKEN=your-miniflux-api-token
 
 ## Current state
 
-The refactor described in `PRD.md` is complete. Helpers, CSS, the shared document shell, presentational components, and browser modules are extracted; `index.astro` is a composition file plus the `main.js` import. Phase 6 removed the remaining dead CSS (`.no-js`, `.stream-stamp`) and finalized these docs.
+The refactor of `src/pages/index.astro` into modules is complete. Helpers, CSS, the shared document shell, presentational components, and browser modules are extracted; `index.astro` is a composition file plus the `main.js` import. Phase 6 removed the remaining dead CSS (`.no-js`, `.stream-stamp`) and finalized these docs. The planning and audit artifacts from that work were archived outside the repository and are not part of the working tree.
 
 | Path | Role |
 |---|---|
@@ -114,7 +114,7 @@ Generated and gitignored: `public/icons/`, `public/articles/`, `dist/`, `.astro/
 
 ## Architecture
 
-`PRD.md` records the migration plan and is now a historical planning artifact. The current structure is:
+The current structure is:
 
 ```text
 src/
@@ -276,7 +276,7 @@ The Playwright suite in `tests/e2e/` covers rendering, search, blog filter, draw
 
 - `README.md` stays a compact human quick start. Do not add deep architecture or behavior detail there.
 - `AGENTS.md` is the LLM source of truth. Keep it current whenever structure, commands, architecture, contracts, or gotchas change.
-- For any future phased work, update the PRD progress table and audit log after each completed phase, and record test evidence before marking it complete.
+- For any future phased work, keep a local `PRD.md` progress table and `audit/` evidence, and record test evidence before marking a phase complete.
 - `PRD.md` and `audit/` are local planning artifacts and must remain gitignored. Do not commit them.
 - Keep `tests/README.md` aligned with the suite's scope.
 
@@ -297,7 +297,7 @@ The Playwright suite in `tests/e2e/` covers rendering, search, blog filter, draw
 ## Gotchas
 
 - `public/articles/` and `public/icons/` are generated and gitignored. A cached build without a fetch cannot show stored article bodies or real icons.
-- `PRD.md` and `audit/` are gitignored; `git status --short` should not show them.
+- `PRD.md` and `audit/` are gitignored so `git status --short` stays clean; the completed refactor's artifacts were archived outside the repo and are not in the working tree.
 - Astro/Vite inlines the `global.css` `@import` chain into one bundled stylesheet; the order in `global.css` is the cascade order.
 - The article sheet is a native modal dialog and must not push a history entry of its own.
 - The mobile drawer is a navigation panel, not a page; it must not push history.
