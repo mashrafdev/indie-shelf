@@ -71,11 +71,11 @@ The page uses IBM Plex Mono, served locally under the SIL Open Font License 1.1 
 
 Use the search field above the reading list to find latest posts by title or blog name. Matches are highlighted, and filtered-out posts stay reachable through the browser's own Find in page feature.
 
-The library filter searches blog names and site hosts without changing the selected blog. On small screens, the **Blogs** button opens the library drawer and <kbd>Esc</kbd> closes it. Choosing a blog opens its full feed, updates the URL to `?blog=<id>`, and moves focus to the blog heading. The **All latest posts** button returns to the main list.
+The library filter searches blog names and site hosts without changing the selected blog. On small screens, the **Blogs** button opens the library drawer, and the drawer closes with its close button, a tap outside it, or <kbd>Esc</kbd>. The drawer is a navigation panel, not a page, so it does not push a history entry; the browser Back button keeps doing normal navigation instead of being repurposed to close it. Choosing a blog opens its full feed, updates the URL to `?blog=<id>`, and moves focus to the blog heading. The **All latest posts** button returns to the main list.
 
 Full feed items are loaded on demand from `/feeds/<id>.json`, so the initial page only contains the latest posts and the blog directory.
 
-Choosing a post title opens the reading sheet, which slides in from the right on wide screens and fills the viewport on phones. It shows the article HTML stored by Miniflux. The sheet can be closed with its close button, <kbd>Esc</kbd>, or a click outside it. Modifier-clicks, middle-clicks, and opening the link in a new tab still go straight to the original post, and the sheet has a visible **Open original article** button. Keyboard focus moves into the sheet and returns to the post title when it closes.
+Choosing a post title opens the reading sheet, which slides in from the right on wide screens and fills the viewport on phones. It shows the article HTML stored by Miniflux. The sheet is a native modal dialog, so it can be closed with its close button, <kbd>Esc</kbd>, a click outside it, or the phone's Back gesture where the browser supports close requests (it then closes the sheet and leaves the blog view underneath in place). It never adds a history entry of its own. Modifier-clicks, middle-clicks, and opening the link in a new tab still go straight to the original post, and the sheet has a visible **Open original article** button. Keyboard focus moves into the sheet and returns to the post title when it closes.
 
 ## Feed and image notes
 

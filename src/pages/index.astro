@@ -1296,6 +1296,9 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
           border-radius: 0;
           box-shadow: 0 0 2.5rem rgb(0 0 0 / 0.35);
           overflow: hidden;
+          /* Swiping the blog list to its end must not chain into the page
+             behind the drawer; the fallback lock below covers browsers that
+             ignore overscroll-behavior on the non-scrolling surfaces. */
           overscroll-behavior: contain;
           transform: translateX(-100%);
         }
@@ -1308,6 +1311,10 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
         .js .sidebar[popover]::backdrop {
           background: rgb(0 0 0 / 0.42);
           opacity: 0;
+          /* Traps drags that start on the dimmed area so they cannot scroll
+             the inert page underneath. */
+          overflow: hidden;
+          overscroll-behavior: contain;
         }
 
         .js .sidebar[popover]:popover-open::backdrop { opacity: 1; }
