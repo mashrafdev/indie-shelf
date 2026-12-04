@@ -1,0 +1,168 @@
+import { test, expect } from './fixtures.js';
+import { gotoLatest } from './support.js';
+
+const THEME_KEY = 'webring-daily-theme';
+const storedTheme = (page) =>
+  page.evaluate((key) => localStorage.getItem(key), THEME_KEY);
+
+test.describe('theme with a light system preference', () => {
+  test.use({ colorScheme: 'light' });
+
+  test('toggles through the system preference and persists the override', async ({
+    page,
+  }) => {
+    await gotoLatest(page);
+
+    const meta = page.locator('meta[name="color-scheme"]');
+    const toggle = page.locator('#theme-toggle');
+
+    await expect(meta).toHaveAttribute('content', 'light dark');
+    await expect(toggle).toHaveAccessibleName('Use dark');
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe(
+      'light dark'
+    );
+
+    await toggle.click();
+
+    await expect(meta).toHaveAttribute('content', 'dark');
+    expect(await storedTheme(page)).toBe('dark');
+    await expect(toggle).toHaveAccessibleName('Use light');
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe(
+      'dark'
+    );
+
+    await toggle.click();
+
+    await expect(meta).toHaveAttribute('content', 'light dark');
+    expect(await storedTheme(page)).toBeNull();
+    await expect(toggle).toHaveAccessibleName('Use dark');
+  });
+
+  test('applies a stored override before the page body runs', async ({ page }) => {
+    await page.addInitScript((key) => {
+      localStorage.setItem(key, 'dark');
+      document.addEventListener('DOMContentLoaded', () => {
+        window.__initialColorScheme = document.querySelector(
+          'meta[name="color-scheme"]'
+        )?.content;
+      });
+    }, THEME_KEY);
+
+    await gotoLatest(page);
+
+    expect(await page.evaluate(() => window.__initialColorScheme)).toBe('dark');
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
+      'content',
+      'dark'
+    );
+    expect(await storedTheme(page)).toBe('dark');
+  });
+
+  test('ignores an invalid stored value', async ({ page }) => {
+    await page.addInitScript((key) => {
+      localStorage.setItem(key, 'sepia');
+    }, THEME_KEY);
+
+    await gotoLatest(page);
+
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
+      'content',
+      'light dark'
+    );
+
+    await page.locator('#theme-toggle').click();
+
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
+      'content',
+      'dark'
+    );
+    expect(await storedTheme(page)).toBe('dark');
+  });
+});
+
+test.describe('theme with a dark system preference', () => {
+  test.use({ colorScheme: 'dark' });
+
+  test('uses the dark system theme and clears the override when returning to it', async ({
+    page,
+  }) => {
+    await gotoLatest(page);
+
+    const meta = page.locator('meta[name="color-scheme"]');
+    const toggle = page.locator('#theme-toggle');
+
+    await expect(meta).toHaveAttribute('content', 'light dark');
+    await expect(toggle).toHaveAccessibleName('Use light');
+
+    await toggle.click();
+
+    await expect(meta).toHaveAttribute('content', 'light');
+    expect(await storedTheme(page)).toBe('light');
+    await expect(toggle).toHaveAccessibleName('Use dark');
+
+    await toggle.click();
+
+    await expect(meta).toHaveAttribute('content', 'light dark');
+    expect(await storedTheme(page)).toBeNull();
+  });
+
+  test('applies a stored light override', async ({ page }) => {
+    await page.addInitScript((key) => {
+      localStorage.setItem(key, 'light');
+    }, THEME_KEY);
+
+    await gotoLatest(page);
+
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
+      'content',
+      'light'
+    );
+    expect(await storedTheme(page)).toBe('light');
+
+    await page.locator('#theme-toggle').click();
+
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
+      'content',
+      'light dark'
+    );
+    expect(await storedTheme(page)).toBeNull();
+  });
+});
+
+test.describe('theme sync events', () => {
+  test.use({ colorScheme: 'light' });
+
+  test('re-reads the theme on a persisted pageshow', async ({ page }) => {
+    await gotoLatest(page);
+
+    await page.evaluate(
+      ({ key }) => {
+        localStorage.setItem(key, 'dark');
+        window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+      },
+      { key: THEME_KEY }
+    );
+
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
+      'content',
+      'dark'
+    );
+  });
+
+  test('re-reads the theme on a storage event', async ({ page }) => {
+    await gotoLatest(page);
+
+    await page.evaluate(
+      ({ key }) => {
+        localStorage.setItem(key, 'dark');
+        window.dispatchEvent(new StorageEvent('storage', { key }));
+      },
+      { key: THEME_KEY }
+    );
+
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
+      'content',
+      'dark'
+    );
+  });
+});

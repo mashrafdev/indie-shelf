@@ -46,6 +46,24 @@ npm run deploy
 
 To preview the built site with Cloudflare's asset serving and `_headers` locally, run `npm run build:cached && npx wrangler dev`.
 
+## Tests
+
+The end-to-end smoke suite lives in `tests/e2e/` and uses Playwright. It builds the cached site, starts `astro preview`, and exercises the rendered page in Chromium.
+
+```sh
+npm run test:e2e
+```
+
+Useful variants:
+
+```sh
+npm run test:e2e:headed   # watch the browser
+npm run test:e2e:ui       # Playwright test runner UI
+npm run test:e2e:report   # open the last HTML report
+```
+
+The config uses a system Chromium when one is available at `/usr/bin/chromium`, `/usr/bin/chromium-browser`, or `/usr/bin/google-chrome`. On another machine, run `npx playwright install chromium` once first. Set `E2E_PORT` to change the preview port (default `4399`).
+
 ## Automatic updates and hosting
 
 The site is hosted on Cloudflare Workers as static assets. `wrangler.jsonc` points Wrangler at `dist/`; no Astro adapter is needed because every page is prerendered at build time. GitHub Actions builds the site and runs `wrangler deploy` twice a day, at 05:17 and 17:17 UTC, and on every push to `main`. You can run the workflow manually from the repository's **Actions** tab.

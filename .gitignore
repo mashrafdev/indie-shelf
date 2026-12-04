@@ -7,3 +7,12 @@ public/icons/
 public/articles/
 
 .agents/
+
+# Playwright test artifacts
+/test-results/
+/playwright-report/
+/blob-report/
+
+# Local refactor planning and audit artifacts
+/PRD.md
+/audit/

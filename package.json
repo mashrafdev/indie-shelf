@@ -9,7 +9,12 @@
     "build": "npm run fetch && astro build",
     "build:cached": "astro build",
     "preview": "astro preview",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy",
+    "test": "npm run test:e2e",
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:report": "playwright show-report"
   },
   "dependencies": {
     "astro": "7.4.13"
@@ -19,6 +24,7 @@
     "npm": ">=9.6.5"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "sanitize-html": "^2.18.2",
     "wrangler": "4.170.0"
   }
