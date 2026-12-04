@@ -62,12 +62,17 @@ MINIFLUX_TOKEN=your-miniflux-api-token
 
 ## Current state
 
-The repository is in the middle of the refactor described in `PRD.md`. Phase 0 is complete and phases 1–6 have not started, so most behavior still lives in one large file.
+The repository is in the middle of the refactor described in `PRD.md`. Phases 0–1 are complete and phases 2–6 have not started, so most presentation behavior still lives in one large file.
 
 | Path | Role |
 |---|---|
-| `src/pages/index.astro` | Page frontmatter, document head, global CSS, markup, and both browser scripts (~3,041 lines). |
-| `src/lib/blogs.js` | `getBlogEntries(data)`: normalizes the blog directory, merges duplicate site URLs, creates stable IDs, sorts by newest post, and computes UTC today counts. |
+| `src/pages/index.astro` | Page composition: frontmatter built from `buildPageModel`, document head, global CSS, markup, and both browser scripts (~2,953 lines). |
+| `src/lib/blogs.js` | `getBlogEntries(data)`: normalizes the blog directory, merges duplicate site URLs, creates stable IDs, sorts by newest post, and computes UTC today counts. Also exports `createBlogIndex(blogs)`. |
+| `src/lib/dates.js` | `formatPostDate(iso)` and `formatGeneratedDate(iso)` with UTC formatters. |
+| `src/lib/urls.js` | `safeHttpUrl`, `siteKeyOf`, `hostOf`, `urlKey` URL helpers. |
+| `src/lib/search.js` | `toSearchKey(value)` and `initialOf(value)`. |
+| `src/lib/posts.js` | `findLcpIndex(posts)` and `preparePosts(posts, blogIndex, lcpIndex)`; builds the latest-row view model. |
+| `src/lib/page.js` | `buildPageModel(data)`: returns `{ posts, blogs, description, generatedLabel }`. |
 | `src/pages/feeds/[id].json.js` | Prerendered `/feeds/<id>.json` endpoints with a blog's stored entries. |
 | `src/data/posts.json` | Committed Miniflux snapshot; initial render and source for `build:cached`. |
 | `scripts/fetch-feeds.mjs` | Miniflux client, site grouping, icon writing, article sanitizing, entry normalization. |
@@ -170,7 +175,7 @@ The server renders the initial page. Browser modules rely on existing DOM contra
 | `safeHttpUrl(value, base?)` | Returns an absolute `http:`/`https:` URL or `''`. Never `javascript:` or `data:`. |
 | `siteKeyOf(value)` | Trims, removes trailing slashes, lowercases. |
 | `hostOf(value)` | Hostname without leading `www.`, lowercased, or `''`. |
-| `urlKey(value, base?)` | Absolute URL without the hash; used for article lookup. |
+| `urlKey(value, base?)` | Absolute URL without the hash; used for article lookup. Browser callers pass `document.baseURI` so relative URLs resolve as before. |
 | `toSearchKey(value)` | NFD-normalizes, strips diacritics, lowercases, collapses whitespace. |
 | `initialOf(value)` | First Unicode code point uppercased, or `'?'`. |
 | `createBlogIndex(blogs)` | `{ byId, idForPost }` using current site/feed URL matching rules. |

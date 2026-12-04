@@ -1,90 +1,11 @@
 ---
 import { Font } from 'astro:assets';
 import data from '../data/posts.json';
-import { getBlogEntries } from '../lib/blogs.js';
+import { buildPageModel } from '../lib/page.js';
+import { initialOf, toSearchKey } from '../lib/search.js';
 
-const posts = data.posts;
-const blogs = getBlogEntries(data);
+const { posts, blogs, description, generatedLabel } = buildPageModel(data);
 
-const postDateFmt = new Intl.DateTimeFormat('en-US', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
-const generatedFmt = new Intl.DateTimeFormat('en-US', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
-const fmtDate = (iso) => {
-  if (typeof iso !== 'string') return '';
-  const [year, month, day] = iso.trim().slice(0, 10).split('-').map(Number);
-  if (!year || !month || !day) return '';
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (
-    date.getUTCFullYear() !== year ||
-    date.getUTCMonth() !== month - 1 ||
-    date.getUTCDate() !== day
-  ) {
-    return '';
-  }
-  return postDateFmt.format(date);
-};
-
-const generatedDate = new Date(data.generatedAt);
-const generatedLabel = Number.isNaN(generatedDate.getTime())
-  ? ''
-  : generatedFmt.format(generatedDate);
-
-// Only promote an image when it is close to the top of the feed; otherwise let
-// every thumbnail load lazily.
-const firstImageIndex = posts.findIndex(
-  (p) => typeof p.image === 'string' && p.image.trim()
-);
-const lcpIndex = firstImageIndex >= 0 && firstImageIndex < 6 ? firstImageIndex : -1;
-
-const safeHttpUrl = (value, base = '') => {
-  if (typeof value !== 'string' || !value.trim()) return '';
-  try {
-    const url = new URL(value.trim(), base || undefined);
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
-  } catch {
-    return '';
-  }
-};
-
-const toSearchKey = (value) =>
-  value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .trim();
-
-const siteKeyOf = (value) => String(value || '').trim().replace(/\/+$/, '').toLowerCase();
-
-const blogIdByKey = new Map();
-for (const blog of blogs) {
-  for (const value of [blog.siteUrl, blog.feedUrl]) {
-    const key = siteKeyOf(value);
-    if (key && !blogIdByKey.has(key)) blogIdByKey.set(key, blog.id);
-  }
-}
-
-const blogIdForPost = (post) =>
-  blogIdByKey.get(siteKeyOf(post.siteUrl)) ||
-  blogIdByKey.get(siteKeyOf(post.feedUrl)) ||
-  '';
-
-const blogDirectory = new Map(blogs.map((blog) => [blog.id, blog]));
-
-const initialOf = (value) => (Array.from(String(value || '').trim())[0] || '?').toUpperCase();
-
-const description = `A calm reading room for ${blogs.length} personal blogs: the latest stories from the independent web, refreshed twice daily.`;
 const canonicalPath = Astro.url.pathname.endsWith('/')
   ? Astro.url.pathname
   : `${Astro.url.pathname}/`;
@@ -1780,72 +1701,63 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
 
             <ul class="list" id="post-list" role="list" aria-label="Latest posts">
               {
-                posts.map((p, i) => {
-                  const siteUrl = safeHttpUrl(p.siteUrl);
-                  const imageUrl = p.image ? safeHttpUrl(p.image, siteUrl) : '';
-                  const postUrl = safeHttpUrl(p.link, siteUrl) || '#';
-                  const siteHref = siteUrl || '#';
-                  const postDate = fmtDate(p.date);
-                  const blogId = blogIdForPost(p);
-                  const blog = blogDirectory.get(blogId);
-                  return (
-                    <li class="row" data-blog-id={blogId}>
-                      <div class="row-inner">
-                        <div class="body">
-                          <h2>
-                            <a class="title" href={postUrl}>{p.title}</a>
-                          </h2>
-                          <p class="meta">
-                            <a class="row-source" href={siteHref}>
-                              <span class="row-avatar" aria-hidden="true">
-                                {blog?.icon && (
-                                  <img
-                                    class="row-avatar-img"
-                                    src={blog.icon}
-                                    alt=""
-                                    width="16"
-                                    height="16"
-                                    loading="lazy"
-                                    decoding="async"
-                                    onerror="this.remove()"
-                                  />
-                                )}
-                                <span class="row-avatar-initial">{initialOf(blog?.title || p.site)}</span>
-                              </span>
-                              <span class="row-source-name">{p.site}</span>
-                            </a>
-                            {postDate && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <time datetime={p.date}>{postDate}</time>
-                              </>
-                            )}
-                          </p>
-                          {p.desc && <p class="desc">{p.desc}</p>}
-                        </div>
-                        {imageUrl && (
-                          <img
-                            class="thumb"
-                            src={imageUrl}
-                            alt=""
-                            width="80"
-                            height="80"
-                            loading={i === lcpIndex ? undefined : 'lazy'}
-                            fetchpriority={i === lcpIndex ? 'high' : undefined}
-                            decoding="async"
-                            referrerpolicy="no-referrer"
-                          />
-                        )}
-                        <span class="row-arrow" aria-hidden="true">
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M7 17 17 7"></path>
-                            <path d="M8 7h9v9"></path>
-                          </svg>
-                        </span>
+                posts.map((post) => (
+                  <li class="row" data-blog-id={post.blogId}>
+                    <div class="row-inner">
+                      <div class="body">
+                        <h2>
+                          <a class="title" href={post.postUrl}>{post.title}</a>
+                        </h2>
+                        <p class="meta">
+                          <a class="row-source" href={post.siteHref}>
+                            <span class="row-avatar" aria-hidden="true">
+                              {post.sourceIcon && (
+                                <img
+                                  class="row-avatar-img"
+                                  src={post.sourceIcon}
+                                  alt=""
+                                  width="16"
+                                  height="16"
+                                  loading="lazy"
+                                  decoding="async"
+                                  onerror="this.remove()"
+                                />
+                              )}
+                              <span class="row-avatar-initial">{post.sourceInitial}</span>
+                            </span>
+                            <span class="row-source-name">{post.sourceName}</span>
+                          </a>
+                          {post.dateLabel && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <time datetime={post.date}>{post.dateLabel}</time>
+                            </>
+                          )}
+                        </p>
+                        {post.desc && <p class="desc">{post.desc}</p>}
                       </div>
-                    </li>
-                  );
-                })
+                      {post.imageUrl && (
+                        <img
+                          class="thumb"
+                          src={post.imageUrl}
+                          alt=""
+                          width="80"
+                          height="80"
+                          loading={post.isLcp ? undefined : 'lazy'}
+                          fetchpriority={post.isLcp ? 'high' : undefined}
+                          decoding="async"
+                          referrerpolicy="no-referrer"
+                        />
+                      )}
+                      <span class="row-arrow" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M7 17 17 7"></path>
+                          <path d="M8 7h9v9"></path>
+                        </svg>
+                      </span>
+                    </div>
+                  </li>
+                ))
               }
             </ul>
             <p class="empty-state" id="empty-state" hidden>No posts match those filters.</p>

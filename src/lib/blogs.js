@@ -1,17 +1,9 @@
-const hostOf = (value) => {
-  try {
-    return new URL(value).hostname.replace(/^www\./i, '').toLowerCase();
-  } catch {
-    return '';
-  }
-};
+import { hostOf, siteKeyOf } from './urls.js';
 
 const slugOf = (value) => {
   const host = hostOf(value);
   return host.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 };
-
-const siteKeyOf = (value) => String(value || '').trim().replace(/\/+$/, '').toLowerCase();
 
 const dateOf = (value) =>
   typeof value === 'string' ? value.trim().slice(0, 10) : '';
@@ -99,4 +91,29 @@ export function getBlogEntries(data) {
     }
     return a.title.localeCompare(b.title, 'en', { sensitivity: 'base' });
   });
+}
+
+export function createBlogIndex(blogs) {
+  const byId = new Map(
+    (Array.isArray(blogs) ? blogs : []).map((blog) => [blog.id, blog])
+  );
+  const idByKey = new Map();
+
+  for (const blog of byId.values()) {
+    for (const value of [blog.siteUrl, blog.feedUrl]) {
+      const key = siteKeyOf(value);
+      if (key && !idByKey.has(key)) idByKey.set(key, blog.id);
+    }
+  }
+
+  return {
+    byId,
+    idForPost(post) {
+      return (
+        idByKey.get(siteKeyOf(post?.siteUrl)) ||
+        idByKey.get(siteKeyOf(post?.feedUrl)) ||
+        ''
+      );
+    },
+  };
 }
