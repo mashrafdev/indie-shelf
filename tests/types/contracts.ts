@@ -140,8 +140,6 @@ const postRowProps: PostRowProps = { post: preparedPost };
 const blogPostRowProps: PostRowProps = {
   post: blogRow,
   variant: 'blog',
-  hidden: 'until-found',
-  highlight: 'Hello',
 };
 
 const account: AccountSummary = { id: 'personal', name: 'Personal' };

@@ -219,6 +219,4 @@ export interface ArticleReaderProps {
 export interface PostRowProps {
   post: PostRowModel;
   variant?: 'latest' | 'blog';
-  hidden?: 'until-found' | '';
-  highlight?: string;
 }

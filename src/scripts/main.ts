@@ -1,11 +1,12 @@
 import { initAccount } from './account.ts';
+import { initLatest } from './latest.ts';
 import { initTheme } from './theme.ts';
 import { initSidebar } from './sidebar.ts';
 
 type InitStep = () => void;
 
-// Fixed order for every page load: theme, collection menu, then the drawer.
-const INIT_STEPS: InitStep[] = [initTheme, initAccount, initSidebar];
+// Fixed order for every page load: theme, collection menu, drawer, then search.
+const INIT_STEPS: InitStep[] = [initTheme, initAccount, initSidebar, initLatest];
 
 // The router replaces <body> on each client-side navigation, so the body
 // element doubles as the "already initialized" marker.

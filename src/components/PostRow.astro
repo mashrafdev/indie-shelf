@@ -1,0 +1,71 @@
+---
+import Icon from './Icon.astro';
+import type { PostRowProps } from '../lib/types.ts';
+
+interface Props extends PostRowProps {}
+
+const { post, variant = 'latest' } = Astro.props;
+const showSource = variant !== 'blog';
+---
+
+<li class="row" data-blog-id={post.blogId}>
+  <div class="row-inner">
+    <div class="body">
+      <h2>
+        <a class="title" href={post.postUrl} dir="auto">{post.title}</a>
+      </h2>
+      {showSource ? (
+        <p class="meta">
+          <a class="row-source" href={post.siteHref}>
+            <span class="row-avatar" aria-hidden="true">
+              {post.sourceIcon && (
+                <img
+                  class="row-avatar-img"
+                  src={post.sourceIcon}
+                  alt=""
+                  width="16"
+                  height="16"
+                  loading="lazy"
+                  decoding="async"
+                  onerror="this.remove()"
+                />
+              )}
+              <span class="row-avatar-initial">{post.sourceInitial}</span>
+            </span>
+            <span class="row-source-name" dir="auto">{post.sourceName}</span>
+          </a>
+          {post.dateLabel && (
+            <>
+              <span aria-hidden="true">·</span>
+              <time datetime={post.date}>{post.dateLabel}</time>
+            </>
+          )}
+        </p>
+      ) : (
+        post.dateLabel && (
+          <p class="meta">
+            <time datetime={post.date}>{post.dateLabel}</time>
+          </p>
+        )
+      )}
+      {post.desc && <p class="desc" dir="auto">{post.desc}</p>}
+    </div>
+    {post.imageUrl && (
+      <img
+        class="thumb"
+        src={post.imageUrl}
+        alt=""
+        width="80"
+        height="80"
+        fetchpriority={post.isLcp ? 'high' : undefined}
+        loading={post.isLcp ? undefined : 'lazy'}
+        decoding="async"
+        referrerpolicy="no-referrer"
+        onerror="this.remove()"
+      />
+    )}
+    <span class="row-arrow" aria-hidden="true">
+      <Icon name="arrow-up-right" />
+    </span>
+  </div>
+</li>

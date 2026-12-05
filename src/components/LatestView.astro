@@ -1,0 +1,50 @@
+---
+import Icon from './Icon.astro';
+import PostRow from './PostRow.astro';
+import SearchField from './SearchField.astro';
+import { t, tn } from '../lib/i18n.ts';
+import type { LatestViewProps } from '../lib/types.ts';
+
+interface Props extends LatestViewProps {}
+
+const { posts, locale } = Astro.props;
+const countLabel = tn(locale, 'home.count', posts.length);
+---
+
+<section class="latest-view" id="latest-view" aria-labelledby="latest-heading">
+  <header class="stream-head">
+    <div>
+      <p class="eyebrow"><span aria-hidden="true">//</span> {t(locale, 'home.eyebrow')}</p>
+      <h1 id="latest-heading" tabindex="-1">{t(locale, 'home.heading')}</h1>
+      <p class="stream-sub">{t(locale, 'home.sub')}</p>
+    </div>
+  </header>
+
+  <search class="filter-panel" aria-label={t(locale, 'home.searchRegion')}>
+    <div class="controls">
+      <SearchField
+        id="q"
+        name="q"
+        label={t(locale, 'home.searchLabel')}
+        placeholder={t(locale, 'home.searchPlaceholder')}
+        controls="post-list"
+      />
+      <span class="count" id="count" role="status" aria-atomic="true">{countLabel}</span>
+      <button
+        class="button clear-search"
+        id="clear-search"
+        type="button"
+        aria-label={t(locale, 'home.clearLabel')}
+        hidden
+      >
+        <Icon name="close" />
+        <span>{t(locale, 'home.clear')}</span>
+      </button>
+    </div>
+  </search>
+
+  <ul class="list" id="post-list" role="list" aria-label={t(locale, 'home.listLabel')}>
+    {posts.map((post) => <PostRow post={post} />)}
+  </ul>
+  <p class="empty-state" id="empty-state" hidden>{t(locale, 'home.empty')}</p>
+</section>

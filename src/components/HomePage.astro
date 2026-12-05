@@ -2,7 +2,7 @@
 import AppBar from './AppBar.astro';
 import ArticleReader from './ArticleReader.svelte';
 import BlogSidebar from './BlogSidebar.astro';
-import LatestView from './LatestView.svelte';
+import LatestView from './LatestView.astro';
 import SiteFooter from './SiteFooter.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { accountPath } from '../lib/accounts.ts';
@@ -42,7 +42,7 @@ const path = accountPath(account.id);
       <BlogSidebar blogs={blogs} locale={locale} account={account} />
 
       <main class="main-content" id="main-content" tabindex="-1">
-        <LatestView posts={posts} locale={locale} client:idle />
+        <LatestView posts={posts} locale={locale} />
       </main>
     </div>
 
