@@ -1,0 +1,338 @@
+import { articlePath } from '../lib/accounts.ts';
+import { readArticleItems } from '../lib/boundaries.ts';
+import { localeOf, t } from '../lib/i18n.ts';
+import { safeHttpUrl, urlKey } from '../lib/urls.ts';
+import { sanitizeReaderHtml } from './reader-sanitize.ts';
+
+interface ReaderFallback {
+  reason: string;
+  summary: string;
+}
+
+interface ReaderState {
+  title: string;
+  meta: string[];
+  original: string;
+  status: string;
+  loading: boolean;
+  fallback: ReaderFallback | null;
+  bodyHtml: string;
+}
+
+interface ReaderNodes {
+  reader: HTMLDialogElement;
+  account: string;
+  title: HTMLElement;
+  meta: HTMLElement;
+  body: HTMLElement;
+  status: HTMLElement;
+  original: HTMLAnchorElement;
+  close: HTMLButtonElement;
+}
+
+const initialState = (): ReaderState => ({
+  title: '',
+  meta: [],
+  original: '#',
+  status: '',
+  loading: false,
+  fallback: null,
+  bodyHtml: '',
+});
+
+// Per-account and per-blog article files are cached across navigations.
+const articleCache = new Map<string, Promise<Map<string, string> | null>>();
+const initializedReaders = new WeakSet<HTMLDialogElement>();
+
+let nodes: ReaderNodes | null = null;
+let state: ReaderState = initialState();
+let requestToken = 0;
+let triggerEl: HTMLElement | null = null;
+let listening = false;
+
+const currentLocale = () => localeOf(document.documentElement.lang);
+
+const headingKey = (value: unknown): string =>
+  String(value || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+
+function resolveNodes(): ReaderNodes | null {
+  const reader = document.querySelector<HTMLDialogElement>('#reader');
+  const title = document.querySelector<HTMLElement>('#reader-title');
+  const meta = document.querySelector<HTMLElement>('#reader-meta');
+  const body = document.querySelector<HTMLElement>('#reader-body');
+  const status = document.querySelector<HTMLElement>('#reader-status');
+  const original = document.querySelector<HTMLAnchorElement>('#reader-original');
+  const close = document.querySelector<HTMLButtonElement>('#reader-close');
+  if (!reader || !title || !meta || !body || !status || !original || !close) return null;
+  if (typeof reader.showModal !== 'function') return null;
+
+  return { reader, account: reader.dataset.account ?? '', title, meta, body, status, original, close };
+}
+
+function paragraph(text: string): HTMLParagraphElement {
+  const element = document.createElement('p');
+  element.textContent = text;
+  return element;
+}
+
+function render(target: ReaderNodes): void {
+  const locale = currentLocale();
+
+  target.title.textContent = state.title;
+  target.original.setAttribute('href', state.original);
+  target.status.textContent = state.status;
+
+  const metaItems = state.meta.map((item) => {
+    const span = document.createElement('span');
+    span.dir = 'auto';
+    span.textContent = item;
+    return span;
+  });
+  target.meta.replaceChildren(...metaItems);
+
+  if (state.loading) target.body.setAttribute('aria-busy', 'true');
+  else target.body.removeAttribute('aria-busy');
+
+  if (state.loading) {
+    const message = paragraph(t(locale, 'reader.loading'));
+    message.className = 'reader-state';
+    target.body.replaceChildren(message);
+    return;
+  }
+
+  if (state.fallback) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'reader-state';
+
+    const heading = document.createElement('strong');
+    heading.textContent = t(locale, 'reader.unavailableHead');
+
+    wrapper.append(heading, paragraph(state.fallback.reason));
+
+    if (state.fallback.summary) {
+      const summary = paragraph(state.fallback.summary);
+      summary.dir = 'auto';
+      wrapper.append(summary);
+    }
+
+    target.body.replaceChildren(wrapper);
+    return;
+  }
+
+  // The fragment was sanitized before it was serialized into `bodyHtml`.
+  target.body.innerHTML = state.bodyHtml;
+}
+
+function showFallback(summary: string, reason: string): void {
+  state = {
+    ...state,
+    loading: false,
+    status: t(currentLocale(), 'reader.unavailableStatus'),
+    bodyHtml: '',
+    fallback: { reason, summary },
+  };
+  if (nodes) render(nodes);
+}
+
+function showContent(html: string, base: string, articleTitle: string): void {
+  const fragment = sanitizeReaderHtml(html, base);
+  const firstHeading = fragment.querySelector('h1, h2');
+  if (firstHeading && headingKey(firstHeading.textContent) === headingKey(articleTitle)) {
+    firstHeading.remove();
+  }
+
+  if (!fragment.childNodes.length) {
+    showFallback('', t(currentLocale(), 'reader.emptyReason'));
+    return;
+  }
+
+  const holder = document.createElement('div');
+  holder.append(fragment);
+
+  state = {
+    ...state,
+    bodyHtml: holder.innerHTML,
+    fallback: null,
+    loading: false,
+    status: t(currentLocale(), 'reader.loadedStatus'),
+  };
+  if (nodes) render(nodes);
+}
+
+function loadArticles(account: string, blogId: string): Promise<Map<string, string> | null> {
+  const cacheKey = `${account}/${blogId}`;
+  const cached = articleCache.get(cacheKey);
+  if (cached) return cached;
+
+  const path = articlePath(account, blogId);
+
+  const promise = fetch(new URL(path, document.baseURI), {
+    headers: { accept: 'application/json' },
+  })
+    .then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.json();
+    })
+    .then((data: unknown) => readArticleItems(data))
+    .catch(() => {
+      articleCache.delete(cacheKey);
+      return null;
+    });
+
+  articleCache.set(cacheKey, promise);
+  return promise;
+}
+
+function openReader(target: ReaderNodes, row: HTMLElement, link: HTMLAnchorElement, original: string): void {
+  const locale = currentLocale();
+  const blogId = row.dataset.blogId || '';
+  const articleTitle = link.textContent?.trim() || t(locale, 'reader.article');
+  const site =
+    row.querySelector<HTMLElement>('.row-source-name')?.textContent?.trim() ||
+    row.querySelector<HTMLElement>('.meta a')?.textContent?.trim() ||
+    document.querySelector<HTMLElement>('#blog-title')?.textContent?.trim() ||
+    '';
+  const date = row.querySelector<HTMLElement>('.meta time')?.textContent?.trim() || '';
+  const summary = row.querySelector<HTMLElement>('.desc')?.textContent?.trim() || '';
+
+  requestToken += 1;
+  const token = requestToken;
+
+  triggerEl = link;
+  state = {
+    title: articleTitle,
+    meta: [site, date].filter(Boolean),
+    original,
+    status: t(locale, 'reader.loadingStatus'),
+    loading: true,
+    fallback: null,
+    bodyHtml: '',
+  };
+  render(target);
+
+  if (!target.reader.open) target.reader.showModal();
+  target.body.scrollTop = 0;
+
+  if (!blogId || !target.account) {
+    showFallback(summary, t(locale, 'reader.noBlogReason'));
+    return;
+  }
+
+  loadArticles(target.account, blogId).then((articles) => {
+    if (token !== requestToken || !target.reader.open) return;
+    const html = articles?.get(urlKey(original, document.baseURI));
+    if (!html) {
+      showFallback(summary, t(locale, 'reader.missingReason'));
+      return;
+    }
+    showContent(html, original, articleTitle);
+  });
+}
+
+function closeReader(): void {
+  const target = nodes;
+  if (target?.reader.open) target.reader.close();
+}
+
+function bindDocumentClick(): void {
+  if (listening) return;
+  listening = true;
+
+  document.addEventListener('click', (event) => {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+
+    const eventTarget = event.target instanceof Element ? event.target : null;
+    const link = eventTarget?.closest('a.title');
+    if (!(link instanceof HTMLAnchorElement)) return;
+
+    const row = link.closest<HTMLElement>('.row');
+    if (!row?.dataset.blogId) return;
+
+    const href = link.getAttribute('href');
+    if (!href || href === '#') return;
+
+    const original = safeHttpUrl(href);
+    if (!original) return;
+
+    // ClientRouter replaces <body>, so resolve the current dialog per event.
+    const target = resolveNodes();
+    if (!target) return;
+    nodes = target;
+
+    event.preventDefault();
+    openReader(target, row, link, original);
+  });
+}
+
+export function initReader(): void {
+  const target = resolveNodes();
+  if (!target) return;
+
+  nodes = target;
+  bindDocumentClick();
+
+  if (initializedReaders.has(target.reader)) return;
+  initializedReaders.add(target.reader);
+
+  const onClose = (): void => {
+    requestToken += 1;
+    state = { ...state, loading: false, status: '', fallback: null, bodyHtml: '' };
+    render(target);
+
+    const returnTo = triggerEl;
+    triggerEl = null;
+    if (returnTo?.isConnected) returnTo.focus();
+  };
+
+  target.reader.addEventListener('close', onClose);
+  target.close.addEventListener('click', closeReader);
+  target.body.addEventListener(
+    'error',
+    (event) => {
+      if (event.target instanceof HTMLImageElement) event.target.remove();
+    },
+    true
+  );
+
+  // `closedby="any"` is not supported everywhere yet. Require the press and
+  // the release to happen outside the panel, so selecting text inside the
+  // article and dragging onto the backdrop does not dismiss it. Browsers
+  // with native support keep their own light dismiss.
+  if (
+    typeof HTMLDialogElement !== 'undefined' &&
+    !('closedBy' in HTMLDialogElement.prototype)
+  ) {
+    let pressedOutside = false;
+
+    const pointInReader = (event: PointerEvent): boolean => {
+      const rect = target.reader.getBoundingClientRect();
+      return (
+        event.clientX >= rect.left &&
+        event.clientX <= rect.right &&
+        event.clientY >= rect.top &&
+        event.clientY <= rect.bottom
+      );
+    };
+
+    target.reader.addEventListener('pointerdown', (event) => {
+      if (target.reader.open) pressedOutside = !pointInReader(event);
+    });
+
+    target.reader.addEventListener('pointerup', (event) => {
+      if (target.reader.open && pressedOutside && !pointInReader(event)) closeReader();
+      pressedOutside = false;
+    });
+  }
+}

@@ -221,6 +221,12 @@ test.describe('article reader', () => {
       [urlKey(info.href)]: '<p>Image cleanup</p><img src="/missing-image.png" alt="">',
     });
 
+    // Let the src resolve. A real 404 also fires `error`, and the app would
+    // remove the image before this case can dispatch its own event.
+    await page.route('**/missing-image.png', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body: onePixelPng })
+    );
+
     await row.locator('a.title').click();
 
     const image = page.locator('#reader-body img');

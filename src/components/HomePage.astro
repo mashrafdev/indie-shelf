@@ -1,6 +1,6 @@
 ---
 import AppBar from './AppBar.astro';
-import ArticleReader from './ArticleReader.svelte';
+import ArticleReader from './ArticleReader.astro';
 import BlogSidebar from './BlogSidebar.astro';
 import LatestView from './LatestView.astro';
 import SiteFooter from './SiteFooter.astro';
@@ -49,7 +49,7 @@ const path = accountPath(account.id);
     <SiteFooter generatedLabel={generatedLabel} locale={locale} />
   </div>
 
-  <ArticleReader locale={locale} account={account} client:idle />
+  <ArticleReader locale={locale} account={account} />
 
   <script>
     import '../scripts/main.ts';

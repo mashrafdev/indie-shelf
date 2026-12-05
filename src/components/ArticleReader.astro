@@ -1,0 +1,51 @@
+---
+import Icon from './Icon.astro';
+import { t } from '../lib/i18n.ts';
+import type { ArticleReaderProps } from '../lib/types.ts';
+
+interface Props extends ArticleReaderProps {}
+
+const { locale, account } = Astro.props;
+---
+
+<dialog
+  class="reader"
+  id="reader"
+  aria-labelledby="reader-title"
+  closedby="any"
+  data-account={account.id}
+>
+  <div class="reader-panel">
+    <header class="reader-head">
+      <div class="reader-heading">
+        <p class="eyebrow"><span aria-hidden="true">//</span> {t(locale, 'reader.eyebrow')}</p>
+        <h2 class="reader-title" id="reader-title" dir="auto"></h2>
+        <p class="reader-meta" id="reader-meta"></p>
+      </div>
+      <button
+        class="button button-icon reader-close"
+        id="reader-close"
+        type="button"
+        aria-label={t(locale, 'reader.close')}
+        autofocus
+      >
+        <Icon name="close" />
+      </button>
+    </header>
+    <div class="reader-body" id="reader-body" tabindex="-1" dir="auto"></div>
+    <footer class="reader-foot">
+      <p class="reader-foot-note">{t(locale, 'reader.footNote')}</p>
+      <a
+        class="button button-primary reader-original"
+        id="reader-original"
+        href="#"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {t(locale, 'reader.openOriginal')}
+        <Icon name="arrow-up-right" />
+      </a>
+    </footer>
+    <p class="visually-hidden" id="reader-status" role="status" aria-atomic="true"></p>
+  </div>
+</dialog>
