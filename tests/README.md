@@ -55,7 +55,7 @@ and every E2E entry point run `npm run seed` first, so expectations follow the d
 ## Run
 
 ```sh
-npm run typecheck          # astro check + svelte-check
+npm run typecheck          # astro check
 npm run test:unit          # node:test unit suite
 npm run test:e2e           # full Playwright suite
 npm run test:e2e:parity    # every case not tagged @red

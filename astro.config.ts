@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig, fontProviders } from 'astro/config';
-import svelte from '@astrojs/svelte';
 
 const accounts = JSON.parse(
   readFileSync(new URL('./src/data/accounts.json', import.meta.url), 'utf8')
@@ -21,7 +20,7 @@ export default defineConfig({
       prefixDefaultLocale: false,
     },
   },
-  integrations: [svelte()],
+  integrations: [],
   fonts: [
     {
       provider: fontProviders.local(),

@@ -13,16 +13,15 @@ Indie Shelf is a fully static Astro site that reads a self-hosted [Miniflux](htt
 - Every account blog has a prerendered `/a/<account>/blog/<id>/` page listing its site link, representative feed URL, and stored entries.
 - The app bar carries a collection switcher when more than one account is configured. It is a native `<details>` menu, so it works without JavaScript and keeps the current locale and blog when switching.
 - Selecting a post opens the stored article in a same-page reading sheet, with a link to the original.
-- Astro's `ClientRouter` keeps navigation between an account home and its blog pages from reloading the document. Theme and drawer behavior stay vanilla; the latest list and article reader are Svelte islands.
+- Astro's `ClientRouter` keeps navigation between an account home and its blog pages from reloading the document. Theme, collection menu, drawer, latest search, and the article reader are all vanilla modules, re-armed after each swap.
 - The interface is localized: UI copy comes from per-locale catalogs and blog names, titles, descriptions, and feed content are shown as published and may be in other languages.
 - The site is hosted on Cloudflare Workers as static assets. Production URL: `https://indieshelf.mashrafdev.workers.dev/`.
 
 ## Stack and runtime
 
 - Astro `7.4.13`, `output: 'static'`, no Astro adapter. `i18n` config lists `en` (default) and `ar` with `prefixDefaultLocale: false`. `redirects` sends `/` and `/ar/` to the default account.
-- Svelte 5 through `@astrojs/svelte` `9.1.6`; only stateful UI is an island.
 - Node.js `>=22.23.4`; `.nvmrc` pins `22.23.5`.
-- Strict TypeScript modules and Svelte 5 runes. No hand-written client router, no state library.
+- Strict TypeScript modules. No hand-written client router, no state library.
 - Playwright for end-to-end tests and `node --test` for pure helpers.
 - `sanitize-html` at build time for stored article HTML.
 - Wrangler `4.170.0` for Cloudflare deployment.
@@ -47,7 +46,7 @@ npm run test:e2e:parity   # every case not tagged @red
 npm run test:e2e:headed
 npm run test:e2e:ui
 npm run test:e2e:report
-npm run typecheck         # astro check + svelte-check; must report zero errors
+npm run typecheck         # astro check; must report zero errors
 ```
 
 Long migrations and large features use the local `phased-work` skill. Scaffold the plan and evidence with `node .opencode/skills/phased-work/scripts/scaffold.mjs`; that adds `PRD.md`, `audit/`, and the `audit:measure`, `audit:inventory`, `audit:shots`, and `audit:verify` scripts (run through `npm run`). The skill's retire script removes them again when the effort closes.
@@ -68,9 +67,8 @@ Every authored product, build, and test module is TypeScript. The conventions be
   extensionless imports. Node 22 strips the types, so `node scripts/fetch-feeds.ts` and
   `node --test 'tests/unit/**/*.test.ts'` run without `tsx`/`ts-node`.
 - Shared snapshot, account, row, and page-model contracts live in `src/lib/types.ts`; narrow types
-  stay next to their module. Astro components declare `interface Props`; Svelte components use
-  `<script lang="ts">` and typed `$props()`.
-- `npm run typecheck` is `astro check && svelte-check --tsconfig ./tsconfig.json` and must report
+  stay next to their module. Astro components declare `interface Props`.
+- `npm run typecheck` is `astro check` and must report
   zero errors. CI runs it before `build`.
 - Use only erasable syntax: no enums, namespaces, or parameter properties. No `any` in exported
   signatures; narrow boundary data with guards instead of casts.
@@ -120,11 +118,10 @@ article copies at the article root, component fallbacks, and unprefixed copy are
 are configured redirects, and the old `/blog/<id>/` URLs are generated redirect pages for the
 default account's blogs. No account content is rendered at an unprefixed URL.
 
-The route and island migration is also complete. Blogs are prerendered pages instead of a `?blog=`
-query view, the hand-written browser router and feed loader are gone, and the only hydrated
-components are `LatestView.svelte` and `ArticleReader.svelte`. `main.ts` is the small entry point
-for the vanilla theme, collection menu, and drawer modules, re-armed after each `ClientRouter`
-navigation.
+The route migration is also complete. Blogs are prerendered pages instead of a `?blog=` query
+view, and the hand-written browser router and feed loader are gone. Every interaction is vanilla:
+`main.ts` initializes the theme, collection menu, drawer, latest search, and article reader, and
+re-arms them after each `ClientRouter` navigation.
 
 The strict TypeScript migration is complete: every authored product, build, and test module is
 `.ts`, `npm run typecheck` reports zero errors, and CI runs the check before `build`. The only plain
@@ -146,16 +143,16 @@ a language switch to the alternate locale and a collection switcher when two or 
 | `src/pages/ar/a/[account]/blog/[id].astro` | Arabic account blog route: `accountBlogPaths(..., 'ar')`. |
 | `src/pages/blog/[id].astro` | Legacy English blog redirect: `getStaticPaths` enumerates the default account's blogs and returns `Astro.redirect(target, 301)`; the static build emits a meta-refresh page. |
 | `src/pages/ar/blog/[id].astro` | Legacy Arabic blog redirect, same mechanism with the `/ar/` target. |
-| `astro.config.ts` | Static output, `site`, `redirects` from `/` and `/ar/` to the default account (read from `src/data/accounts.json` at config time), `i18n`, Svelte, and the local font. |
+| `astro.config.ts` | Static output, `site`, `redirects` from `/` and `/ar/` to the default account (read from `src/data/accounts.json` at config time), `i18n`, and the local font. |
 | `src/components/HomePage.astro` | Shared account home: `buildPageModel(data, locale, account)` plus `AppBar`, `BlogSidebar`, `LatestView`, `SiteFooter`, `ArticleReader`, and the processed `<script>` that imports `../scripts/main.ts`. Props: `locale`, `account`, `accounts`, `data`. |
-| `src/components/BlogPage.astro` | Shared account blog page: localized title/description, generated label, sidebar with `selectedId`, `BlogView` with server-rendered rows, the reader island, and the `main.ts` import. Props: `locale`, `account`, `accounts`, `data`, `blog`, `rows`. |
+| `src/components/BlogPage.astro` | Shared account blog page: localized title/description, generated label, sidebar with `selectedId`, `BlogView` with server-rendered rows, the reader dialog, and the `main.ts` import. Props: `locale`, `account`, `accounts`, `data`, `blog`, `rows`. |
 | `src/components/Icon.astro` | Shared inline SVG set: `book`, `menu`, `sun`, `moon`, `search`, `close`, `arrow-up-right`, `globe`, `back`, `layers`, `chevron`. Props: `name`, `class?`, `strokeWidth?` (default `1.7`). |
 | `src/components/SearchField.astro` | Visually hidden label plus `.search-field` wrapper and search input. Props: `id`, `label`, `placeholder`, `controls`, `name?`, `compact?`, `class?`. |
 | `src/components/AppBar.astro` | Brand to the current account home, updated status, optional collection switcher, language switch to the alternate locale, sidebar toggle, theme toggle. Props: `generatedLabel`, `locale`, `path`, `account`, `accounts`. |
 | `src/components/BlogSidebar.astro` | Blog filter, blog list with icons and UTC today badges, close button, legend, no-JS note. Renders locale-prefixed `/a/<account>/blog/<id>/` links and `aria-current` from `selectedId`. Props: `blogs`, `locale`, `selectedId?`, `account`. |
-| `src/components/LatestView.svelte` | Home island: stream head, search field, locale-aware count, clear button, post list with `<mark>` highlights, `hidden="until-found"` rows, empty state, `beforematch` handling, IME handling, and row image cleanup. Mounted with `client:idle`. Props: `posts`, `locale`. |
-| `src/components/PostRow.svelte` | The single row component. `variant="latest"` includes the source avatar, name, and date; `variant="blog"` shows only the date. Post text carries `dir="auto"` so mixed-language content renders correctly. Renders server-only on blog pages; use inside the `LatestView` island on the home page. Props: `post`, `variant?`, `hidden?`, `highlight?`. |
-| `src/components/ArticleReader.svelte` | Reader island: modal dialog, delegated row click, `/articles/<account>/<blog-id>.json` loading and per-account caching, sanitizing, localized chrome and fallback states, image removal, pointer light-dismiss fallback, and focus return. Mounted with `client:idle` on both pages. Props: `locale`, `account`. |
+| `src/components/LatestView.astro` | Home view: stream head, search field, locale-aware count, clear button, and the server-rendered post list. `scripts/latest.ts` adds `<mark>` highlights, `hidden="until-found"` rows, empty state, `beforematch` handling, and IME handling. Props: `posts`, `locale`. |
+| `src/components/PostRow.astro` | The single row component. `variant="latest"` includes the source avatar, name, and date; `variant="blog"` shows only the date. Post text carries `dir="auto"` so mixed-language content renders correctly. Rendered by `BlogView` and the home list; `scripts/latest.ts` owns highlighting and row visibility. Props: `post`, `variant?`. |
+| `src/components/ArticleReader.astro` | Reader dialog markup: localized chrome, `data-account`, and the empty title/meta/body/status nodes that `scripts/reader.ts` fills. Rendered on both pages; the dialog stays inert until a row opens it. Props: `locale`, `account`. |
 | `src/components/BlogView.astro` | Blog header, site/feed links, localized item count, server-rendered rows, back link to the account home, empty state. Props: `blog`, `rows`, `locale`, `account`. |
 | `src/components/SiteFooter.astro` | Footer brand, note, credit. Props: `generatedLabel`, `locale`. |
 | `src/styles/global.css` | Import entry for the area CSS files, in fixed order: tokens, base, app-bar, sidebar, stream, blog-detail, reader, footer. |
@@ -211,14 +208,14 @@ src/
   layouts/BaseLayout.astro
   components/
     AppBar.astro
-    ArticleReader.svelte
+    ArticleReader.astro
     BlogPage.astro
     BlogSidebar.astro
     BlogView.astro
     HomePage.astro
     Icon.astro
-    LatestView.svelte
-    PostRow.svelte
+    LatestView.astro
+    PostRow.astro
     SearchField.astro
     SiteFooter.astro
   lib/
@@ -239,8 +236,10 @@ src/
     urls.ts
   scripts/
     account.ts
+    latest.ts
     main.ts
     reader-sanitize.ts
+    reader.ts
     sidebar.ts
     theme.ts
   styles/
@@ -266,13 +265,13 @@ src/
 
 Structure rules:
 
-- Page files stay at most 150 lines, with no `<style>` block and no feature JavaScript beyond island directives and the `main.ts` import. Locale routes are thin wrappers over the shared page components.
-- Components have one responsibility. Astro components stay under ~200 lines; a Svelte island may reach ~350 lines while it owns a single interaction.
+- Page files stay at most 150 lines, with no `<style>` block and no feature JavaScript beyond the `main.ts` import. Locale routes are thin wrappers over the shared page components.
+- Components have one responsibility. Astro components stay under ~200 lines; a browser module may reach ~350 lines while it owns a single interaction.
 - Script modules stay under ~350 lines, CSS files under ~350, helper files under ~200.
 - Global area-based CSS is intentional: selectors cross component boundaries and client-inserted rows/article HTML must be styled.
-- One browser entry point, `src/scripts/main.ts`. It runs `initTheme()`, `initAccount()`, then `initSidebar()` on first load and on `astro:page-load`, guarded by a `WeakSet` of initialized bodies.
-- Blog pages render `PostRow.svelte` without a client directive so rows cost zero JavaScript. Only `LatestView.svelte` and `ArticleReader.svelte` hydrate, both with `client:idle`.
-- Theme, collection menu, and drawer stay vanilla by decision: the toggle is cheap to keep as a delegated document listener, and the drawer's imperative popover/`inert`/focus behavior is a poor island fit. The collection menu uses a native `<details>` plus two small document listeners.
+- One browser entry point, `src/scripts/main.ts`. It runs `initTheme()`, `initAccount()`, `initSidebar()`, `initLatest()`, then `initReader()` on first load and on `astro:page-load`, guarded by a `WeakSet` of initialized bodies.
+- Blog pages render `PostRow.astro` directly, so rows cost zero JavaScript; the home list is server-rendered the same way and `initLatest()` only mutates visibility and highlights.
+- Every interaction is vanilla by decision: the toggle is cheap to keep as a delegated document listener, the drawer's imperative popover/`inert`/focus behavior is plain DOM work, and the reader's state is a handful of node writes. The collection menu uses a native `<details>` plus two small document listeners.
 - Named exports only. Browser modules export an `init...()` function. No generic `utils.js`.
 - UI copy goes through `t()`/`tn()` with a `MessageKey`; never hardcode interface text in a component, page, or browser module. User content (blog names, titles, excerpts, article HTML) stays as published and uses `dir="auto"` where it can be a different direction from the page.
 - Write direction-dependent CSS with logical properties. Use `:root[dir='rtl']` overrides only for mirrored transforms and icons.
@@ -288,20 +287,20 @@ src/data/accounts.json   (generated by fetch or seed; gitignored)
         |          |
         |          +--> a/[account]/index.astro -> HomePage.astro
         |                   +--> lib/page.ts: buildPageModel(data, locale, account)
-        |                   |          +--> posts[] ----------> LatestView.svelte (client:idle) -> PostRow
+        |                   |          +--> posts[] ----------> LatestView.astro -> PostRow (SSR) -> scripts/latest.ts
         |                   |          +--> blogs[] ----------> BlogSidebar
         |                   |          +--> description ------> BaseLayout
         |                   |          +--> generatedLabel ---> AppBar / SiteFooter
         |                   +--> AppBar (collection switcher, language switch)
-        |                   +--> ArticleReader.svelte (client:idle, account)
+        |                   +--> ArticleReader.astro (data-account) -> scripts/reader.ts
         |
         +--> lib/blog-pages.ts: accountBlogPaths(snapshot, locale)
                    |
                    +--> lib/blogs.ts: blogItemsFromData(account)
                    +--> lib/posts.ts: prepareBlogItems(items, blog, locale)
                               |
-                              +--> a/[account]/blog/[id].astro -> BlogPage.astro -> BlogView.astro -> PostRow.svelte (SSR)
-                                                               -> ArticleReader.svelte (client:idle, account)
+                              +--> a/[account]/blog/[id].astro -> BlogPage.astro -> BlogView.astro -> PostRow.astro (SSR)
+                                                               -> ArticleReader.astro -> scripts/reader.ts
 
 Legacy redirects:
 astro.config.ts: '/' -> '/a/<default>/', '/ar/' -> '/ar/a/<default>/'
@@ -315,8 +314,9 @@ Browser:
 main.ts -> theme.ts
         -> account.ts
         -> sidebar.ts
-ArticleReader.svelte -> reader-sanitize.ts
-                     -> fetch /articles/<account>/<blog-id>.json
+        -> latest.ts
+        -> reader.ts -> reader-sanitize.ts
+                    -> fetch /articles/<account>/<blog-id>.json
 ```
 
 The server renders every list. There is no feed JSON endpoint and no client-side blog renderer. Both locale trees preload the same accounts snapshot and pass `locale`, `account`, and `accounts` down. `ClientRouter` swaps `<body>` and `<html>` attributes while keeping the document and script; `astro:page-load` re-runs the vanilla initializers against the new DOM. Do not change the accounts snapshot shape or data-fetching model as part of routine work.
@@ -379,7 +379,7 @@ These hooks are the contract between markup and browser behavior. Rename or remo
 | Home view | `#latest-view`, `#latest-heading`, `#post-list` |
 | Blog view | `#blog-view`, `#blog-title`, `#blog-site-link`, `#blog-feed-link`, `#blog-status-text`, `#blog-items`, `#back-to-latest`, `.empty-state` |
 | Rows | `.row[data-blog-id]`, `a.title`, `.meta`, `.meta time`, `.desc`, `.thumb`, `.row-source-name`, `.row-avatar`, `.row-avatar-img`, `.row-avatar-initial`, `.row-arrow` |
-| Reader | `#reader`, `#reader-title`, `#reader-meta`, `#reader-body`, `#reader-status`, `#reader-original`, `#reader-close` |
+| Reader | `#reader[data-account]`, `#reader-title`, `#reader-meta`, `#reader-body`, `#reader-status`, `#reader-original`, `#reader-close`, `.reader-state` |
 | Layout | `#main-content`, `#blogs-heading`, `.page`, `.layout`, `.main-content` |
 
 ## Behavior contract
@@ -481,7 +481,7 @@ test('opens an account blog at /a/<account>/blog/<id>/', { tag: '@red' }, async 
 - Move CSS rules verbatim when relocating them. Do not restyle while moving.
 - Use area-based global CSS, not scoped component CSS, because server- and client-inserted DOM must be covered.
 - CSS lives in `src/styles/` and is imported once through `global.css`; keep the fixed import order and do not add `<style>` blocks to pages.
-- Use `PostRow.svelte` for every post row. `variant="latest"` shows the source line; `variant="blog"` omits it and shows only the date.
+- Use `PostRow.astro` for every post row. `variant="latest"` shows the source line; `variant="blog"` omits it and shows only the date.
 - `SearchField` renders its own `.visually-hidden` label, so `.controls label` styling is not needed.
 - Build every account URL through `accountPath()` or `accountBlogPath()`, then localize it with `localizePath()`. Never concatenate `/a/` by hand.
 - Keep route props such as `path` locale-neutral and account-prefixed (`/a/<account>/blog/<id>/`), and prefix at render time with `localizePath`. Do not build `/ar/` URLs by hand.
@@ -519,14 +519,15 @@ test('opens an account blog at /a/<account>/blog/<id>/', { tag: '@red' }, async 
 - The article sheet is a native modal dialog and must not push a history entry of its own.
 - The mobile drawer is a navigation panel, not a page; it must not push history.
 - Article HTML is sanitized twice: at build time and again in the browser before insertion.
-- `ClientRouter` keeps the document but swaps `<body>`, so module-level references to sidebar/toggle/filter/switcher nodes must be refreshed per event; the document listeners stay bound once. `lang`/`dir` come from the swapped document, which is why `sidebar.ts` reads the locale after `astro:page-load`.
+- `ClientRouter` keeps the document but swaps `<body>`, so module-level references to sidebar/toggle/filter/switcher/reader nodes must be refreshed per event or per `astro:page-load`; the document listeners stay bound once. `lang`/`dir` come from the swapped document, which is why `sidebar.ts` and `reader.ts` read the locale when they run.
 - The collection menu is a native `<details>`; `account.ts` only adds Escape and light dismiss. If the switcher is removed because an account has no siblings, `#account-switch` is simply absent.
 - `ClientRouter` also replaces `<html>` attributes and head elements during a swap: the runtime `js` class and a mutated `color-scheme` meta are lost, which is why `applyBootState()` runs on `astro:after-swap`.
 - `.blog-nav` is inside the swapped `<body>`, so its scroll resets to 0. `sidebar.ts` saves it on `astro:before-swap` and restores it on `astro:after-swap`; compact restore waits for `showPopover()` because scroll assignments are ignored while the sidebar is `display: none`.
 - The compact drawer toggle is revealed only under `.js`. Without JavaScript the static sidebar is shown instead, and the inert filter inputs remain with the noscript note explaining that search is unavailable.
 - Playwright's text matcher skips `NOSCRIPT` roots, so a no-JS note assertion must target the inner paragraph (`.sidebar noscript p`), not the `noscript` element.
-- Svelte strips event attributes from SSR output. `PostRow.svelte` builds the avatar and thumbnail `<img>` tags as escaped raw HTML so the inline `onerror="this.remove()"` survives on server-rendered rows.
 - `hidden="until-found"` is feature-detected through `onbeforematch`; browsers without it get a plain hidden attribute.
+- `latest.ts` keeps the pristine title and blog-name strings from the server render, because reading `textContent` after a match would nest `<mark>` elements when clearing.
+- The reader takes its account from `#reader[data-account]` and the locale from `<html lang>`; `reader.ts` resolves the current dialog per click so a swapped body never reuses stale nodes.
 - The reader uses `closedby="any"` where supported and a pointerdown/pointerup fallback elsewhere, so text selection dragged onto the backdrop does not dismiss it.
 - Inline `onerror="this.remove()"` is retained for now; CSP hardening is out of scope.
 - Cloudflare serves only static files; the fetch script runs during build and needs no runtime bindings.

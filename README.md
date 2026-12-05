@@ -39,7 +39,7 @@ Miniflux `.env`, `npm run seed` writes a small demo snapshot so the site and tes
 | `npm run deploy` | Build and deploy to Cloudflare with Wrangler. |
 | `npm run test:unit` | Run the `node:test` unit suite for the pure helpers. |
 | `npm run test:e2e` | Run the Playwright end-to-end suite. |
-| `npm run typecheck` | Run `astro check` and `svelte-check`; must report zero errors. |
+| `npm run typecheck` | Run `astro check`; must report zero errors. |
 
 Useful test variants: `npm run test:e2e:parity`, `npm run test:e2e:red`, `npm run test:e2e:headed`, `npm run test:e2e:ui`, and `npm run test:e2e:report`.
 
