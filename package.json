@@ -17,11 +17,7 @@
     "test:e2e:parity": "playwright test --grep-invert @red",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:ui": "playwright test --ui",
-    "test:e2e:report": "playwright show-report",
-    "audit:measure": "node audit/tools/measure.mjs",
-    "audit:inventory": "node audit/tools/inventory.mjs",
-    "audit:shots": "node audit/tools/screenshots.mjs",
-    "audit:verify": "node audit/tools/verify-build.mjs"
+    "test:e2e:report": "playwright show-report"
   },
   "dependencies": {
     "@astrojs/svelte": "^9.1.6",

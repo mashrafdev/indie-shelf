@@ -51,8 +51,12 @@ npm run test:e2e:red       # only cases tagged @red
 
 The migration's phase-1 cases keep their `@red` tag as a frozen record. They all pass now, so
 `test:e2e:red` is a regression check rather than a list of pending work. Do not add a new `@red` tag
-unless a PRD phase owns it. Untagged cases are characterization tests and must pass at every phase
-boundary.
+unless a current PRD row owns it. Untagged cases are characterization tests and must pass at every
+phase boundary.
+
+Long migrations and large features use the local `phased-work` skill. It scaffolds a gitignored
+`PRD.md` and `audit/` workspace, runs one sub-phase per session, and retires them after the final
+gate. See `.opencode/skills/phased-work/SKILL.md`.
 
 The Playwright config builds with `npm run build:cached`, starts the preview server on port `4399`,
 and reuses an existing server outside CI. Set `E2E_PORT` to use another port.

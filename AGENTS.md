@@ -42,11 +42,9 @@ npm run test:e2e:parity   # every case not tagged @red
 npm run test:e2e:headed
 npm run test:e2e:ui
 npm run test:e2e:report
-npm run audit:measure     # audit/metrics/<label>.json and .md
-npm run audit:inventory   # audit/test-inventory.md
-npm run audit:shots       # screenshots; needs a running preview server
-npm run audit:verify      # prerendered blog pages and home links
 ```
+
+Long migrations and large features use the local `phased-work` skill. Scaffold the plan and evidence with `node .opencode/skills/phased-work/scripts/scaffold.mjs`; that adds `PRD.md`, `audit/`, and the `audit:measure`, `audit:inventory`, `audit:shots`, and `audit:verify` scripts. The skill's retire script removes them again when the effort closes.
 
 Syntax-check plain JS after changing helpers or browser modules:
 
@@ -74,6 +72,8 @@ MINIFLUX_TOKEN=your-miniflux-api-token
 The route and island migration is complete. Blogs are prerendered pages instead of a `?blog=` query view, the hand-written browser router and feed loader are gone, and the only hydrated components are `LatestView.svelte` and `ArticleReader.svelte`. `main.js` is now the small entry point for the vanilla theme and drawer modules, re-armed after each `ClientRouter` navigation. The final cleanup pass removed the legacy view shell, feed endpoints, and dead CSS.
 
 Phase 7 closed the swap-state defects: `BaseLayout` re-applies the boot state (`js` and a stored theme) on `astro:after-swap`, `sidebar.js` saves and restores the blog-list scroll, and the compact no-JS layout no longer shows a dead drawer toggle.
+
+The migration's `PRD.md` and `audit/` workspace were retired after the Phase 7 sign-off. The reusable process now lives in `.opencode/skills/phased-work/`; a new effort scaffolds its own local plan and evidence with that skill.
 
 | Path | Role |
 |---|---|
@@ -118,6 +118,7 @@ Phase 7 closed the swap-state defects: `BaseLayout` re-applies the boot state (`
 | `tests/unit/` | `node:test` cases for the pure `src/lib/` helpers. |
 | `tests/e2e/` | Playwright smoke suite for the built static site. |
 | `.github/workflows/daily.yml` | Scheduled and push-triggered build and Cloudflare deploy. |
+| `.opencode/skills/phased-work/` | Local project skill for long migrations and features: `scaffold.mjs`/`retire.mjs`, PRD and audit templates, the `LOOP.md` prompt, and the audit tools copied into `audit/tools/`. |
 
 Generated and gitignored: `public/icons/`, `public/articles/`, `dist/`, `.astro/`, `.wrangler/`, test artifacts. `src/data/posts.json` is the only fetched content committed to git.
 
@@ -283,12 +284,12 @@ The site currently guarantees:
 
 - `tests/unit/` uses `node --test` for pure helper behavior: the trimmed `preparePosts` model, `prepareBlogItems`, `highlightParts`, and `blogItemsFromData`.
 - `tests/e2e/` uses Playwright against the built site and covers routes, navigation, search, blog filter, drawer, reader, theme, no-JS, and accessibility hooks.
-- The migration's phase-1 cases keep their `@red` tag as a frozen record. They all pass now; `npm run test:e2e:red` is a regression check, not a to-do list. Do not add a new `@red` tag without a PRD phase that owns it.
+- The migration's phase-1 cases keep their `@red` tag as a frozen record. They all pass now; `npm run test:e2e:red` is a regression check, not a to-do list. Do not add a new `@red` tag without a current PRD row that owns it.
 - `npm run test:e2e:parity` runs every untagged characterization case. Together with the red-tagged cases it makes the full suite.
 
 ### Test-first workflow
 
-Phased work follows TDD and is tracked in the local `PRD.md`:
+Phased work uses the local `phased-work` skill, which scaffolds `PRD.md` and `audit/` and runs one sub-phase per session through `audit/LOOP.md`:
 
 1. Write the behavior test first and tag it `@red` until the owning phase lands.
 2. Run `npm run test:e2e:red`, confirm each failure is an assertion or a 404, and save the output to `audit/phase-<n>/red-run.txt`.
@@ -313,12 +314,13 @@ test('opens a blog at /blog/<id>/', { tag: '@red' }, async ({ page }) => { ... }
 
 - `README.md` stays a compact human quick start. Do not add deep architecture or behavior detail there.
 - `AGENTS.md` is the LLM source of truth. Keep it current whenever structure, commands, architecture, contracts, or gotchas change.
-- For any future phased work, keep a local `PRD.md` progress table and `audit/` evidence, and record test evidence before marking a phase complete.
-- `PRD.md` and `audit/` are local planning artifacts and must remain gitignored. Do not commit them.
-- `audit/README.md` documents the artifact layout, commands, and phase gate.
-- `audit/tools/` holds the measure, inventory, screenshot, and verify scripts. Extend them instead of writing one-off shell.
+- For a long migration or feature, use `.opencode/skills/phased-work/`: run `scripts/scaffold.mjs`, fill `PRD.md`, then follow `audit/LOOP.md` one sub-phase per session.
+- `PRD.md` and `audit/` are local, gitignored artifacts. Scaffold them per effort and delete them at retirement; do not commit them, and do not keep a finished effort's workspace.
+- While an effort is active, `audit/README.md` documents the artifact layout, commands, and phase gate.
+- While an effort is active, `audit/tools/` holds the measure, inventory, screenshot, and verify scripts. Extend them instead of writing one-off shell, and fold improvements back into the skill's `scripts/tools/`.
 - `audit/traceability.md` maps every behavior contract to its test and owning phase. Update it in the same commit as the test.
 - Copy `audit/templates/phase-evidence.md` to `audit/phase-<n>/evidence.md` and fill it before marking a phase complete.
+- After the final gate, run `scripts/retire.mjs` and finish the doc touch-ups it prints.
 - Keep `tests/README.md` aligned with the suite's scope.
 
 ## Conventions
@@ -342,8 +344,8 @@ test('opens a blog at /blog/<id>/', { tag: '@red' }, async ({ page }) => { ... }
 ## Gotchas
 
 - `public/articles/` and `public/icons/` are generated and gitignored. A cached build without a fetch cannot show stored article bodies or real icons.
-- `PRD.md` and `audit/` are gitignored and local to the migration. They are not part of the shipped tree.
-- Audit scripts write under `audit/` only. `audit:shots` needs a running `astro preview`; `audit:verify --strict` expects the prerendered blog routes.
+- `PRD.md` and `audit/` exist only during a phased effort. They are gitignored, scaffolded by `.opencode/skills/phased-work/`, and deleted at retirement. A missing workspace is normal, not a bug.
+- While an effort is active, audit scripts write under `audit/` only. `audit:shots` needs a running `astro preview`; `audit:verify --strict` expects the prerendered blog routes.
 - The cached snapshot can reference icons that no longer exist in `public/icons/`; a couple of 404s in a cached build are pre-existing data staleness, not a regression.
 - Astro/Vite inlines the `global.css` `@import` chain into one bundled stylesheet; the order in `global.css` is the cascade order.
 - The article sheet is a native modal dialog and must not push a history entry of its own.

@@ -1,0 +1,5 @@
+{
+  "note": "Test fate map. Consumed by audit/tools/inventory.mjs. File-level fate applies to every case unless a case override exists.",
+  "files": {},
+  "cases": {}
+}
