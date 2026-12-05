@@ -1,33 +1,40 @@
-<script>
+<script lang="ts">
   import { onMount } from 'svelte';
-  import { safeHttpUrl, urlKey } from '../lib/urls.js';
-  import { sanitizeReaderHtml } from '../scripts/reader-sanitize.js';
+  import { readArticleItems } from '../lib/boundaries.ts';
+  import { safeHttpUrl, urlKey } from '../lib/urls.ts';
+  import { sanitizeReaderHtml } from '../scripts/reader-sanitize.ts';
 
-  const articleCache = new Map();
+  interface ReaderFallback {
+    reason: string;
+    summary: string;
+  }
 
-  const headingKey = (value) =>
+  const articleCache = new Map<string, Promise<Map<string, string> | null>>();
+
+  const headingKey = (value: unknown): string =>
     String(value || '')
       .replace(/\s+/g, ' ')
       .trim()
       .toLowerCase();
 
-  let dialogEl;
-  let bodyEl;
-  let closeButtonEl;
+  let dialogEl: HTMLDialogElement | undefined = $state();
+  let bodyEl: HTMLDivElement | undefined = $state();
+  let closeButtonEl: HTMLButtonElement | undefined = $state();
 
   let title = $state('Article');
-  let metaItems = $state([]);
+  let metaItems = $state<string[]>([]);
   let originalHref = $state('#');
   let status = $state('');
   let loading = $state(false);
-  let fallback = $state(null);
+  let fallback = $state<ReaderFallback | null>(null);
   let bodyHtml = $state('');
 
   let requestToken = 0;
-  let triggerEl = null;
+  let triggerEl: HTMLElement | null = null;
 
-  function loadArticles(blogId) {
-    if (articleCache.has(blogId)) return articleCache.get(blogId);
+  function loadArticles(blogId: string): Promise<Map<string, string> | null> {
+    const cached = articleCache.get(blogId);
+    if (cached) return cached;
 
     const promise = fetch(
       new URL(`/articles/${encodeURIComponent(blogId)}.json`, document.baseURI),
@@ -37,10 +44,7 @@
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         return response.json();
       })
-      .then((data) => {
-        const items = data && typeof data.items === 'object' && data.items ? data.items : {};
-        return new Map(Object.entries(items));
-      })
+      .then((data: unknown) => readArticleItems(data))
       .catch(() => {
         articleCache.delete(blogId);
         return null;
@@ -50,14 +54,14 @@
     return promise;
   }
 
-  function showReaderFallback(summary, reason) {
+  function showReaderFallback(summary: string, reason: string): void {
     loading = false;
     status = 'The full article is unavailable here.';
     bodyHtml = '';
     fallback = { reason, summary };
   }
 
-  function showReaderContent(html, base, articleTitle) {
+  function showReaderContent(html: string, base: string, articleTitle: string): void {
     const fragment = sanitizeReaderHtml(html, base);
     const firstHeading = fragment.querySelector('h1, h2');
     if (firstHeading && headingKey(firstHeading.textContent) === headingKey(articleTitle)) {
@@ -80,16 +84,16 @@
     status = 'Full article loaded.';
   }
 
-  function openReader(row, link, original) {
+  function openReader(row: HTMLElement, link: HTMLAnchorElement, original: string): void {
     const blogId = row.dataset.blogId || '';
-    const articleTitle = link.textContent.trim() || 'Article';
+    const articleTitle = link.textContent?.trim() || 'Article';
     const site =
-      row.querySelector('.row-source-name')?.textContent.trim() ||
-      row.querySelector('.meta a')?.textContent.trim() ||
-      document.querySelector('#blog-title')?.textContent.trim() ||
+      row.querySelector<HTMLElement>('.row-source-name')?.textContent?.trim() ||
+      row.querySelector<HTMLElement>('.meta a')?.textContent?.trim() ||
+      document.querySelector<HTMLElement>('#blog-title')?.textContent?.trim() ||
       '';
-    const date = row.querySelector('.meta time')?.textContent.trim() || '';
-    const summary = row.querySelector('.desc')?.textContent.trim() || '';
+    const date = row.querySelector<HTMLElement>('.meta time')?.textContent?.trim() || '';
+    const summary = row.querySelector<HTMLElement>('.desc')?.textContent?.trim() || '';
 
     requestToken += 1;
     const token = requestToken;
@@ -103,8 +107,8 @@
     fallback = null;
     bodyHtml = '';
 
-    if (!dialogEl.open) dialogEl.showModal();
-    bodyEl.scrollTop = 0;
+    if (dialogEl && !dialogEl.open) dialogEl.showModal();
+    if (bodyEl) bodyEl.scrollTop = 0;
 
     if (!blogId) {
       showReaderFallback(
@@ -115,7 +119,7 @@
     }
 
     loadArticles(blogId).then((articles) => {
-      if (token !== requestToken || !dialogEl.open) return;
+      if (token !== requestToken || !dialogEl?.open) return;
       const html = articles?.get(urlKey(original, document.baseURI));
       if (!html) {
         showReaderFallback(
@@ -128,16 +132,18 @@
     });
   }
 
-  function closeReader() {
+  function closeReader(): void {
     if (dialogEl?.open) dialogEl.close();
   }
 
   onMount(() => {
-    if (!dialogEl || !bodyEl) return;
+    const dialog = dialogEl;
+    const body = bodyEl;
+    if (!dialog || !body) return;
 
     const controller = new AbortController();
 
-    const onClose = () => {
+    const onClose = (): void => {
       requestToken += 1;
       loading = false;
       status = '';
@@ -149,15 +155,15 @@
       if (returnTo && returnTo.isConnected) returnTo.focus();
     };
 
-    const onCloseClick = () => closeReader();
+    const onCloseClick = (): void => closeReader();
 
-    const onImageError = (event) => {
+    const onImageError = (event: Event): void => {
       if (event.target instanceof HTMLImageElement) event.target.remove();
     };
 
-    dialogEl.addEventListener('close', onClose);
+    dialog.addEventListener('close', onClose);
     closeButtonEl?.addEventListener('click', onCloseClick);
-    bodyEl.addEventListener('error', onImageError, true);
+    body.addEventListener('error', onImageError, true);
 
     // `closedby="any"` is not supported everywhere yet. Require the press and
     // the release to happen outside the panel, so selecting text inside the
@@ -169,8 +175,8 @@
     ) {
       let pressedOutside = false;
 
-      const pointInReader = (event) => {
-        const rect = dialogEl.getBoundingClientRect();
+      const pointInReader = (event: PointerEvent): boolean => {
+        const rect = dialog.getBoundingClientRect();
         return (
           event.clientX >= rect.left &&
           event.clientX <= rect.right &&
@@ -179,18 +185,18 @@
         );
       };
 
-      dialogEl.addEventListener(
+      dialog.addEventListener(
         'pointerdown',
         (event) => {
-          if (dialogEl.open) pressedOutside = !pointInReader(event);
+          if (dialog.open) pressedOutside = !pointInReader(event);
         },
         { signal: controller.signal }
       );
 
-      dialogEl.addEventListener(
+      dialog.addEventListener(
         'pointerup',
         (event) => {
-          if (dialogEl.open && pressedOutside && !pointInReader(event)) closeReader();
+          if (dialog.open && pressedOutside && !pointInReader(event)) closeReader();
           pressedOutside = false;
         },
         { signal: controller.signal }
@@ -213,9 +219,9 @@
 
         const target = event.target instanceof Element ? event.target : null;
         const link = target?.closest('a.title');
-        if (!link) return;
+        if (!(link instanceof HTMLAnchorElement)) return;
 
-        const row = link.closest('.row');
+        const row = link.closest<HTMLElement>('.row');
         if (!row?.dataset.blogId) return;
 
         const href = link.getAttribute('href');
@@ -232,9 +238,9 @@
 
     return () => {
       controller.abort();
-      dialogEl.removeEventListener('close', onClose);
+      dialog.removeEventListener('close', onClose);
       closeButtonEl?.removeEventListener('click', onCloseClick);
-      bodyEl.removeEventListener('error', onImageError, true);
+      body.removeEventListener('error', onImageError, true);
     };
   });
 </script>

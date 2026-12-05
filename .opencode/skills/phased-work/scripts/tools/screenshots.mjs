@@ -1,7 +1,7 @@
 import { chromium } from '@playwright/test';
 import path from 'node:path';
 
-import { getBlogEntries } from '../../src/lib/blogs.js';
+import { getBlogEntries } from '../../src/lib/blogs.ts';
 import {
   AUDIT_DIR,
   BASE_URL,

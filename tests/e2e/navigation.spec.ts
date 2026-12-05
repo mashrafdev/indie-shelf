@@ -1,17 +1,18 @@
-import { test, expect } from './fixtures.js';
-import { gotoBlog, gotoLatest, sampleBlogWithItems } from './support.js';
+import { test, expect } from './fixtures.ts';
+import type { Page } from '@playwright/test';
+import { gotoBlog, gotoLatest, sampleBlogWithItems } from './support.ts';
 
 const blog = sampleBlogWithItems();
 
-const sidebarLink = (page) =>
+const sidebarLink = (page: Page) =>
   page.locator(`#blog-list .blog-link[data-blog-id="${blog.id}"]`);
 
-async function clickBlogLink(page) {
+async function clickBlogLink(page: Page) {
   await sidebarLink(page).click();
   await expect(page.locator('#blog-title')).toHaveText(blog.title);
 }
 
-async function openBlogFromHome(page) {
+async function openBlogFromHome(page: Page) {
   await gotoLatest(page);
   await clickBlogLink(page);
 }

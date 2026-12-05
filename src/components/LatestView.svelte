@@ -1,9 +1,10 @@
-<script>
+<script lang="ts">
   import { onMount } from 'svelte';
   import PostRow from './PostRow.svelte';
-  import { toSearchKey } from '../lib/search.js';
+  import { toSearchKey } from '../lib/search.ts';
+  import type { LatestViewProps } from '../lib/types.ts';
 
-  let { posts } = $props();
+  let { posts }: LatestViewProps = $props();
 
   // `hidden="until-found"` is only meaningful in browsers that fire beforematch.
   const supportsUntilFound =
@@ -20,11 +21,13 @@
   // hydrating. Read the field before Svelte renders so that input is adopted
   // instead of reset to the empty state.
   const initialQuery =
-    typeof document === 'undefined' ? '' : document.querySelector('#q')?.value ?? '';
+    typeof document === 'undefined'
+      ? ''
+      : document.querySelector<HTMLInputElement>('#q')?.value ?? '';
 
   let query = $state(initialQuery);
-  let inputEl;
-  let listEl;
+  let inputEl: HTMLInputElement | undefined = $state();
+  let listEl: HTMLUListElement | undefined = $state();
 
   const queryKey = $derived(toSearchKey(query));
   const visible = $derived(
@@ -32,33 +35,38 @@
   );
   const shown = $derived(visible.filter(Boolean).length);
 
-  function hiddenFor(index) {
+  function hiddenFor(index: number): 'until-found' | '' | undefined {
     if (visible[index]) return undefined;
     return supportsUntilFound ? 'until-found' : '';
   }
 
-  function applyInput(event) {
-    if (!event.isComposing) query = event.currentTarget.value;
+  function inputValue(event: Event): string {
+    return event.currentTarget instanceof HTMLInputElement ? event.currentTarget.value : '';
   }
 
-  function applyCompositionEnd(event) {
-    query = event.currentTarget.value;
+  function applyInput(event: Event): void {
+    if (event instanceof InputEvent && !event.isComposing) query = inputValue(event);
   }
 
-  function onKeydown(event) {
+  function applyCompositionEnd(event: Event): void {
+    query = inputValue(event);
+  }
+
+  function onKeydown(event: Event): void {
+    if (!(event instanceof KeyboardEvent)) return;
     if (event.isComposing) return;
-    if (event.key === 'Escape' && event.currentTarget.value) {
+    if (event.key === 'Escape' && inputValue(event)) {
       event.preventDefault();
       query = '';
     }
   }
 
-  function onClear() {
+  function onClear(): void {
     query = '';
     inputEl?.focus();
   }
 
-  function onBeforeMatch(event) {
+  function onBeforeMatch(event: Event): void {
     if (!(event.target instanceof HTMLElement) || !event.target.matches('.row')) return;
     if (query) query = '';
   }
@@ -68,18 +76,19 @@
     // hydrating; adopt the field's current value so that input is not lost.
     if (inputEl?.value) query = inputEl.value;
 
-    if (!listEl) return;
+    const list = listEl;
+    if (!list) return;
 
-    const onImageError = (event) => {
+    const onImageError = (event: Event): void => {
       if (event.target instanceof HTMLImageElement) event.target.remove();
     };
 
-    listEl.addEventListener('error', onImageError, true);
-    listEl.addEventListener('beforematch', onBeforeMatch, true);
+    list.addEventListener('error', onImageError, true);
+    list.addEventListener('beforematch', onBeforeMatch, true);
 
     return () => {
-      listEl.removeEventListener('error', onImageError, true);
-      listEl.removeEventListener('beforematch', onBeforeMatch, true);
+      list.removeEventListener('error', onImageError, true);
+      list.removeEventListener('beforematch', onBeforeMatch, true);
     };
   });
 </script>

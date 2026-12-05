@@ -7,7 +7,7 @@ const systemChromium = [
   '/usr/bin/chromium-browser',
   '/usr/bin/google-chrome',
 ]
-  .filter(Boolean)
+  .filter((value): value is string => Boolean(value))
   .find((path) => existsSync(path));
 
 const port = process.env.E2E_PORT || '4399';

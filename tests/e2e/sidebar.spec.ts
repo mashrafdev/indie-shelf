@@ -1,10 +1,11 @@
-import { test, expect } from './fixtures.js';
-import { blogUrl, gotoBlog, gotoLatest, sampleBlogWithItems } from './support.js';
+import { test, expect } from './fixtures.ts';
+import type { Locator, Page } from '@playwright/test';
+import { blogUrl, gotoBlog, gotoLatest, sampleBlogWithItems } from './support.ts';
 
-const isPopoverOpen = (sidebar) =>
+const isPopoverOpen = (sidebar: Locator) =>
   sidebar.evaluate((element) => element.matches(':popover-open'));
 
-async function clickVisibleSidebarLink(page) {
+async function clickVisibleSidebarLink(page: Page) {
   const target = await page.locator('.blog-nav').evaluate((nav) => {
     const bounds = nav.getBoundingClientRect();
     for (const link of nav.querySelectorAll('.blog-link')) {
@@ -16,13 +17,15 @@ async function clickVisibleSidebarLink(page) {
     return null;
   });
   expect(target).not.toBeNull();
+  if (!target) throw new Error('no visible sidebar link');
   await page.mouse.click(target.x, target.y);
 }
 
-async function expectCompactDrawerBooted(page) {
+async function expectCompactDrawerBooted(page: Page) {
   const sidebar = page.locator('#blog-sidebar');
   const toggle = page.locator('#sidebar-toggle');
   const viewport = page.viewportSize();
+  if (!viewport) throw new Error('no viewport');
 
   await expect(page.locator('html')).toHaveClass(/\bjs\b/);
   await expect(sidebar).toHaveAttribute('popover', 'manual');
@@ -126,6 +129,7 @@ test.describe('compact drawer', () => {
     const viewport = page.viewportSize();
     expect(box).not.toBeNull();
     expect(viewport).not.toBeNull();
+    if (!box || !viewport) throw new Error('missing box or viewport');
 
     await page.mouse.click(
       Math.min(viewport.width - 5, box.x + box.width + 10),
@@ -144,7 +148,7 @@ test.describe('compact drawer', () => {
       await gotoLatest(page);
 
       const firstLink = page.locator('#blog-list .blog-link').first();
-      const blogId = await firstLink.getAttribute('data-blog-id');
+      const blogId = (await firstLink.getAttribute('data-blog-id')) ?? '';
 
       const sidebar = page.locator('#blog-sidebar');
       await page.locator('#sidebar-toggle').click();
@@ -166,7 +170,7 @@ test.describe('compact drawer', () => {
       await gotoLatest(page);
 
       const firstLink = page.locator('#blog-list .blog-link').first();
-      const blogId = await firstLink.getAttribute('data-blog-id');
+      const blogId = (await firstLink.getAttribute('data-blog-id')) ?? '';
 
       await page.locator('#sidebar-toggle').click();
       await expect.poll(() => isPopoverOpen(page.locator('#blog-sidebar'))).toBe(true);

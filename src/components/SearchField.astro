@@ -1,5 +1,8 @@
 ---
 import Icon from './Icon.astro';
+import type { SearchFieldProps } from '../lib/types.ts';
+
+interface Props extends SearchFieldProps {}
 
 const { id, label, placeholder, controls, name, compact = false, class: className } = Astro.props;
 

@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 
-import { getBlogEntries } from '../../src/lib/blogs.js';
+import { getBlogEntries } from '../../src/lib/blogs.ts';
 import {
   AUDIT_DIR,
   ROOT,
@@ -63,7 +63,7 @@ async function buildOutput() {
 }
 
 async function testCounts() {
-  const specs = await listFiles(path.join(ROOT, 'tests/e2e'), '.spec.js');
+  const specs = await listFiles(path.join(ROOT, 'tests/e2e'), '.spec.ts');
   const perFile = [];
   let total = 0;
 
@@ -89,8 +89,8 @@ function gitInfo() {
 }
 
 const source = {
-  scripts: await countLines(path.join(ROOT, 'src/scripts'), ['.js']),
-  lib: await countLines(path.join(ROOT, 'src/lib'), ['.js']),
+  scripts: await countLines(path.join(ROOT, 'src/scripts'), ['.js', '.ts']),
+  lib: await countLines(path.join(ROOT, 'src/lib'), ['.js', '.ts']),
   components: await countLines(path.join(ROOT, 'src/components'), ['.astro', '.svelte']),
   styles: await countLines(path.join(ROOT, 'src/styles'), ['.css']),
 };

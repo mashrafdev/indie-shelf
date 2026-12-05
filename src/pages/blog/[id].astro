@@ -5,16 +5,25 @@ import ArticleReader from '../../components/ArticleReader.svelte';
 import BlogSidebar from '../../components/BlogSidebar.astro';
 import BlogView from '../../components/BlogView.astro';
 import SiteFooter from '../../components/SiteFooter.astro';
+import type { GetStaticPaths } from 'astro';
 import data from '../../data/posts.json';
-import { blogItemsFromData, getBlogEntries } from '../../lib/blogs.js';
-import { formatGeneratedDate } from '../../lib/dates.js';
-import { prepareBlogItems } from '../../lib/posts.js';
-import { initialOf } from '../../lib/search.js';
-import { safeHttpUrl } from '../../lib/urls.js';
+import { readSnapshot } from '../../lib/boundaries.ts';
+import { blogItemsFromData, getBlogEntries } from '../../lib/blogs.ts';
+import { formatGeneratedDate } from '../../lib/dates.ts';
+import { prepareBlogItems } from '../../lib/posts.ts';
+import { initialOf } from '../../lib/search.ts';
+import { safeHttpUrl } from '../../lib/urls.ts';
+import type { Blog, BlogRow } from '../../lib/types.ts';
 
-export function getStaticPaths() {
-  const blogs = getBlogEntries(data);
-  const itemsByBlog = blogItemsFromData(data);
+interface Props {
+  blog: Blog;
+  rows: BlogRow[];
+}
+
+export const getStaticPaths: GetStaticPaths = () => {
+  const snapshot = readSnapshot(data);
+  const blogs = getBlogEntries(snapshot);
+  const itemsByBlog = blogItemsFromData(snapshot);
 
   return blogs.map((blog) => {
     const siteUrl = safeHttpUrl(blog.siteUrl);
@@ -34,8 +43,9 @@ export function getStaticPaths() {
 }
 
 const { blog, rows } = Astro.props;
-const blogs = getBlogEntries(data);
-const generatedLabel = formatGeneratedDate(data.generatedAt);
+const snapshot = readSnapshot(data);
+const blogs = getBlogEntries(snapshot);
+const generatedLabel = formatGeneratedDate(snapshot.generatedAt);
 const canonicalPath = `/blog/${encodeURIComponent(blog.id)}/`;
 const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
 const title = `${blog.title} · Webring Daily`;
@@ -64,6 +74,6 @@ const description = `${rows.length} ${rows.length === 1 ? 'post' : 'posts'} from
   <ArticleReader client:idle />
 
   <script>
-    import '../../scripts/main.js';
+    import '../../scripts/main.ts';
   </script>
 </BaseLayout>

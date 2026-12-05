@@ -16,7 +16,7 @@ try {
 const fateFor = (row) =>
   fates.cases?.[`${row.file}::${row.title}`] ?? fates.files?.[row.file] ?? '';
 
-const specs = await listFiles(path.join(ROOT, 'tests/e2e'), '.spec.js');
+const specs = await listFiles(path.join(ROOT, 'tests/e2e'), '.spec.ts');
 const rows = [];
 let unparsed = 0;
 

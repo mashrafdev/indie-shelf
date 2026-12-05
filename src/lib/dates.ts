@@ -12,7 +12,7 @@ const generatedFmt = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
-export function formatPostDate(iso) {
+export function formatPostDate(iso: unknown): string {
   if (typeof iso !== 'string') return '';
   const [year, month, day] = iso.trim().slice(0, 10).split('-').map(Number);
   if (!year || !month || !day) return '';
@@ -27,7 +27,8 @@ export function formatPostDate(iso) {
   return postDateFmt.format(date);
 }
 
-export function formatGeneratedDate(iso) {
+export function formatGeneratedDate(iso: string | null | undefined): string {
+  if (typeof iso !== 'string') return '';
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? '' : generatedFmt.format(date);
 }

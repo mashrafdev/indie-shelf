@@ -1,0 +1,12 @@
+{
+  "extends": "astro/tsconfigs/strict",
+  "compilerOptions": {
+    "strict": true,
+    "allowJs": false,
+    "checkJs": false,
+    "erasableSyntaxOnly": true,
+    "noUncheckedIndexedAccess": false
+  },
+  "include": [".astro/types.d.ts", "**/*"],
+  "exclude": ["dist", "audit", ".opencode/skills"]
+}

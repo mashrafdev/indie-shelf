@@ -1,8 +1,9 @@
-import { test, expect } from './fixtures.js';
-import { blogUrl, gotoLatest, sampleBlogWithItems } from './support.js';
+import { test, expect } from './fixtures.ts';
+import type { Page } from '@playwright/test';
+import { blogUrl, gotoLatest, sampleBlogWithItems } from './support.ts';
 
 const THEME_KEY = 'webring-daily-theme';
-const storedTheme = (page) =>
+const storedTheme = (page: Page) =>
   page.evaluate((key) => localStorage.getItem(key), THEME_KEY);
 
 test.describe('theme with a light system preference', () => {
@@ -42,8 +43,8 @@ test.describe('theme with a light system preference', () => {
     await page.addInitScript((key) => {
       localStorage.setItem(key, 'dark');
       document.addEventListener('DOMContentLoaded', () => {
-        window.__initialColorScheme = document.querySelector(
-          'meta[name="color-scheme"]'
+        window.__initialColorScheme = (
+          document.querySelector('meta[name="color-scheme"]') as HTMLMetaElement | null
         )?.content;
       });
     }, THEME_KEY);
@@ -214,8 +215,8 @@ test.describe('theme across navigation', () => {
         document.addEventListener(
           'astro:after-swap',
           () => {
-            window.__swapTheme = document.querySelector(
-              'meta[name="color-scheme"]'
+            window.__swapTheme = (
+              document.querySelector('meta[name="color-scheme"]') as HTMLMetaElement | null
             )?.content;
           },
           { once: true }
@@ -241,8 +242,8 @@ test.describe('theme across navigation', () => {
       await page.addInitScript((key) => {
         localStorage.setItem(key, 'dark');
         document.addEventListener('DOMContentLoaded', () => {
-          window.__blogInitialColorScheme = document.querySelector(
-            'meta[name="color-scheme"]'
+          window.__blogInitialColorScheme = (
+            document.querySelector('meta[name="color-scheme"]') as HTMLMetaElement | null
           )?.content;
         });
       }, THEME_KEY);

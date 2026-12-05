@@ -1,7 +1,8 @@
-<script>
-  import { highlightParts } from '../lib/highlight.js';
+<script lang="ts">
+  import { highlightParts } from '../lib/highlight.ts';
+  import type { PostRowProps } from '../lib/types.ts';
 
-  let { post, variant = 'latest', hidden = undefined, highlight = '' } = $props();
+  let { post, variant = 'latest', hidden = undefined, highlight = '' }: PostRowProps = $props();
 
   const showSource = variant !== 'blog';
   const titleParts = $derived(highlightParts(post.title, highlight));
@@ -9,17 +10,17 @@
 
   // Rows are server-rendered without hydration, so broken images need an inline
   // handler. Svelte strips event attributes from SSR output, so build the tag.
-  const escapeAttribute = (value) =>
+  const escapeAttribute = (value: string): string =>
     String(value)
       .replace(/&/g, '&amp;')
       .replace(/"/g, '&quot;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
 
-  const avatarTag = (icon) =>
+  const avatarTag = (icon: string): string =>
     `<img class="row-avatar-img" src="${escapeAttribute(icon)}" alt="" width="16" height="16" loading="lazy" decoding="async" onerror="this.remove()">`;
 
-  const thumbTag = (image, isLcp) =>
+  const thumbTag = (image: string, isLcp: boolean): string =>
     `<img class="thumb" src="${escapeAttribute(image)}" alt="" width="80" height="80"${
       isLcp ? ' fetchpriority="high"' : ' loading="lazy"'
     } decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`;

@@ -1,4 +1,5 @@
-import { test, expect } from './fixtures.js';
+import { test, expect } from './fixtures.ts';
+import type { Locator, Page } from '@playwright/test';
 import {
   blogUrl,
   escapeHtml,
@@ -9,19 +10,20 @@ import {
   onePixelPng,
   sampleBlogWithItems,
   urlKey,
-} from './support.js';
+} from './support.ts';
 
-async function openFirstReader(page) {
+async function openFirstReader(page: Page) {
   const row = firstReaderRow(page);
   const info = await row.evaluate((element) => {
     const link = element.querySelector('a.title');
+    if (!link) throw new Error('missing title link');
     return {
       blogId: element.dataset.blogId || '',
-      href: link.getAttribute('href'),
-      title: link.textContent.trim(),
-      source: element.querySelector('.row-source-name')?.textContent.trim() || '',
-      date: element.querySelector('.meta time')?.textContent.trim() || '',
-      summary: element.querySelector('.desc')?.textContent.trim() || '',
+      href: link.getAttribute('href') ?? '',
+      title: link.textContent?.trim() ?? '',
+      source: element.querySelector('.row-source-name')?.textContent?.trim() || '',
+      date: element.querySelector('.meta time')?.textContent?.trim() || '',
+      summary: element.querySelector('.desc')?.textContent?.trim() || '',
     };
   });
 
@@ -47,18 +49,30 @@ async function openFirstReader(page) {
   return info;
 }
 
-const firstBlogReaderRow = (page) =>
+const firstBlogReaderRow = (page: Page) =>
   page
     .locator('#blog-items .row[data-blog-id]:has(a.title[href^="http"])')
     .first();
 
-async function rowInfo(row) {
+async function rowInfo(row: Locator) {
   return row.evaluate((element) => {
     const link = element.querySelector('a.title');
+    if (!link) throw new Error('missing title link');
     return {
       blogId: element.dataset.blogId || '',
-      href: link.getAttribute('href'),
-      title: link.textContent.trim(),
+      href: link.getAttribute('href') ?? '',
+      title: link.textContent?.trim() ?? '',
+    };
+  });
+}
+
+async function rowLinkInfo(row: Locator) {
+  return row.evaluate((element) => {
+    const link = element.querySelector('a.title');
+    if (!link) throw new Error('missing title link');
+    return {
+      blogId: element.dataset.blogId || '',
+      href: link.getAttribute('href') ?? '',
     };
   });
 }
@@ -134,10 +148,11 @@ test.describe('article reader', () => {
     const row = firstReaderRow(page);
     const info = await row.evaluate((element) => {
       const link = element.querySelector('a.title');
+      if (!link) throw new Error('missing title link');
       return {
         blogId: element.dataset.blogId || '',
-        href: link.getAttribute('href'),
-        summary: element.querySelector('.desc')?.textContent.trim() || '',
+        href: link.getAttribute('href') ?? '',
+        summary: element.querySelector('.desc')?.textContent?.trim() || '',
       };
     });
 
@@ -162,13 +177,7 @@ test.describe('article reader', () => {
     await gotoLatest(page);
 
     const row = firstReaderRow(page);
-    const info = await row.evaluate((element) => {
-      const link = element.querySelector('a.title');
-      return {
-        blogId: element.dataset.blogId || '',
-        href: link.getAttribute('href'),
-      };
-    });
+    const info = await rowLinkInfo(row);
 
     await mockArticles(page, info.blogId, {
       [urlKey(info.href)]: '<script>window.__emptyArticle = true;</script>',
@@ -185,13 +194,7 @@ test.describe('article reader', () => {
     await gotoLatest(page);
 
     const row = firstReaderRow(page);
-    const info = await row.evaluate((element) => {
-      const link = element.querySelector('a.title');
-      return {
-        blogId: element.dataset.blogId || '',
-        href: link.getAttribute('href'),
-      };
-    });
+    const info = await rowLinkInfo(row);
 
     await mockArticles(page, info.blogId, {
       [urlKey(info.href)]: '<p>Hash-free lookup works.</p>',
@@ -211,13 +214,7 @@ test.describe('article reader', () => {
     await gotoLatest(page);
 
     const row = firstReaderRow(page);
-    const info = await row.evaluate((element) => {
-      const link = element.querySelector('a.title');
-      return {
-        blogId: element.dataset.blogId || '',
-        href: link.getAttribute('href'),
-      };
-    });
+    const info = await rowLinkInfo(row);
 
     await mockArticles(page, info.blogId, {
       [urlKey(info.href)]: '<p>Image cleanup</p><img src="/missing-image.png" alt="">',
@@ -238,7 +235,8 @@ test.describe('article reader', () => {
 
     await page.evaluate(() => {
       const row = document.querySelector('#post-list .row[data-blog-id]');
-      const link = row.querySelector('a.title');
+      const link = row?.querySelector('a.title');
+      if (!row || !link) throw new Error('missing row or link');
       document.addEventListener('click', (event) => event.preventDefault(), { once: true });
       link.dispatchEvent(
         new MouseEvent('click', {
@@ -254,8 +252,9 @@ test.describe('article reader', () => {
 
     await page.evaluate(() => {
       const row = document.querySelector('#post-list .row[data-blog-id]');
+      const link = row?.querySelector('a.title');
+      if (!row || !link) throw new Error('missing row or link');
       row.removeAttribute('data-blog-id');
-      const link = row.querySelector('a.title');
       document.addEventListener('click', (event) => event.preventDefault(), { once: true });
       link.dispatchEvent(
         new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })

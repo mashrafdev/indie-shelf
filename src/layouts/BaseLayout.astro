@@ -1,7 +1,10 @@
 ---
 import { Font } from 'astro:assets';
 import { ClientRouter } from 'astro:transitions';
+import type { BaseLayoutProps } from '../lib/types.ts';
 import '../styles/global.css';
+
+interface Props extends BaseLayoutProps {}
 
 const { title, description, canonical } = Astro.props;
 ---
@@ -19,7 +22,10 @@ const { title, description, canonical } = Astro.props;
         try {
           const savedTheme = localStorage.getItem('webring-daily-theme');
           const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
-          if (colorSchemeMeta && (savedTheme === 'light' || savedTheme === 'dark')) {
+          if (
+            colorSchemeMeta instanceof HTMLMetaElement &&
+            (savedTheme === 'light' || savedTheme === 'dark')
+          ) {
             colorSchemeMeta.content = savedTheme;
           }
         } catch {

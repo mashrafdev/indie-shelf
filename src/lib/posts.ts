@@ -1,17 +1,31 @@
-import { formatPostDate } from './dates.js';
-import { safeHttpUrl } from './urls.js';
-import { initialOf } from './search.js';
+import type {
+  Blog,
+  BlogIndex,
+  FeedItem,
+  FeedSnapshot,
+  PreparedBlogItem,
+  PreparedPost,
+} from './types.ts';
+import { formatPostDate } from './dates.ts';
+import { initialOf } from './search.ts';
+import { safeHttpUrl } from './urls.ts';
 
 // Promote an image only when it is close to the top of the feed; otherwise let
 // every thumbnail load lazily.
-export function findLcpIndex(posts) {
+export function findLcpIndex(
+  posts: Array<{ image?: string | null }> | null | undefined
+): number {
   const firstImageIndex = (Array.isArray(posts) ? posts : []).findIndex(
     (post) => typeof post?.image === 'string' && post.image.trim()
   );
   return firstImageIndex >= 0 && firstImageIndex < 6 ? firstImageIndex : -1;
 }
 
-export function preparePosts(posts, blogIndex, lcpIndex) {
+export function preparePosts(
+  posts: FeedSnapshot[] | null | undefined,
+  blogIndex: BlogIndex,
+  lcpIndex: number
+): PreparedPost[] {
   return (Array.isArray(posts) ? posts : []).map((post, index) => {
     const siteUrl = safeHttpUrl(post.siteUrl);
     const blogId = blogIndex.idForPost(post);
@@ -34,9 +48,12 @@ export function preparePosts(posts, blogIndex, lcpIndex) {
   });
 }
 
-export function prepareBlogItems(items, blog) {
+export function prepareBlogItems(
+  items: FeedItem[] | null | undefined,
+  blog: Blog | null | undefined
+): PreparedBlogItem[] {
   const siteUrl = safeHttpUrl(blog?.siteUrl);
-  const rows = (Array.isArray(items) ? items : []).flatMap((item) => {
+  const rows = (Array.isArray(items) ? items : []).flatMap((item): PreparedBlogItem[] => {
     const postUrl = safeHttpUrl(item?.link, siteUrl);
     if (!postUrl) return [];
 

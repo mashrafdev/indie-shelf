@@ -1,7 +1,10 @@
 ---
 import Icon from './Icon.astro';
 import SearchField from './SearchField.astro';
-import { initialOf, toSearchKey } from '../lib/search.js';
+import { initialOf, toSearchKey } from '../lib/search.ts';
+import type { BlogSidebarProps } from '../lib/types.ts';
+
+interface Props extends BlogSidebarProps {}
 
 const { blogs, selectedId = null } = Astro.props;
 ---
@@ -50,7 +53,7 @@ const { blogs, selectedId = null } = Astro.props;
                     height="18"
                     loading="lazy"
                     decoding="async"
-                    onerror="this.remove()"
+                    {...{ onerror: 'this.remove()' }}
                   />
                 )}
                 <span class="blog-initial">{initialOf(blog.title)}</span>

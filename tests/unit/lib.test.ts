@@ -1,22 +1,29 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createBlogIndex, getBlogEntries } from '../../src/lib/blogs.js';
-import { preparePosts } from '../../src/lib/posts.js';
+import { createBlogIndex, getBlogEntries } from '../../src/lib/blogs.ts';
+import { preparePosts } from '../../src/lib/posts.ts';
+import type {
+  Blog,
+  FeedItem,
+  FeedSnapshot,
+  SnapshotInput,
+} from '../../src/lib/types.ts';
 
-const blogSource = {
+const blogSource: SnapshotInput = {
   blogs: [
     {
       title: 'Example',
       siteUrl: 'https://example.com/',
       feedUrl: 'https://example.com/feed.xml',
+      icon: '',
     },
   ],
 };
 
 const blogIndex = () => createBlogIndex(getBlogEntries(blogSource));
-const blog = () => getBlogEntries(blogSource)[0];
+const blog = (): Blog => getBlogEntries(blogSource)[0];
 
-const makePost = (overrides = {}) => ({
+const makePost = (overrides: Partial<FeedSnapshot> = {}): FeedSnapshot => ({
   site: 'Example',
   siteUrl: 'https://example.com/',
   feedUrl: 'https://example.com/feed.xml',
@@ -25,8 +32,28 @@ const makePost = (overrides = {}) => ({
   date: '2026-12-01T00:00:00.000Z',
   desc: 'A short summary.',
   image: 'https://example.com/hello.png',
-  items: [{ title: 'Hello world', link: 'https://example.com/hello' }],
+  items: [
+    {
+      title: 'Hello world',
+      link: 'https://example.com/hello',
+      date: '2026-12-01T00:00:00.000Z',
+      desc: 'A short summary.',
+      image: null,
+    },
+  ],
   ...overrides,
+});
+
+const makeFeedPost = (feedUrl: string, items: FeedItem[]): FeedSnapshot => ({
+  site: 'Example',
+  siteUrl: 'https://example.com/',
+  feedUrl,
+  title: items[0]?.title ?? '',
+  link: items[0]?.link ?? '',
+  date: null,
+  desc: '',
+  image: null,
+  items,
 });
 
 test('preparePosts output has no items property', () => {
@@ -47,7 +74,7 @@ test('preparePosts keeps the fields the latest row renders', () => {
 });
 
 test('prepareBlogItems maps a feed entry to the row model', async () => {
-  const { prepareBlogItems } = await import('../../src/lib/posts.js');
+  const { prepareBlogItems } = await import('../../src/lib/posts.ts');
   assert.equal(
     typeof prepareBlogItems,
     'function',
@@ -77,7 +104,7 @@ test('prepareBlogItems maps a feed entry to the row model', async () => {
 });
 
 test('prepareBlogItems drops entries whose link is not a safe http(s) URL', async () => {
-  const { prepareBlogItems } = await import('../../src/lib/posts.js');
+  const { prepareBlogItems } = await import('../../src/lib/posts.ts');
   assert.equal(
     typeof prepareBlogItems,
     'function',
@@ -86,8 +113,14 @@ test('prepareBlogItems drops entries whose link is not a safe http(s) URL', asyn
 
   const rows = prepareBlogItems(
     [
-      { title: 'Bad link', link: 'javascript:alert(1)' },
-      { title: 'Good link', link: 'https://example.com/good' },
+      { title: 'Bad link', link: 'javascript:alert(1)', date: null, desc: '', image: null },
+      {
+        title: 'Good link',
+        link: 'https://example.com/good',
+        date: null,
+        desc: '',
+        image: null,
+      },
     ],
     blog()
   );
@@ -98,17 +131,19 @@ test('prepareBlogItems drops entries whose link is not a safe http(s) URL', asyn
 });
 
 test('prepareBlogItems marks the first image inside the first six items as LCP', async () => {
-  const { prepareBlogItems } = await import('../../src/lib/posts.js');
+  const { prepareBlogItems } = await import('../../src/lib/posts.ts');
   assert.equal(
     typeof prepareBlogItems,
     'function',
     'prepareBlogItems export is missing'
   );
 
-  const items = Array.from({ length: 7 }, (_, index) => ({
+  const items: FeedItem[] = Array.from({ length: 7 }, (_, index) => ({
     title: `Item ${index}`,
     link: `https://example.com/item-${index}`,
-    image: index >= 5 ? `https://example.com/item-${index}.png` : '',
+    date: null,
+    desc: '',
+    image: index >= 5 ? `https://example.com/item-${index}.png` : null,
   }));
 
   const rows = prepareBlogItems(items, blog());
@@ -119,7 +154,7 @@ test('prepareBlogItems marks the first image inside the first six items as LCP',
 });
 
 test('highlightParts splits case-insensitively and returns one text part when there is no match', async () => {
-  const { highlightParts } = await import('../../src/lib/highlight.js');
+  const { highlightParts } = await import('../../src/lib/highlight.ts');
 
   assert.deepEqual(highlightParts('Hello WORLD', 'world'), [
     { text: 'Hello ', match: false },
@@ -131,17 +166,19 @@ test('highlightParts splits case-insensitively and returns one text part when th
 });
 
 test('blogItemsFromData returns one item list per blog and merges duplicate feeds', async () => {
-  const { blogItemsFromData } = await import('../../src/lib/blogs.js');
+  const { blogItemsFromData } = await import('../../src/lib/blogs.ts');
   assert.equal(
     typeof blogItemsFromData,
     'function',
     'blogItemsFromData export is missing'
   );
 
-  const entry = (title, link) => ({
+  const entry = (title: string, link: string): FeedItem => ({
     title,
     link,
     date: '2026-12-01T00:00:00.000Z',
+    desc: '',
+    image: null,
   });
   const first = entry('First', 'https://example.com/first');
   const shared = entry('Shared', 'https://example.com/shared');
@@ -153,24 +190,18 @@ test('blogItemsFromData returns one item list per blog and merges duplicate feed
         title: 'Example',
         siteUrl: 'https://example.com/',
         feedUrl: 'https://example.com/rss.xml',
+        icon: '',
       },
     ],
     posts: [
-      {
-        siteUrl: 'https://example.com/',
-        feedUrl: 'https://example.com/rss.xml',
-        items: [first, shared],
-      },
-      {
-        siteUrl: 'https://example.com/',
-        feedUrl: 'https://example.com/atom.xml',
-        items: [shared, second],
-      },
+      makeFeedPost('https://example.com/rss.xml', [first, shared]),
+      makeFeedPost('https://example.com/atom.xml', [shared, second]),
     ],
   });
 
   assert.equal(itemsByBlog.size, 1);
   const items = itemsByBlog.get('example-com');
+  assert.ok(items, 'expected one item list for example-com');
   assert.equal(items.length, 3);
   assert.deepEqual(
     items.map((item) => item.link).sort(),
@@ -183,7 +214,7 @@ test('blogItemsFromData returns one item list per blog and merges duplicate feed
 });
 
 test('prepareBlogItems returns an empty array for a blog with no items', async () => {
-  const { prepareBlogItems } = await import('../../src/lib/posts.js');
+  const { prepareBlogItems } = await import('../../src/lib/posts.ts');
   assert.equal(
     typeof prepareBlogItems,
     'function',

@@ -1,5 +1,5 @@
-import { test, expect } from './fixtures.js';
-import { blogUrl, data, sampleBlogWithItems } from './support.js';
+import { test, expect } from './fixtures.ts';
+import { blogUrl, data, sampleBlogWithItems } from './support.ts';
 
 test.use({ javaScriptEnabled: false });
 

@@ -1,6 +1,6 @@
-import { test, expect } from './fixtures.js';
-import { getBlogEntries } from '../../src/lib/blogs.js';
-import { blogUrl, data, gotoBlog, sampleBlogWithItems } from './support.js';
+import { test, expect } from './fixtures.ts';
+import { getBlogEntries } from '../../src/lib/blogs.ts';
+import { blogUrl, data, gotoBlog, sampleBlogWithItems } from './support.ts';
 
 const sampleBlogs = (count = 5) => getBlogEntries(data).slice(0, count);
 
@@ -58,7 +58,7 @@ test.describe('blog page', () => {
         .locator('link[rel="canonical"]')
         .getAttribute('href');
       expect(canonical).not.toBeNull();
-      expect(canonical.endsWith(blogUrl(blog.id))).toBe(true);
+      expect(canonical?.endsWith(blogUrl(blog.id))).toBe(true);
     }
   );
 

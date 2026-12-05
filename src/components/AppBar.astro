@@ -1,5 +1,8 @@
 ---
 import Icon from './Icon.astro';
+import type { AppBarProps } from '../lib/types.ts';
+
+interface Props extends AppBarProps {}
 
 const { generatedLabel, homeHref } = Astro.props;
 ---

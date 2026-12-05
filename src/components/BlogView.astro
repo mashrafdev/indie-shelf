@@ -1,7 +1,10 @@
 ---
 import Icon from './Icon.astro';
 import PostRow from './PostRow.svelte';
-import { hostOf, safeHttpUrl } from '../lib/urls.js';
+import { hostOf, safeHttpUrl } from '../lib/urls.ts';
+import type { BlogViewProps } from '../lib/types.ts';
+
+interface Props extends BlogViewProps {}
 
 const { blog, rows } = Astro.props;
 const siteUrl = safeHttpUrl(blog.siteUrl);

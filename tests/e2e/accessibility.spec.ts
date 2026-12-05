@@ -1,5 +1,5 @@
-import { test, expect } from './fixtures.js';
-import { blogUrl, gotoLatest, sampleBlogWithItems } from './support.js';
+import { test, expect } from './fixtures.ts';
+import { blogUrl, gotoLatest, sampleBlogWithItems } from './support.ts';
 
 test.describe('accessibility smoke checks', () => {
   test('exposes labels, landmarks, and dialog hooks', async ({ page }) => {

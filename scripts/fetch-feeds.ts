@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * fetch-feeds.mjs
+ * fetch-feeds.ts
  * Reads the feeds and entries stored in a Miniflux instance and writes
  * src/data/posts.json with one blog per site and its latest stored entries.
  *
@@ -23,7 +23,70 @@ import {
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sanitizeHtml from 'sanitize-html';
-import { getBlogEntries } from '../src/lib/blogs.js';
+import { getBlogEntries } from '../src/lib/blogs.ts';
+
+interface MinifluxFeed {
+  id: number;
+  title?: string;
+  site_url?: string;
+  feed_url?: string;
+}
+
+interface MinifluxEnclosure {
+  url?: string;
+  mime_type?: string;
+}
+
+interface MinifluxEntry {
+  url?: string;
+  title?: string;
+  content?: string;
+  published_at?: string;
+  created_at?: string;
+  enclosures?: MinifluxEnclosure[];
+}
+
+interface NormalizedEntry {
+  title: string;
+  link: string;
+  date: string | null;
+  desc: string;
+  image: string | null;
+  content: string;
+}
+
+interface FeedStats {
+  count: number;
+  latest: string;
+}
+
+interface FeedGroup {
+  site: string;
+  feeds: MinifluxFeed[];
+  stats: Map<number, FeedStats>;
+  entries: Map<string, NormalizedEntry>;
+}
+
+interface FetchTask {
+  site: string;
+  feed: MinifluxFeed;
+}
+
+interface FetchResult extends FetchTask {
+  entries: NormalizedEntry[];
+  ok: boolean;
+}
+
+interface SiteEntry {
+  group: FeedGroup;
+  primary: MinifluxFeed;
+  items: NormalizedEntry[];
+}
+
+interface HttpError extends Error {
+  status?: number;
+  retryAfter?: string | null;
+}
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ENV_FILE = join(root, '.env');
@@ -40,7 +103,7 @@ const MAX_ITEMS_PER_BLOG = 200;
 const MAX_DESC = 280;
 const MAX_ICON_BYTES = 64 * 1024;
 
-const NAMED_ENTITIES = {
+const NAMED_ENTITIES: Record<string, string> = {
   amp: '&',
   apos: "'",
   gt: '>',
@@ -73,7 +136,11 @@ const NAMED_ENTITIES = {
 let server = '';
 let token = '';
 
-function loadEnvFile(file) {
+function isHttpError(error: unknown): error is HttpError {
+  return error instanceof Error;
+}
+
+function loadEnvFile(file: string): void {
   if (!existsSync(file)) return;
   let text = '';
   try {
@@ -101,13 +168,13 @@ function loadEnvFile(file) {
   }
 }
 
-function normalizeServer(value) {
+function normalizeServer(value: string | undefined): string {
   const raw = (value || '').trim();
   if (!raw) {
     throw new Error('MINIFLUX_SERVER is not set. Add it to .env or the environment.');
   }
 
-  let url;
+  let url: URL;
   try {
     url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
   } catch {
@@ -120,10 +187,11 @@ function normalizeServer(value) {
   return url.href.replace(/\/+$/, '');
 }
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, ms));
 
-function retryDelay(error, attempt) {
-  const retryAfter = error?.retryAfter;
+function retryDelay(error: unknown, attempt: number): number {
+  const retryAfter = isHttpError(error) ? error.retryAfter : null;
   if (retryAfter) {
     const seconds = Number(retryAfter);
     if (Number.isFinite(seconds)) return Math.min(Math.max(seconds * 1000, 0), 30000);
@@ -133,7 +201,10 @@ function retryDelay(error, attempt) {
   return Math.min(500 * 2 ** attempt + Math.random() * 250, 5000);
 }
 
-async function minifluxGet(path, { timeout = TIMEOUT_MS } = {}) {
+async function minifluxGet(
+  path: string,
+  { timeout = TIMEOUT_MS }: { timeout?: number } = {}
+): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
   try {
@@ -147,11 +218,15 @@ async function minifluxGet(path, { timeout = TIMEOUT_MS } = {}) {
 
     if (!response.ok) {
       const body = await response.text().catch(() => '');
-      const error = new Error(
-        `HTTP ${response.status}${body ? `: ${body.replace(/\s+/g, ' ').slice(0, 160)}` : ''}`
+      const error: HttpError = Object.assign(
+        new Error(
+          `HTTP ${response.status}${body ? `: ${body.replace(/\s+/g, ' ').slice(0, 160)}` : ''}`
+        ),
+        {
+          status: response.status,
+          retryAfter: response.headers.get('retry-after'),
+        }
       );
-      error.status = response.status;
-      error.retryAfter = response.headers.get('retry-after');
       throw error;
     }
 
@@ -161,18 +236,19 @@ async function minifluxGet(path, { timeout = TIMEOUT_MS } = {}) {
   }
 }
 
-async function withRetry(fn) {
-  let lastError;
+async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
+  let lastError: unknown;
   for (let attempt = 0; attempt <= RETRIES; attempt++) {
     try {
       return await fn();
     } catch (error) {
       lastError = error;
+      const status = isHttpError(error) ? error.status : undefined;
       const retryable =
-        error?.name === 'AbortError' ||
-        !error?.status ||
-        error.status === 429 ||
-        error.status >= 500;
+        (error instanceof Error && error.name === 'AbortError') ||
+        !status ||
+        status === 429 ||
+        status >= 500;
       if (attempt >= RETRIES || !retryable) throw error;
       await sleep(retryDelay(error, attempt));
     }
@@ -180,7 +256,7 @@ async function withRetry(fn) {
   throw lastError;
 }
 
-const decodeCodePoint = (codepoint, fallback) => {
+const decodeCodePoint = (codepoint: number, fallback: string): string => {
   if (
     !Number.isInteger(codepoint) ||
     codepoint <= 0 ||
@@ -192,7 +268,7 @@ const decodeCodePoint = (codepoint, fallback) => {
   return String.fromCodePoint(codepoint);
 };
 
-const decodeEntities = (value) =>
+const decodeEntities = (value: unknown): string =>
   String(value ?? '')
     .replace(/&#(\d+);/g, (match, number) =>
       decodeCodePoint(Number.parseInt(number, 10), match)
@@ -204,7 +280,7 @@ const decodeEntities = (value) =>
       Object.hasOwn(NAMED_ENTITIES, name) ? NAMED_ENTITIES[name] : match
     );
 
-const stripMarkup = (value) => {
+const stripMarkup = (value: unknown): string => {
   let out = typeof value === 'string' ? value : '';
   for (let i = 0; i < 3; i++) {
     out = decodeEntities(
@@ -216,7 +292,7 @@ const stripMarkup = (value) => {
   return out.replace(/\s+/g, ' ').trim();
 };
 
-const httpUrl = (value, base = '') => {
+const httpUrl = (value: unknown, base = ''): string | null => {
   if (typeof value !== 'string' || !value.trim()) return null;
   try {
     const url = new URL(decodeEntities(value).trim(), base || undefined);
@@ -226,7 +302,7 @@ const httpUrl = (value, base = '') => {
   }
 };
 
-const originOf = (value) => {
+const originOf = (value: unknown): string => {
   const url = httpUrl(value);
   if (!url) return '';
   try {
@@ -236,7 +312,7 @@ const originOf = (value) => {
   }
 };
 
-const hostOf = (value) => {
+const hostOf = (value: unknown): string => {
   const url = httpUrl(value);
   if (!url) return '';
   try {
@@ -246,7 +322,7 @@ const hostOf = (value) => {
   }
 };
 
-const isBadImage = (value) => {
+const isBadImage = (value: unknown): boolean => {
   if (typeof value !== 'string' || !value) return true;
   if (/favicon/i.test(value)) return true;
   if (/(?:feedburner\.com\/~r\/|google-analytics|doubleclick)/i.test(value)) return true;
@@ -261,22 +337,22 @@ const isBadImage = (value) => {
   return false;
 };
 
-const cleanImage = (value) => {
+const cleanImage = (value: unknown): string | null => {
   if (isBadImage(value)) return null;
   try {
-    const url = new URL(value);
+    const url = new URL(String(value));
     return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null;
   } catch {
     return null;
   }
 };
 
-const firstImg = (baseUrl, ...htmls) => {
+const firstImg = (baseUrl: string, ...htmls: unknown[]): string | null => {
   for (const html of htmls) {
     if (!html || typeof html !== 'string') continue;
     for (const match of decodeEntities(html).matchAll(/<(?:img|source)\b[^>]*>/gi)) {
       const element = match[0];
-      const attr = (name) =>
+      const attr = (name: string): string =>
         element.match(new RegExp(`(?:^|\\s)${name}\\s*=\\s*["']([^"']+)["']`, 'i'))?.[1] || '';
       const srcset = attr('srcset') || attr('data-srcset');
       const candidates = [
@@ -294,7 +370,7 @@ const firstImg = (baseUrl, ...htmls) => {
   return null;
 };
 
-const truncate = (value, length = MAX_DESC) => {
+const truncate = (value: string, length = MAX_DESC): string => {
   if (!value) return '';
   if (value.length <= length) return value;
   let cut = value.slice(0, length);
@@ -366,7 +442,7 @@ const ARTICLE_TAGS = [
   'var',
 ];
 
-const ARTICLE_ATTRS = {
+const ARTICLE_ATTRS: Record<string, string[]> = {
   a: ['href', 'title'],
   img: ['src', 'alt', 'title', 'width', 'height', 'loading', 'decoding', 'referrerpolicy'],
   time: ['datetime'],
@@ -377,7 +453,11 @@ const ARTICLE_ATTRS = {
   q: ['cite'],
 };
 
-const articleUrl = (value, base, { mailto = false } = {}) => {
+const articleUrl = (
+  value: unknown,
+  base: string,
+  { mailto = false }: { mailto?: boolean } = {}
+): string => {
   if (typeof value !== 'string' || !value.trim()) return '';
   try {
     const url = new URL(decodeEntities(value).trim(), base || undefined);
@@ -389,7 +469,7 @@ const articleUrl = (value, base, { mailto = false } = {}) => {
   return '';
 };
 
-function sanitizeArticle(content, base) {
+function sanitizeArticle(content: unknown, base: string): string {
   if (typeof content !== 'string' || !content.trim()) return '';
 
   return sanitizeHtml(content, {
@@ -400,7 +480,7 @@ function sanitizeArticle(content, base) {
     transformTags: {
       a(tagName, attribs) {
         const href = articleUrl(attribs.href, base, { mailto: true });
-        const next = {};
+        const next: Record<string, string> = {};
         if (href) next.href = href;
         if (attribs.title) next.title = attribs.title;
         return { tagName, attribs: next };
@@ -408,7 +488,7 @@ function sanitizeArticle(content, base) {
       img(tagName, attribs) {
         const src = articleUrl(attribs.src, base);
         if (!src || isBadImage(src)) return { tagName: 'span', attribs: {} };
-        const next = {
+        const next: Record<string, string> = {
           src,
           loading: 'lazy',
           decoding: 'async',
@@ -424,23 +504,26 @@ function sanitizeArticle(content, base) {
   }).trim();
 }
 
-const parseDate = (value) => {
+const parseDate = (value: unknown): string | null => {
   if (!value) return null;
-  const date = new Date(value);
+  const date = new Date(String(value));
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 };
 
-const byNewest = (a, b) => {
+const byNewest = (
+  a: { date?: string | null },
+  b: { date?: string | null }
+): number => {
   const aDate = a.date || '';
   const bDate = b.date || '';
   if (aDate === bDate) return 0;
   return aDate < bDate ? 1 : -1;
 };
 
-function imageFromEntry(entry, link) {
-  for (const enclosure of Array.isArray(entry?.enclosures) ? entry.enclosures : []) {
-    const url = httpUrl(enclosure?.url, link || entry?.url || '');
-    const type = typeof enclosure?.mime_type === 'string' ? enclosure.mime_type : '';
+function imageFromEntry(entry: MinifluxEntry, link: string): string | null {
+  for (const enclosure of Array.isArray(entry.enclosures) ? entry.enclosures : []) {
+    const url = httpUrl(enclosure.url, link || entry.url || '');
+    const type = typeof enclosure.mime_type === 'string' ? enclosure.mime_type : '';
     if (!url) continue;
     if (
       type.startsWith('image/') ||
@@ -450,11 +533,11 @@ function imageFromEntry(entry, link) {
       if (image) return image;
     }
   }
-  return cleanImage(firstImg(link || entry?.url || '', entry?.content));
+  return cleanImage(firstImg(link || entry.url || '', entry.content));
 }
 
-function normalizeEntry(entry) {
-  const link = httpUrl(entry?.url);
+function normalizeEntry(entry: MinifluxEntry): NormalizedEntry | null {
+  const link = httpUrl(entry.url);
   if (!link) return null;
 
   const content = typeof entry.content === 'string' ? entry.content : '';
@@ -470,7 +553,7 @@ function normalizeEntry(entry) {
   };
 }
 
-function decodeIconData(value) {
+function decodeIconData(value: unknown): Buffer | null {
   if (typeof value !== 'string') return null;
   const comma = value.indexOf(',');
   if (comma <= 0) return null;
@@ -487,7 +570,7 @@ function decodeIconData(value) {
   }
 }
 
-function iconExtension(buffer) {
+function iconExtension(buffer: Buffer): string | null {
   if (!buffer || buffer.length < 4) return null;
   if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) {
     return 'png';
@@ -511,7 +594,7 @@ function iconExtension(buffer) {
   return null;
 }
 
-function writeIconFile(feed, buffer, extension) {
+function writeIconFile(feed: MinifluxFeed, buffer: Buffer, extension: string): string {
   mkdirSync(ICONS_DIR, { recursive: true });
   const id = String(feed.id).replace(/[^a-zA-Z0-9_-]/g, '_');
   const filename = `feed-${id}.${extension}`;
@@ -519,24 +602,26 @@ function writeIconFile(feed, buffer, extension) {
   return `/icons/${filename}`;
 }
 
-async function fetchIcon(feed) {
+async function fetchIcon(feed: MinifluxFeed): Promise<string> {
   if (!feed?.id) return '';
 
   try {
     const payload = await withRetry(() =>
       minifluxGet(`/v1/feeds/${encodeURIComponent(feed.id)}/icon`)
     );
-    const buffer = decodeIconData(payload?.data);
+    const data = iconDataFromPayload(payload);
+    const buffer = decodeIconData(data);
     if (!buffer || buffer.length > MAX_ICON_BYTES) return '';
 
     const extension = iconExtension(buffer);
     if (!extension) return '';
     return writeIconFile(feed, buffer, extension);
   } catch (error) {
-    if (error?.status !== 404) {
+    const status = isHttpError(error) ? error.status : undefined;
+    if (status !== 404) {
       console.log(
         'ICON FAIL:',
-        (feed.title || feed.feed_url || feed.id).slice(0, 50),
+        String(feed.title || feed.feed_url || feed.id).slice(0, 50),
         '|',
         describeError(error)
       );
@@ -545,7 +630,7 @@ async function fetchIcon(feed) {
   }
 }
 
-function urlKey(value) {
+function urlKey(value: string): string {
   const url = httpUrl(value);
   if (!url) return value;
   try {
@@ -557,9 +642,10 @@ function urlKey(value) {
   }
 }
 
-const siteKeyOf = (value) => String(value || '').trim().replace(/\/+$/, '').toLowerCase();
+const siteKeyOf = (value: unknown): string =>
+  String(value || '').trim().replace(/\/+$/, '').toLowerCase();
 
-function isCommentsFeed(feed) {
+function isCommentsFeed(feed: MinifluxFeed | null | undefined): boolean {
   const url = httpUrl(feed?.feed_url);
   if (!url) return false;
   try {
@@ -575,24 +661,37 @@ function isCommentsFeed(feed) {
   }
 }
 
-function describeError(error) {
+function describeError(error: unknown): string {
   if (!error) return 'unknown error';
-  if (error.name === 'AbortError') return 'timeout';
-  const cause = error.cause?.code || error.cause?.message;
-  const base = error.status ? `HTTP ${error.status}` : error.message || String(error);
+  if (error instanceof Error && error.name === 'AbortError') return 'timeout';
+  const status = isHttpError(error) ? error.status : undefined;
+  const message = error instanceof Error ? error.message : String(error);
+  let cause = '';
+  if (error instanceof Error && error.cause && typeof error.cause === 'object') {
+    if ('code' in error.cause && typeof error.cause.code === 'string') {
+      cause = error.cause.code;
+    } else if ('message' in error.cause && typeof error.cause.message === 'string') {
+      cause = error.cause.message;
+    }
+  }
+  const base = status ? `HTTP ${status}` : message;
   const text = cause && !base.includes(cause) ? `${base} (${cause})` : base;
   return text.replace(/\s+/g, ' ').slice(0, 160);
 }
 
-function writeJsonAtomic(file, value) {
+function writeJsonAtomic(file: string, value: unknown): void {
   mkdirSync(dirname(file), { recursive: true });
   const tmp = `${file}.tmp`;
   writeFileSync(tmp, JSON.stringify(value, null, 1));
   renameSync(tmp, file);
 }
 
-async function pool(list, size, fn) {
-  const out = new Array(list.length);
+async function pool<T, R>(
+  list: T[],
+  size: number,
+  fn: (item: T, index: number) => Promise<R>
+): Promise<R[]> {
+  const out = new Array<R>(list.length);
   let index = 0;
   const workers = Math.min(size, list.length);
   await Promise.all(
@@ -606,7 +705,7 @@ async function pool(list, size, fn) {
   return out;
 }
 
-function pickPrimaryFeed(group) {
+function pickPrimaryFeed(group: FeedGroup): MinifluxFeed {
   return [...group.feeds].sort((a, b) => {
     const aComments = isCommentsFeed(a) ? 1 : 0;
     const bComments = isCommentsFeed(b) ? 1 : 0;
@@ -617,10 +716,10 @@ function pickPrimaryFeed(group) {
     if (aStats.count !== bStats.count) return bStats.count - aStats.count;
     if (aStats.latest !== bStats.latest) return aStats.latest < bStats.latest ? 1 : -1;
     return (a.id || 0) - (b.id || 0);
-  })[0];
+  })[0]!;
 }
 
-function mergeEntry(group, entry) {
+function mergeEntry(group: FeedGroup, entry: NormalizedEntry): void {
   const key = urlKey(entry.link);
   const existing = group.entries.get(key);
   if (!existing) {
@@ -637,7 +736,31 @@ function mergeEntry(group, entry) {
   if (!existing.title && entry.title) existing.title = entry.title;
 }
 
-async function main() {
+function isMinifluxFeed(value: unknown): value is MinifluxFeed {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'id' in value &&
+    typeof value.id === 'number'
+  );
+}
+
+function isMinifluxEntry(value: unknown): value is MinifluxEntry {
+  return typeof value === 'object' && value !== null;
+}
+
+function entriesFromPayload(payload: unknown): MinifluxEntry[] {
+  if (!payload || typeof payload !== 'object' || !('entries' in payload)) return [];
+  const entries = payload.entries;
+  return Array.isArray(entries) ? entries.filter(isMinifluxEntry) : [];
+}
+
+function iconDataFromPayload(payload: unknown): unknown {
+  if (!payload || typeof payload !== 'object' || !('data' in payload)) return null;
+  return payload.data;
+}
+
+async function main(): Promise<void> {
   loadEnvFile(ENV_FILE);
 
   token = (process.env.MINIFLUX_TOKEN || '').trim();
@@ -646,22 +769,26 @@ async function main() {
   }
   server = normalizeServer(process.env.MINIFLUX_SERVER);
 
-  const feeds = await withRetry(() => minifluxGet('/v1/feeds'));
-  if (!Array.isArray(feeds) || !feeds.length) {
+  const payload = await withRetry(() => minifluxGet('/v1/feeds'));
+  const feeds = Array.isArray(payload) ? payload.filter(isMinifluxFeed) : [];
+  if (!feeds.length) {
     throw new Error('Miniflux returned no feeds');
   }
   console.log(`feeds in miniflux: ${feeds.length}`);
 
-  const sites = new Map();
+  const sites = new Map<string, MinifluxFeed[]>();
   for (const feed of feeds) {
-    if (!feed || typeof feed !== 'object') continue;
     const site = hostOf(feed.site_url) || hostOf(feed.feed_url);
     if (!site) continue;
-    if (!sites.has(site)) sites.set(site, []);
-    sites.get(site).push(feed);
+    let siteFeeds = sites.get(site);
+    if (!siteFeeds) {
+      siteFeeds = [];
+      sites.set(site, siteFeeds);
+    }
+    siteFeeds.push(feed);
   }
 
-  const tasks = [];
+  const tasks: FetchTask[] = [];
   for (const [site, siteFeeds] of sites) {
     const primaryFeeds = siteFeeds.filter((feed) => !isCommentsFeed(feed));
     const feedsToFetch = primaryFeeds.length ? primaryFeeds : siteFeeds;
@@ -670,21 +797,21 @@ async function main() {
 
   console.log(`sites: ${sites.size}  feed requests: ${tasks.length}`);
 
-  const results = await pool(tasks, CONCURRENCY, async ({ site, feed }) => {
+  const results = await pool(tasks, CONCURRENCY, async ({ site, feed }): Promise<FetchResult> => {
     try {
-      const payload = await withRetry(() =>
+      const entriesPayload = await withRetry(() =>
         minifluxGet(
           `/v1/feeds/${encodeURIComponent(feed.id)}/entries?limit=${ENTRIES_PER_FEED}&order=published_at&direction=desc`
         )
       );
-      const entries = (Array.isArray(payload?.entries) ? payload.entries : [])
+      const entries = entriesFromPayload(entriesPayload)
         .map(normalizeEntry)
-        .filter(Boolean);
+        .filter((entry): entry is NormalizedEntry => entry !== null);
       return { site, feed, entries, ok: true };
     } catch (error) {
       console.log(
         'FAIL:',
-        (feed.title || feed.feed_url || feed.id).slice(0, 50),
+        String(feed.title || feed.feed_url || feed.id).slice(0, 50),
         '|',
         describeError(error)
       );
@@ -692,12 +819,18 @@ async function main() {
     }
   });
 
-  const groups = new Map();
+  const groups = new Map<string, FeedGroup>();
   for (const result of results) {
-    if (!groups.has(result.site)) {
-      groups.set(result.site, { site: result.site, feeds: [], stats: new Map(), entries: new Map() });
+    let group = groups.get(result.site);
+    if (!group) {
+      group = {
+        site: result.site,
+        feeds: [],
+        stats: new Map<number, FeedStats>(),
+        entries: new Map<string, NormalizedEntry>(),
+      };
+      groups.set(result.site, group);
     }
-    const group = groups.get(result.site);
     group.feeds.push(result.feed);
     group.stats.set(result.feed.id, {
       count: result.entries.length,
@@ -709,7 +842,7 @@ async function main() {
     for (const entry of result.entries) mergeEntry(group, entry);
   }
 
-  const siteEntries = [];
+  const siteEntries: SiteEntry[] = [];
   for (const group of groups.values()) {
     const items = [...group.entries.values()].sort(byNewest).slice(0, MAX_ITEMS_PER_BLOG);
     if (!items.length) continue;
@@ -740,7 +873,7 @@ async function main() {
   });
 
   const posts = records.map(({ siteUrl, feedUrl, title, items }) => {
-    const latest = items[0];
+    const latest = items[0]!;
     return {
       site: title,
       siteUrl,
@@ -779,7 +912,7 @@ async function main() {
   // Reuse the same stable per-blog IDs as the page so the reader endpoint and
   // the data-blog-id attributes on each row always agree.
   const blogEntries = getBlogEntries({ blogs, posts });
-  const blogIdByKey = new Map();
+  const blogIdByKey = new Map<string, string>();
   for (const blog of blogEntries) {
     for (const key of [siteKeyOf(blog.siteUrl), siteKeyOf(blog.feedUrl)]) {
       if (key && !blogIdByKey.has(key)) blogIdByKey.set(key, blog.id);
@@ -801,7 +934,7 @@ async function main() {
       blogIdByKey.get(siteKeyOf(record.feedUrl));
     if (!id) continue;
 
-    const items = {};
+    const items: Record<string, string> = {};
     for (const item of record.items) {
       if (!item.content) continue;
       const key = urlKey(item.link);

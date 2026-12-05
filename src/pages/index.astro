@@ -6,9 +6,12 @@ import BlogSidebar from '../components/BlogSidebar.astro';
 import LatestView from '../components/LatestView.svelte';
 import SiteFooter from '../components/SiteFooter.astro';
 import data from '../data/posts.json';
-import { buildPageModel } from '../lib/page.js';
+import { readSnapshot } from '../lib/boundaries.ts';
+import { buildPageModel } from '../lib/page.ts';
 
-const { posts, blogs, description, generatedLabel } = buildPageModel(data);
+const { posts, blogs, description, generatedLabel } = buildPageModel(
+  readSnapshot(data)
+);
 
 const canonicalPath = Astro.url.pathname.endsWith('/')
   ? Astro.url.pathname
@@ -36,6 +39,6 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
   <ArticleReader client:idle />
 
   <script>
-    import '../scripts/main.js';
+    import '../scripts/main.ts';
   </script>
 </BaseLayout>

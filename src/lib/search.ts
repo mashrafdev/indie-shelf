@@ -1,4 +1,4 @@
-export function toSearchKey(value) {
+export function toSearchKey(value: string): string {
   return value
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -7,6 +7,6 @@ export function toSearchKey(value) {
     .trim();
 }
 
-export function initialOf(value) {
+export function initialOf(value: unknown): string {
   return (Array.from(String(value || '').trim())[0] || '?').toUpperCase();
 }

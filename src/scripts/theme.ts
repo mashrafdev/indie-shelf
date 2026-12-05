@@ -1,9 +1,11 @@
 const THEME_KEY = 'webring-daily-theme';
 
-let themeOverride = null;
+type Theme = 'light' | 'dark';
+
+let themeOverride: Theme | null = null;
 let listening = false;
 
-function readStoredTheme() {
+function readStoredTheme(): Theme | null {
   try {
     const value = localStorage.getItem(THEME_KEY);
     return value === 'light' || value === 'dark' ? value : null;
@@ -12,24 +14,26 @@ function readStoredTheme() {
   }
 }
 
-const systemTheme = () =>
+const systemTheme = (): Theme =>
   window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
 
-const currentTheme = () => themeOverride || systemTheme();
+const currentTheme = (): Theme => themeOverride || systemTheme();
 
-function applyTheme() {
+function applyTheme(): void {
   // The router can replace the head meta, so resolve it on every apply.
-  const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
+  const colorSchemeMeta = document.querySelector<HTMLMetaElement>(
+    'meta[name="color-scheme"]'
+  );
   if (colorSchemeMeta) colorSchemeMeta.content = themeOverride || 'light dark';
 }
 
-function syncTheme() {
+function syncTheme(): void {
   themeOverride = readStoredTheme();
   applyTheme();
 }
 
-function toggleTheme() {
-  const nextTheme = currentTheme() === 'dark' ? 'light' : 'dark';
+function toggleTheme(): void {
+  const nextTheme: Theme = currentTheme() === 'dark' ? 'light' : 'dark';
   themeOverride = nextTheme === systemTheme() ? null : nextTheme;
   try {
     if (themeOverride) {
@@ -43,14 +47,15 @@ function toggleTheme() {
   applyTheme();
 }
 
-function listen() {
+function listen(): void {
   if (listening) return;
   listening = true;
 
   // The router swaps <body>, so bind once on the persistent document and
   // resolve the current toggle from the event target.
   document.addEventListener('click', (event) => {
-    if (!event.target.closest?.('#theme-toggle')) return;
+    if (!(event.target instanceof Element)) return;
+    if (!event.target.closest('#theme-toggle')) return;
     toggleTheme();
   });
 
@@ -62,7 +67,7 @@ function listen() {
   window.addEventListener('pageshow', syncTheme);
 }
 
-export function initTheme() {
+export function initTheme(): void {
   syncTheme();
   listen();
 }

@@ -19,7 +19,7 @@ Webring Daily is a fully static Astro site that reads a self-hosted [Miniflux](h
 - Astro `7.4.13`, `output: 'static'`, no Astro adapter.
 - Svelte 5 through `@astrojs/svelte` `9.1.6`; only stateful UI is an island.
 - Node.js `>=22.23.4`; `.nvmrc` pins `22.23.5`.
-- Plain JavaScript modules and Svelte 5 runes. No TypeScript, no hand-written client router, no state library.
+- Strict TypeScript modules and Svelte 5 runes. No hand-written client router, no state library.
 - Playwright for end-to-end tests and `node --test` for pure helpers.
 - `sanitize-html` at build time for stored article HTML.
 - Wrangler `4.170.0` for Cloudflare deployment.
@@ -42,15 +42,36 @@ npm run test:e2e:parity   # every case not tagged @red
 npm run test:e2e:headed
 npm run test:e2e:ui
 npm run test:e2e:report
+npm run typecheck         # astro check + svelte-check; must report zero errors
 ```
 
 Long migrations and large features use the local `phased-work` skill. Scaffold the plan and evidence with `node .opencode/skills/phased-work/scripts/scaffold.mjs`; that adds `PRD.md`, `audit/`, and the `audit:measure`, `audit:inventory`, `audit:shots`, and `audit:verify` scripts. The skill's retire script removes them again when the effort closes.
 
-Syntax-check plain JS after changing helpers or browser modules:
+Syntax-check remaining plain JS after changing browser modules:
 
 ```sh
-for f in src/lib/*.js src/scripts/*.js; do node --check "$f"; done
+for f in $(find .opencode/skills/phased-work/scripts -name '*.mjs' 2>/dev/null); do node --check "$f"; done
 ```
+
+## TypeScript conventions
+
+Every authored product, build, and test module is TypeScript. The conventions below bind the tree.
+
+- `tsconfig.json` extends `astro/tsconfigs/strict` with `strict`, `verbatimModuleSyntax`, and
+  `erasableSyntaxOnly`, and turns `allowJs`/`checkJs` off; `noUncheckedIndexedAccess` stays off.
+- Relative imports spell the `.ts` extension (`./urls.ts`). No path aliases, barrel files, or
+  extensionless imports. Node 22 strips the types, so `node scripts/fetch-feeds.ts` and
+  `node --test 'tests/unit/**/*.test.ts'` run without `tsx`/`ts-node`.
+- Shared snapshot, row, and page-model contracts live in `src/lib/types.ts`; narrow types stay next
+  to their module. Astro components declare `interface Props`; Svelte components use
+  `<script lang="ts">` and typed `$props()`.
+- `npm run typecheck` is `astro check && svelte-check --tsconfig ./tsconfig.json` and must report
+  zero errors. CI runs it before `build`.
+- Use only erasable syntax: no enums, namespaces, or parameter properties. No `any` in exported
+  signatures; narrow boundary data with guards instead of casts.
+- Exceptions: the inline `applyBootState()` script in `BaseLayout.astro` stays `is:inline`
+  JavaScript, and `.opencode/skills/**` stays `.mjs` agent tooling outside the product type check.
+- `node --check` covers the remaining `.mjs` tooling; use `npm run typecheck` for `.ts` files.
 
 ## Environment and secrets
 
@@ -61,24 +82,30 @@ MINIFLUX_SERVER=https://rss.example.com
 MINIFLUX_TOKEN=your-miniflux-api-token
 ```
 
-- `.env` is gitignored and read only by `scripts/fetch-feeds.mjs`; it is never bundled.
+- `.env` is gitignored and read only by `scripts/fetch-feeds.ts`; it is never bundled.
 - GitHub Actions needs `MINIFLUX_SERVER`, `MINIFLUX_TOKEN`, `CLOUDFLARE_API_TOKEN`, and `CLOUDFLARE_ACCOUNT_ID` as repository secrets.
 - `CLOUDFLARE_API_TOKEN` should come from the **Edit Cloudflare Workers** template and be scoped to the owning account.
 - On a new Cloudflare account, register a `workers.dev` subdomain once before the first deploy.
-- The production URL is hardcoded in `astro.config.mjs` for canonical and Open Graph URLs. Update it if a custom domain is attached.
+- The production URL is hardcoded in `astro.config.ts` for canonical and Open Graph URLs. Update it if a custom domain is attached.
 
 ## Current state
 
-The route and island migration is complete. Blogs are prerendered pages instead of a `?blog=` query view, the hand-written browser router and feed loader are gone, and the only hydrated components are `LatestView.svelte` and `ArticleReader.svelte`. `main.js` is now the small entry point for the vanilla theme and drawer modules, re-armed after each `ClientRouter` navigation. The final cleanup pass removed the legacy view shell, feed endpoints, and dead CSS.
+The route and island migration is complete. Blogs are prerendered pages instead of a `?blog=` query view, the hand-written browser router and feed loader are gone, and the only hydrated components are `LatestView.svelte` and `ArticleReader.svelte`. `main.ts` is now the small entry point for the vanilla theme and drawer modules, re-armed after each `ClientRouter` navigation. The final cleanup pass removed the legacy view shell, feed endpoints, and dead CSS.
 
-Phase 7 closed the swap-state defects: `BaseLayout` re-applies the boot state (`js` and a stored theme) on `astro:after-swap`, `sidebar.js` saves and restores the blog-list scroll, and the compact no-JS layout no longer shows a dead drawer toggle.
+Phase 7 closed the swap-state defects: `BaseLayout` re-applies the boot state (`js` and a stored theme) on `astro:after-swap`, `sidebar.ts` saves and restores the blog-list scroll, and the compact no-JS layout no longer shows a dead drawer toggle.
 
 The migration's `PRD.md` and `audit/` workspace were retired after the Phase 7 sign-off. The reusable process now lives in `.opencode/skills/phased-work/`; a new effort scaffolds its own local plan and evidence with that skill.
+
+The strict TypeScript migration is complete against the same behavior contracts: every authored
+product, build, and test module is `.ts`, `npm run typecheck` reports zero errors, and CI runs the
+check before `build`. The only plain JavaScript left is the inline `applyBootState()` script and the
+`.opencode/skills/**` tooling. The effort's local `PRD.md` and `audit/` are gitignored and are
+retired at sign-off.
 
 | Path | Role |
 |---|---|
 | `src/layouts/BaseLayout.astro` | Document shell: doctype, `<html>`/`<head>`, charset/viewport/text-scale/color-scheme meta, inline `applyBootState()` before paint and again on `astro:after-swap`, title, description, canonical, Open Graph tags, Font preload, `<ClientRouter />`, and the single `../styles/global.css` import. Props: `title`, `description`, `canonical` (final absolute URL string). |
-| `src/pages/index.astro` | Home route: `buildPageModel`, canonical URL calculation, and `<BaseLayout>` wrapping `AppBar`, `BlogSidebar`, `LatestView` (island), `SiteFooter`, and `ArticleReader` (island), plus the processed `<script>` that imports `../scripts/main.js`. |
+| `src/pages/index.astro` | Home route: `buildPageModel`, canonical URL calculation, and `<BaseLayout>` wrapping `AppBar`, `BlogSidebar`, `LatestView` (island), `SiteFooter`, and `ArticleReader` (island), plus the processed `<script>` that imports `../scripts/main.ts`. |
 | `src/pages/blog/[id].astro` | Prerendered per-blog route. `getStaticPaths` maps every blog to `{ blog, rows }` using `blogItemsFromData` and `prepareBlogItems`; renders per-blog title, description, canonical, a sidebar with `selectedId`, `BlogView` with server-rendered rows, and the `ArticleReader` island. |
 | `src/components/Icon.astro` | Shared inline SVG set: `book`, `menu`, `sun`, `moon`, `search`, `close`, `arrow-up-right`, `back`. Props: `name`, `class?`, `strokeWidth?` (default `1.7`). |
 | `src/components/SearchField.astro` | Visually hidden label plus `.search-field` wrapper and search input. Props: `id`, `label`, `placeholder`, `controls`, `name?`, `compact?`, `class?`. |
@@ -98,23 +125,24 @@ The migration's `PRD.md` and `audit/` workspace were retired after the Phase 7 s
 | `src/styles/blog-detail.css` | Detail toolbar, blog header, meta pills, status row. |
 | `src/styles/reader.css` | Reader dialog/panel/header/body/state/footer, mobile and reduced-motion reader rules. |
 | `src/styles/footer.css` | Site footer and footer credit. |
-| `src/lib/blogs.js` | `getBlogEntries(data)` normalizes the blog directory, merges duplicate site URLs, creates stable IDs, sorts by newest post, and computes UTC today counts. `blogItemsFromData(data)` groups stored entries per blog, merges duplicate feeds, deduplicates by URL, and sorts newest first. Also exports `createBlogIndex(blogs)`. |
-| `src/lib/dates.js` | `formatPostDate(iso)` and `formatGeneratedDate(iso)` with UTC formatters. |
-| `src/lib/urls.js` | `safeHttpUrl`, `siteKeyOf`, `hostOf`, `urlKey` URL helpers. |
-| `src/lib/search.js` | `toSearchKey(value)` and `initialOf(value)`. |
-| `src/lib/highlight.js` | `highlightParts(text, needle)` splits text into plain and matched parts for `<mark>` rendering. |
-| `src/lib/posts.js` | `findLcpIndex(posts)`, `preparePosts(posts, blogIndex, lcpIndex)` for the explicit latest-row model, and `prepareBlogItems(items, blog)` for blog-page rows. |
-| `src/lib/page.js` | `buildPageModel(data)`: returns `{ posts, blogs, description, generatedLabel }`. |
-| `src/scripts/main.js` | Single browser entry point: initializes theme then drawer, runs on load and `astro:page-load`, and is idempotent per body. |
-| `src/scripts/theme.js` | Delegated theme toggle, `localStorage` override, system preference fallback, `storage`/`pageshow` sync. |
-| `src/scripts/sidebar.js` | Blog filter, compact popover drawer, inert background, reveal of the server-rendered selected link, close-on-swap, and blog-list scroll save/restore across swaps. |
-| `src/scripts/reader-sanitize.js` | Browser-only allowlist sanitizer and URL checks for stored article HTML. |
+| `src/lib/blogs.ts` | `getBlogEntries(data)` normalizes the blog directory, merges duplicate site URLs, creates stable IDs, sorts by newest post, and computes UTC today counts. `blogItemsFromData(data)` groups stored entries per blog, merges duplicate feeds, deduplicates by URL, and sorts newest first. Also exports `createBlogIndex(blogs)`. |
+| `src/lib/boundaries.ts` | `readSnapshot(value)` and `readArticleItems(value)` narrow the committed JSON snapshot and the fetched article file; malformed records fall back to empty arrays/maps instead of casting. |
+| `src/lib/dates.ts` | `formatPostDate(iso)` and `formatGeneratedDate(iso)` with UTC formatters. |
+| `src/lib/urls.ts` | `safeHttpUrl`, `siteKeyOf`, `hostOf`, `urlKey` URL helpers. |
+| `src/lib/search.ts` | `toSearchKey(value)` and `initialOf(value)`. |
+| `src/lib/highlight.ts` | `highlightParts(text, needle)` splits text into plain and matched parts for `<mark>` rendering. |
+| `src/lib/posts.ts` | `findLcpIndex(posts)`, `preparePosts(posts, blogIndex, lcpIndex)` for the explicit latest-row model, and `prepareBlogItems(items, blog)` for blog-page rows. |
+| `src/lib/page.ts` | `buildPageModel(data)`: returns `{ posts, blogs, description, generatedLabel }`. |
+| `src/scripts/main.ts` | Single browser entry point: initializes theme then drawer, runs on load and `astro:page-load`, and is idempotent per body. |
+| `src/scripts/theme.ts` | Delegated theme toggle, `localStorage` override, system preference fallback, `storage`/`pageshow` sync. |
+| `src/scripts/sidebar.ts` | Blog filter, compact popover drawer, inert background, reveal of the server-rendered selected link, close-on-swap, and blog-list scroll save/restore across swaps. |
+| `src/scripts/reader-sanitize.ts` | Browser-only allowlist sanitizer and URL checks for stored article HTML. |
 | `src/data/posts.json` | Committed Miniflux snapshot; initial render and source for `build:cached`. |
-| `scripts/fetch-feeds.mjs` | Miniflux client, site grouping, icon writing, article sanitizing, entry normalization. |
-| `src/assets/fonts/` | Locally served IBM Plex Mono files registered in `astro.config.mjs`. |
+| `scripts/fetch-feeds.ts` | Miniflux client, site grouping, icon writing, article sanitizing, entry normalization. |
+| `src/assets/fonts/` | Locally served IBM Plex Mono files registered in `astro.config.ts`. |
 | `public/_headers` | Cloudflare cache policy copied into `dist/`. |
 | `wrangler.jsonc` | Worker name, compatibility date, static asset directory. |
-| `playwright.config.js` | Builds cached site, starts preview on port `4399`, prefers system Chromium. |
+| `playwright.config.ts` | Builds cached site, starts preview on port `4399`, prefers system Chromium. |
 | `tests/unit/` | `node:test` cases for the pure `src/lib/` helpers. |
 | `tests/e2e/` | Playwright smoke suite for the built static site. |
 | `.github/workflows/daily.yml` | Scheduled and push-triggered build and Cloudflare deploy. |
@@ -140,18 +168,20 @@ src/
     SearchField.astro
     SiteFooter.astro
   lib/
-    blogs.js
-    dates.js
-    highlight.js
-    page.js
-    posts.js
-    search.js
-    urls.js
+    blogs.ts
+    boundaries.ts
+    dates.ts
+    highlight.ts
+    page.ts
+    posts.ts
+    search.ts
+    types.ts
+    urls.ts
   scripts/
-    main.js
-    reader-sanitize.js
-    sidebar.js
-    theme.js
+    main.ts
+    reader-sanitize.ts
+    sidebar.ts
+    theme.ts
   styles/
     app-bar.css
     base.css
@@ -169,39 +199,40 @@ src/
 
 Structure rules:
 
-- Page files stay at most 150 lines, with no `<style>` block and no feature JavaScript beyond island directives and the `main.js` import.
+- Page files stay at most 150 lines, with no `<style>` block and no feature JavaScript beyond island directives and the `main.ts` import.
 - Components have one responsibility. Astro components stay under ~200 lines; a Svelte island may reach ~350 lines while it owns a single interaction.
 - Script modules stay under ~350 lines, CSS files under ~350, helper files under ~200.
 - Global area-based CSS is intentional: selectors cross component boundaries and client-inserted rows/article HTML must be styled.
-- One browser entry point, `src/scripts/main.js`. It runs `initTheme()` then `initSidebar()` on first load and on `astro:page-load`, guarded by a `WeakSet` of initialized bodies.
+- One browser entry point, `src/scripts/main.ts`. It runs `initTheme()` then `initSidebar()` on first load and on `astro:page-load`, guarded by a `WeakSet` of initialized bodies.
 - Blog pages render `PostRow.svelte` without a client directive so rows cost zero JavaScript. Only `LatestView.svelte` and `ArticleReader.svelte` hydrate, both with `client:idle`.
 - Theme and drawer stay vanilla by decision: the toggle is cheap to keep as a delegated document listener, and the drawer's imperative popover/`inert`/focus behavior is a poor island fit.
 - Named exports only. Browser modules export an `init...()` function. No generic `utils.js`.
-- Do not add dependencies, TypeScript, a hand-written client router, or a state library.
+- Do not add runtime dependencies, a hand-written client router, or a state library. TypeScript
+  compiler and checker packages are build-time tooling from Phase 1A and never ship in the bundle.
 
 ## Data flow
 
 ```text
 src/data/posts.json
         |
-        +--> lib/page.js: buildPageModel(data)
+        +--> lib/page.ts: buildPageModel(data)
         |          |
         |          +--> posts[] ----------> index.astro -> LatestView.svelte (client:idle) -> PostRow
         |          +--> blogs[] ----------> BlogSidebar
         |          +--> description ------> BaseLayout
         |          +--> generatedLabel ---> AppBar / SiteFooter
         |
-        +--> lib/blogs.js: blogItemsFromData(data)
+        +--> lib/blogs.ts: blogItemsFromData(data)
                    |
-                   +--> lib/posts.js: prepareBlogItems(items, blog)
+                   +--> lib/posts.ts: prepareBlogItems(items, blog)
                               |
                               +--> blog/[id].astro -> BlogView.astro -> PostRow.svelte (SSR)
                                                    -> ArticleReader.svelte (client:idle)
 
 Browser:
-main.js -> theme.js
-        -> sidebar.js
-ArticleReader.svelte -> reader-sanitize.js
+main.ts -> theme.ts
+        -> sidebar.ts
+ArticleReader.svelte -> reader-sanitize.ts
                      -> fetch /articles/<id>.json
 ```
 
@@ -226,6 +257,8 @@ The server renders every list. There is no feed JSON endpoint and no client-side
 | `prepareBlogItems(items, blog)` | Returns blog-row fields (`blogId`, `title`, `postUrl`, `date`, `dateLabel`, `desc`, `imageUrl`, `isLcp`), drops entries whose link is not a safe `http(s)` URL, and applies the same LCP rule. |
 | `highlightParts(text, needle)` | Returns `{ text, match }` parts; literal, case-insensitive matching; one plain part when there is no query or no match. |
 | `buildPageModel(data)` | Returns `{ posts, blogs, description, generatedLabel }`. |
+| `readSnapshot(value)` | Narrows parsed `src/data/posts.json`; missing or malformed records fall back to `''`/`[]`. |
+| `readArticleItems(value)` | Narrows a fetched `/articles/<id>.json` body to a `Map<url, html>`; non-string bodies are dropped. |
 
 Keep the existing description text and LCP rule unchanged: promote only the first image when it is within the first six posts; all other thumbnails stay `loading="lazy"`.
 
@@ -269,7 +302,7 @@ The site currently guarantees:
 
 ## Feed and asset pipeline
 
-- `scripts/fetch-feeds.mjs` calls `GET /v1/feeds`, then `GET /v1/feeds/<id>/entries` per subscription.
+- `scripts/fetch-feeds.ts` calls `GET /v1/feeds`, then `GET /v1/feeds/<id>/entries` per subscription.
 - Feeds sharing a site hostname are merged; entries duplicated across feeds are deduplicated by URL.
 - Each feed request asks for up to 100 entries; each blog keeps up to 200 merged items.
 - Sites with no stored entries are omitted. Failed feeds are logged; the build stops only if Miniflux returns no entries at all.
@@ -304,7 +337,7 @@ test('opens a blog at /blog/<id>/', { tag: '@red' }, async ({ page }) => { ... }
 - `npm run test:e2e:red` must be all-failing before implementation and all-passing after it.
 - Never tag a test `@red` if it already passes; that is a characterization test.
 - A test changes only with a PRD note explaining the contract change. Never bend a test to match code.
-- Run `npm run test:unit`, `npm run test:e2e`, `npm run build:cached`, `node --check` on changed plain JS, and `git diff --check` after behavior-affecting work.
+- Run `npm run test:unit`, `npm run test:e2e`, `npm run build:cached`, `node --check` on changed plain JS/`.mjs`, and `git diff --check` after behavior-affecting work.
 - Do not mark a phase complete while tests fail.
 - The E2E config builds the cached site, starts `astro preview` on `4399` (override with `E2E_PORT`), and reuses an existing server outside CI.
 - It prefers `/usr/bin/chromium`, `/usr/bin/chromium-browser`, or `/usr/bin/google-chrome`; otherwise run `npx playwright install chromium` once.
@@ -332,10 +365,10 @@ test('opens a blog at /blog/<id>/', { tag: '@red' }, async ({ page }) => { ... }
 - CSS lives in `src/styles/` and is imported once through `global.css`; keep the fixed import order and do not add `<style>` blocks to pages.
 - Use `PostRow.svelte` for every post row. `variant="latest"` shows the source line; `variant="blog"` omits it and shows only the date.
 - `SearchField` renders its own `.visually-hidden` label, so `.controls label` styling is not needed.
-- Keep the inline boot state (`js` class and stored theme) in `BaseLayout` before body paint and re-registered for `astro:after-swap`; it closes the flash window without waiting for `theme.js`.
+- Keep the inline boot state (`js` class and stored theme) in `BaseLayout` before body paint and re-registered for `astro:after-swap`; it closes the flash window without waiting for `theme.ts`.
 - Selection is server-rendered from the URL (`aria-current`), never mirrored in client state.
 - Bind document-level listeners once. Read the current nodes from module state, because `ClientRouter` replaces `<body>`.
-- Keep per-page initialization idempotent. `main.js` marks initialized bodies in a `WeakSet`.
+- Keep per-page initialization idempotent. `main.ts` marks initialized bodies in a `WeakSet`.
 - Prefer domain-named helpers over a generic utility module.
 - Scope latest-search row queries to `#post-list`.
 - Comments explain non-obvious behavior only; do not restate code.
@@ -353,7 +386,7 @@ test('opens a blog at /blog/<id>/', { tag: '@red' }, async ({ page }) => { ... }
 - Article HTML is sanitized twice: at build time and again in the browser before insertion.
 - `ClientRouter` keeps the document but swaps `<body>`, so module-level references to sidebar/toggle/filter nodes must be refreshed in `initSidebar()`; the document listeners stay bound once.
 - `ClientRouter` also replaces `<html>` attributes and head elements during a swap: the runtime `js` class and a mutated `color-scheme` meta are lost, which is why `applyBootState()` runs on `astro:after-swap`.
-- `.blog-nav` is inside the swapped `<body>`, so its scroll resets to 0. `sidebar.js` saves it on `astro:before-swap` and restores it on `astro:after-swap`; compact restore waits for `showPopover()` because scroll assignments are ignored while the sidebar is `display: none`.
+- `.blog-nav` is inside the swapped `<body>`, so its scroll resets to 0. `sidebar.ts` saves it on `astro:before-swap` and restores it on `astro:after-swap`; compact restore waits for `showPopover()` because scroll assignments are ignored while the sidebar is `display: none`.
 - The compact drawer toggle is revealed only under `.js`. Without JavaScript the static sidebar is shown instead, and the inert filter inputs remain with the noscript note explaining that search is unavailable.
 - Playwright's text matcher skips `NOSCRIPT` roots, so a no-JS note assertion must target the inner paragraph (`.sidebar noscript p`), not the `noscript` element.
 - Svelte strips event attributes from SSR output. `PostRow.svelte` builds the avatar and thumbnail `<img>` tags as escaped raw HTML so the inline `onerror="this.remove()"` survives on server-rendered rows.

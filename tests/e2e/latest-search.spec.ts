@@ -1,26 +1,28 @@
-import { test, expect } from './fixtures.js';
+import { test, expect } from './fixtures.ts';
+import type { Page } from '@playwright/test';
 import {
   data,
   firstWord,
   gotoLatest,
   sampleBlogWithItems,
   toSearchKey,
-} from './support.js';
+} from './support.ts';
 
 const blog = sampleBlogWithItems();
 
-const expectedMatches = (term) => {
+const expectedMatches = (term: string): number => {
   const needle = toSearchKey(term);
   return data.posts.filter((post) =>
     toSearchKey(`${post.title} ${post.site}`).includes(needle)
   ).length;
 };
 
-const countLabel = (matches) => `${matches} ${matches === 1 ? 'post' : 'posts'}`;
+const countLabel = (matches: number): string =>
+  `${matches} ${matches === 1 ? 'post' : 'posts'}`;
 
-const visibleRows = (page) => page.locator('#post-list .row:not([hidden])');
+const visibleRows = (page: Page) => page.locator('#post-list .row:not([hidden])');
 
-async function visitBlogAndReturn(page) {
+async function visitBlogAndReturn(page: Page) {
   await page.locator(`#blog-list .blog-link[data-blog-id="${blog.id}"]`).click();
   await expect(page.locator('#blog-title')).toHaveText(blog.title);
 
@@ -123,6 +125,7 @@ test.describe('latest-post search', () => {
 
     await page.locator('#post-list').evaluate((list) => {
       const row = list.querySelector('.row');
+      if (!row) throw new Error('missing row');
       const image = document.createElement('img');
       image.id = 'injected-thumb';
       image.className = 'thumb';

@@ -90,7 +90,7 @@ const READER_BLOCKED_TAGS = new Set([
   'video',
 ]);
 
-const READER_ATTRS = {
+const READER_ATTRS: Record<string, Set<string>> = {
   a: new Set(['href', 'title']),
   img: new Set(['src', 'alt', 'title', 'width', 'height']),
   time: new Set(['datetime']),
@@ -101,7 +101,7 @@ const READER_ATTRS = {
   q: new Set(['cite']),
 };
 
-const readerUrl = (value, base, allowMailto = false) => {
+const readerUrl = (value: unknown, base: string, allowMailto = false): string => {
   if (typeof value !== 'string' || !value.trim()) return '';
   try {
     const url = new URL(value.trim(), base || undefined);
@@ -116,18 +116,18 @@ const readerUrl = (value, base, allowMailto = false) => {
 // The build already sanitizes every stored article. Re-check before
 // insertion as a second line of defence, because the HTML comes from
 // third-party feeds.
-export function sanitizeReaderHtml(html, base) {
+export function sanitizeReaderHtml(html: unknown, base: string): DocumentFragment {
   const template = document.createElement('template');
   template.innerHTML = typeof html === 'string' ? html : '';
   const fragment = template.content;
 
-  const clean = (parent) => {
+  const clean = (parent: ParentNode): void => {
     for (const node of [...parent.childNodes]) {
       if (node.nodeType === Node.COMMENT_NODE) {
         node.remove();
         continue;
       }
-      if (node.nodeType !== Node.ELEMENT_NODE) continue;
+      if (!(node instanceof Element)) continue;
 
       const tag = node.localName;
       if (!READER_TAGS.has(tag)) {
@@ -140,7 +140,7 @@ export function sanitizeReaderHtml(html, base) {
         continue;
       }
 
-      const allowed = READER_ATTRS[tag] || new Set();
+      const allowed = READER_ATTRS[tag] || new Set<string>();
       for (const attribute of [...node.attributes]) {
         const name = attribute.name.toLowerCase();
         if (!allowed.has(name)) {

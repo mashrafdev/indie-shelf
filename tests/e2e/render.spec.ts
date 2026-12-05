@@ -1,5 +1,5 @@
-import { test, expect } from './fixtures.js';
-import { data, gotoLatest } from './support.js';
+import { test, expect } from './fixtures.ts';
+import { data, gotoLatest } from './support.ts';
 
 test.describe('initial render', () => {
   test('renders the latest view from the cached snapshot', async ({ page }) => {
@@ -17,7 +17,10 @@ test.describe('initial render', () => {
     await expect(firstRow.locator('a.title')).toHaveText(firstPost.title);
     await expect(firstRow.locator('a.title')).toHaveAttribute('href', firstPost.link);
     await expect(firstRow.locator('.row-source-name')).toHaveText(firstPost.site);
-    await expect(firstRow.locator('.meta time')).toHaveAttribute('datetime', firstPost.date);
+    await expect(firstRow.locator('.meta time')).toHaveAttribute(
+      'datetime',
+      firstPost.date ?? ''
+    );
 
     await expect(page.locator('#blog-list .blog-link')).toHaveCount(data.blogs.length);
     await expect(page.locator('#blog-count')).toHaveText(`${data.blogs.length} blogs`);

@@ -1,12 +1,15 @@
-import { test, expect } from './fixtures.js';
-import { blogUrl, firstWord, gotoBlog, gotoLatest, hostOf, toSearchKey } from './support.js';
+import { test, expect } from './fixtures.ts';
+import type { Page } from '@playwright/test';
+import { blogUrl, firstWord, gotoBlog, gotoLatest, hostOf, toSearchKey } from './support.ts';
 
-const blogKeys = (page) =>
+const blogKeys = (page: Page): Promise<string[]> =>
   page
     .locator('#blog-list > li')
-    .evaluateAll((items) => items.map((item) => item.dataset.blogKey || ''));
+    .evaluateAll<string[], HTMLElement>((items) =>
+      items.map((item) => item.dataset.blogKey || '')
+    );
 
-const expectedBlogMatches = (keys, term) => {
+const expectedBlogMatches = (keys: string[], term: string): number => {
   const needle = toSearchKey(term);
   return keys.filter((key) => key.includes(needle)).length;
 };
@@ -36,7 +39,7 @@ test.describe('blog directory filter', () => {
     const keys = await blogKeys(page);
     const firstLink = page.locator('#blog-list .blog-link').first();
     const siteUrl = await firstLink.getAttribute('data-site-url');
-    const term = hostOf(siteUrl);
+    const term = hostOf(siteUrl ?? '');
     expect(term).not.toBe('');
 
     const matches = expectedBlogMatches(keys, term);
@@ -74,7 +77,7 @@ test.describe('blog directory filter', () => {
       await gotoLatest(page);
 
       const firstLink = page.locator('#blog-list .blog-link').first();
-      const blogId = await firstLink.getAttribute('data-blog-id');
+      const blogId = (await firstLink.getAttribute('data-blog-id')) ?? '';
       const currentLink = page.locator(`#blog-list .blog-link[data-blog-id="${blogId}"]`);
 
       await gotoBlog(page, blogId);
@@ -98,7 +101,7 @@ test.describe('blog directory filter', () => {
     await expect(page.locator('#blog-list > li:not([hidden])')).not.toHaveCount(0);
 
     await firstLink.click();
-    await expect(page.locator('#blog-title')).toHaveText(title);
+    await expect(page.locator('#blog-title')).toHaveText(title ?? '');
 
     await page.goBack({ waitUntil: 'domcontentloaded' });
     await expect(page.locator('#post-list .row').first()).toBeVisible();

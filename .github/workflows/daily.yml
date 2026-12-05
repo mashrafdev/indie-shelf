@@ -45,6 +45,9 @@ jobs:
 
       - run: npm ci
 
+      - name: Type check
+        run: npm run typecheck
+
       - name: Build site
         env:
           MINIFLUX_TOKEN: ${{ secrets.MINIFLUX_TOKEN }}

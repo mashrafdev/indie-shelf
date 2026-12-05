@@ -1,11 +1,14 @@
 import { readFileSync } from 'node:fs';
-import { getBlogEntries } from '../../src/lib/blogs.js';
+import type { Page, Locator, Route } from '@playwright/test';
+import { readSnapshot } from '../../src/lib/boundaries.ts';
+import { getBlogEntries } from '../../src/lib/blogs.ts';
+import type { Blog, FeedItem, FeedSnapshot } from '../../src/lib/types.ts';
 
-export const data = JSON.parse(
-  readFileSync(new URL('../../src/data/posts.json', import.meta.url), 'utf8')
+export const data = readSnapshot(
+  JSON.parse(readFileSync(new URL('../../src/data/posts.json', import.meta.url), 'utf8'))
 );
 
-export const toSearchKey = (value) =>
+export const toSearchKey = (value: unknown): string =>
   String(value || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -13,7 +16,7 @@ export const toSearchKey = (value) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-export const hostOf = (value) => {
+export const hostOf = (value: string): string => {
   try {
     return new URL(value).hostname.replace(/^www\./i, '').toLowerCase();
   } catch {
@@ -22,20 +25,20 @@ export const hostOf = (value) => {
 };
 
 export const urlKey = (
-  value,
+  value: string,
   base = process.env.E2E_BASE_URL || `http://127.0.0.1:${process.env.E2E_PORT || '4399'}/`
-) => {
+): string => {
   const url = new URL(value, base);
   url.hash = '';
   return url.href;
 };
 
-export const firstWord = (value) =>
+export const firstWord = (value: unknown): string =>
   String(value || '')
     .trim()
     .split(/\s+/)[0] || '';
 
-export const escapeHtml = (value) =>
+export const escapeHtml = (value: unknown): string =>
   String(value || '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -47,33 +50,33 @@ export const onePixelPng = Buffer.from(
   'base64'
 );
 
-export async function gotoLatest(page, path = '/') {
+export async function gotoLatest(page: Page, path = '/'): Promise<void> {
   await page.goto(path, { waitUntil: 'domcontentloaded' });
   await page.locator('#post-list .row').first().waitFor({ state: 'attached' });
 }
 
-export const blogUrl = (id) => `/blog/${encodeURIComponent(id)}/`;
+export const blogUrl = (id: string): string => `/blog/${encodeURIComponent(id)}/`;
 
-export async function gotoBlog(page, id) {
+export async function gotoBlog(page: Page, id: string): Promise<void> {
   await page.goto(blogUrl(id), { waitUntil: 'domcontentloaded' });
   await page.locator('#blog-items .row').first().waitFor({ state: 'attached' });
 }
 
-const siteKey = (value) =>
+const siteKey = (value: unknown): string =>
   String(value || '').trim().replace(/\/+$/, '').toLowerCase();
 
-export function sampleBlogWithItems() {
+export function sampleBlogWithItems(): Blog & { items: FeedItem[] } {
   const blogs = getBlogEntries(data);
-  const postBySite = new Map();
+  const postBySite = new Map<string, FeedSnapshot>();
 
-  for (const post of Array.isArray(data.posts) ? data.posts : []) {
+  for (const post of data.posts) {
     const key = siteKey(post.siteUrl || post.feedUrl);
     if (key && !postBySite.has(key)) postBySite.set(key, post);
   }
 
   for (const blog of blogs) {
     const post = postBySite.get(siteKey(blog.siteUrl || blog.feedUrl));
-    if (Array.isArray(post?.items) && post.items.length) {
+    if (post?.items.length) {
       return { ...blog, items: post.items };
     }
   }
@@ -81,16 +84,21 @@ export function sampleBlogWithItems() {
   throw new Error('Snapshot has no blog with stored items');
 }
 
-export function firstReaderRow(page) {
+export function firstReaderRow(page: Page): Locator {
   return page
     .locator('#post-list .row[data-blog-id]:has(a.title[href^="http"])')
     .first();
 }
 
-export async function mockArticles(page, blogId, items, options = {}) {
+export async function mockArticles(
+  page: Page,
+  blogId: string,
+  items: Record<string, string>,
+  options: { status?: number } = {}
+): Promise<void> {
   const { status = 200 } = options;
 
-  await page.route(`**/articles/${blogId}.json`, async (route) => {
+  await page.route(`**/articles/${blogId}.json`, async (route: Route) => {
     if (status !== 200) {
       await route.fulfill({ status, contentType: 'text/plain', body: 'article error' });
       return;

@@ -1,19 +1,21 @@
-import { initTheme } from './theme.js';
-import { initSidebar } from './sidebar.js';
+import { initTheme } from './theme.ts';
+import { initSidebar } from './sidebar.ts';
+
+type InitStep = () => void;
 
 // Fixed order for every page load: theme first, then the drawer.
-const INIT_STEPS = [initTheme, initSidebar];
+const INIT_STEPS: InitStep[] = [initTheme, initSidebar];
 
 // The router replaces <body> on each client-side navigation, so the body
 // element doubles as the "already initialized" marker.
-const initializedBodies = new WeakSet();
+const initializedBodies = new WeakSet<HTMLElement>();
 let navigated = false;
 
 document.addEventListener('astro:before-swap', () => {
   navigated = true;
 });
 
-function init() {
+function init(): void {
   const body = document.body;
   if (!body || initializedBodies.has(body)) return;
   initializedBodies.add(body);
@@ -24,7 +26,7 @@ function init() {
   // behavior for ClientRouter navigations without stealing focus on first load.
   if (navigated) {
     navigated = false;
-    document.querySelector('#blog-title')?.focus();
+    document.querySelector<HTMLElement>('#blog-title')?.focus();
   }
 }
 

@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
-import { getBlogEntries } from '../../src/lib/blogs.js';
+import { getBlogEntries } from '../../src/lib/blogs.ts';
 import { ROOT, parseArgs, readJson, table, writeText } from './lib.mjs';
 
 const args = parseArgs(process.argv.slice(2));

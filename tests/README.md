@@ -2,7 +2,7 @@
 
 ## Layers
 
-- `tests/unit/` runs `node:test` against the plain-JS helpers in `src/lib/`.
+- `tests/unit/` runs `node:test` against the TypeScript helpers in `src/lib/`.
 - `tests/e2e/` is the Playwright smoke suite for the built static site. It exercises the same HTML,
   CSS, and browser modules that production serves, including `ClientRouter` navigation between the
   latest view and `/blog/<id>/` pages.
@@ -13,6 +13,7 @@
 - `prepareBlogItems` mapping, unsafe-link rejection, LCP promotion, and empty blogs.
 - `highlightParts` matching and the text-only fallback.
 - `blogItemsFromData` grouping and duplicate-feed merging.
+- The `readSnapshot`/`readArticleItems` boundary guards and the runtime snapshot contract lock.
 
 ## E2E coverage
 
@@ -37,17 +38,21 @@
   hidden compact toggle, and the note that explains the unavailable search and reader. Basic
   accessibility hooks on both pages.
 
-Tests read `src/data/posts.json` through `tests/e2e/support.js`, so expectations follow the
+Tests read `src/data/posts.json` through `tests/e2e/support.ts`, so expectations follow the
 committed snapshot.
 
 ## Run
 
 ```sh
+npm run typecheck          # astro check + svelte-check
 npm run test:unit          # node:test unit suite
 npm run test:e2e           # full Playwright suite
 npm run test:e2e:parity    # every case not tagged @red
 npm run test:e2e:red       # only cases tagged @red
 ```
+
+The suites and the Playwright config are TypeScript. `tests/types/contracts.ts` holds compile-time
+type assertions and is covered by the default type check.
 
 The migration's phase-1 cases keep their `@red` tag as a frozen record. They all pass now, so
 `test:e2e:red` is a regression check rather than a list of pending work. Do not add a new `@red` tag
