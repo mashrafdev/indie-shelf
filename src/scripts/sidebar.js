@@ -3,44 +3,19 @@ import { toSearchKey } from '../lib/search.js';
 const NUMBER_FMT = new Intl.NumberFormat('en-US');
 const compactQuery = window.matchMedia('(max-width: 64em)');
 
-const blogLinks = [...document.querySelectorAll('.blog-link[data-blog-id]')];
-const blogById = new Map();
-for (const link of blogLinks) {
-  const id = link.dataset.blogId;
-  if (!id) continue;
-  blogById.set(id, {
-    id,
-    title: link.dataset.blogTitle?.trim() || link.textContent.trim() || 'Untitled blog',
-    siteUrl: link.dataset.siteUrl || '',
-    feedUrl: link.dataset.feedUrl || '',
-  });
-}
-
+const initializedSidebars = new WeakSet();
 let sidebar = null;
 let sidebarToggle = null;
 let blogFilter = null;
 let blogCount = null;
 let blogListEmpty = null;
 let sidebarOpen = false;
+let listening = false;
 
-export function getBlog(id) {
-  return blogById.get(id) || null;
-}
-
-export function setSelectedBlog(id) {
-  for (const link of blogLinks) {
-    if (link.dataset.blogId === id) {
-      link.setAttribute('aria-current', 'true');
-    } else {
-      link.removeAttribute('aria-current');
-    }
-  }
-}
-
-export function revealSelectedBlog() {
-  const selected = blogLinks.find(
-    (link) => link.getAttribute('aria-current') === 'true'
-  );
+// Selection comes from the server-rendered aria-current, so this only has to
+// keep the selected blog visible when the drawer opens.
+function revealSelectedBlog() {
+  const selected = sidebar?.querySelector('.blog-link[aria-current="true"]');
   const nav = selected?.closest('.blog-nav');
   if (!nav) return;
 
@@ -55,6 +30,11 @@ export function revealSelectedBlog() {
 export function closeSidebar() {
   setSidebar(false);
 }
+
+// The router replaces <body>, so close the old drawer before it is swapped out.
+document.addEventListener('astro:before-swap', () => {
+  if (sidebarOpen) closeSidebar();
+});
 
 // While the drawer is open, everything outside it is inert so the rest
 // of the page cannot be scrolled or focused behind the backdrop.
@@ -72,6 +52,8 @@ function setPageInert(inert) {
 // popover dialog while the compact layout is active, and hand its role
 // back to the surrounding landmark when it is no longer a drawer.
 function syncDrawerMode() {
+  if (!sidebar || !sidebarToggle) return;
+
   if (compactQuery.matches) {
     if (!sidebar.hasAttribute('popover')) {
       sidebar.setAttribute('popover', 'manual');
@@ -92,7 +74,7 @@ function syncDrawerMode() {
 }
 
 function setSidebar(open, { returnFocus = false } = {}) {
-  if (!compactQuery.matches) return;
+  if (!compactQuery.matches || !sidebar || !sidebarToggle) return;
   sidebarOpen = open;
 
   if (open) {
@@ -112,6 +94,34 @@ function setSidebar(open, { returnFocus = false } = {}) {
   if (!open && returnFocus) sidebarToggle.focus();
 }
 
+function onKeydown(event) {
+  if (event.key !== 'Escape' || !sidebarOpen) return;
+  event.stopPropagation();
+  setSidebar(false, { returnFocus: true });
+}
+
+function onDocumentClick(event) {
+  if (!sidebarOpen || sidebarToggle.contains(event.target)) return;
+  const rect = sidebar.getBoundingClientRect();
+  const inside =
+    event.clientX >= rect.left &&
+    event.clientX <= rect.right &&
+    event.clientY >= rect.top &&
+    event.clientY <= rect.bottom;
+  if (!inside) setSidebar(false, { returnFocus: true });
+}
+
+// The router swaps <body> but keeps the script, so the document-level
+// listeners are bound once and read the current nodes from module state.
+function listen() {
+  if (listening) return;
+  listening = true;
+
+  document.addEventListener('keydown', onKeydown);
+  document.addEventListener('click', onDocumentClick);
+  compactQuery.addEventListener('change', syncDrawerMode);
+}
+
 export function initSidebar() {
   const sidebarEl = document.querySelector('#blog-sidebar');
   const toggleEl = document.querySelector('#sidebar-toggle');
@@ -123,6 +133,8 @@ export function initSidebar() {
   if (!sidebarEl || !toggleEl || !closeEl || !filterEl || !countEl || !listEl || !listEmptyEl) {
     return;
   }
+  if (initializedSidebars.has(sidebarEl)) return;
+  initializedSidebars.add(sidebarEl);
 
   sidebar = sidebarEl;
   sidebarToggle = toggleEl;
@@ -142,26 +154,7 @@ export function initSidebar() {
 
   closeEl.addEventListener('click', () => setSidebar(false, { returnFocus: true }));
 
-  // Popovers do not close on their own, so dismiss on Escape and when the
-  // backdrop (any point outside the drawer's box) is clicked.
-  document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !sidebarOpen) return;
-    event.stopPropagation();
-    setSidebar(false, { returnFocus: true });
-  });
-
-  document.addEventListener('click', (event) => {
-    if (!sidebarOpen || sidebarToggle.contains(event.target)) return;
-    const rect = sidebar.getBoundingClientRect();
-    const inside =
-      event.clientX >= rect.left &&
-      event.clientX <= rect.right &&
-      event.clientY >= rect.top &&
-      event.clientY <= rect.bottom;
-    if (!inside) setSidebar(false, { returnFocus: true });
-  });
-
-  compactQuery.addEventListener('change', syncDrawerMode);
+  listen();
 
   const blogEntries = [...listEl.children].map((item) => ({
     item,

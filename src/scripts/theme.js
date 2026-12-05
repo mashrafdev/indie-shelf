@@ -1,5 +1,8 @@
 const THEME_KEY = 'webring-daily-theme';
 
+let themeOverride = null;
+let listening = false;
+
 function readStoredTheme() {
   try {
     const value = localStorage.getItem(THEME_KEY);
@@ -9,45 +12,57 @@ function readStoredTheme() {
   }
 }
 
-export function initTheme() {
-  const themeToggle = document.querySelector('#theme-toggle');
+const systemTheme = () =>
+  window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+
+const currentTheme = () => themeOverride || systemTheme();
+
+function applyTheme() {
+  // The router can replace the head meta, so resolve it on every apply.
   const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
-  let themeOverride = readStoredTheme();
+  if (colorSchemeMeta) colorSchemeMeta.content = themeOverride || 'light dark';
+}
 
-  const systemTheme = () =>
-    window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+function syncTheme() {
+  themeOverride = readStoredTheme();
+  applyTheme();
+}
 
-  const currentTheme = () => themeOverride || systemTheme();
-
-  const applyTheme = () => {
-    if (colorSchemeMeta) colorSchemeMeta.content = themeOverride || 'light dark';
-  };
-
-  themeToggle?.addEventListener('click', () => {
-    const nextTheme = currentTheme() === 'dark' ? 'light' : 'dark';
-    themeOverride = nextTheme === systemTheme() ? null : nextTheme;
-    try {
-      if (themeOverride) {
-        localStorage.setItem(THEME_KEY, themeOverride);
-      } else {
-        localStorage.removeItem(THEME_KEY);
-      }
-    } catch {
-      // The theme still applies for this page view when storage is unavailable.
+function toggleTheme() {
+  const nextTheme = currentTheme() === 'dark' ? 'light' : 'dark';
+  themeOverride = nextTheme === systemTheme() ? null : nextTheme;
+  try {
+    if (themeOverride) {
+      localStorage.setItem(THEME_KEY, themeOverride);
+    } else {
+      localStorage.removeItem(THEME_KEY);
     }
-    applyTheme();
+  } catch {
+    // The theme still applies for this page view when storage is unavailable.
+  }
+  applyTheme();
+}
+
+function listen() {
+  if (listening) return;
+  listening = true;
+
+  // The router swaps <body>, so bind once on the persistent document and
+  // resolve the current toggle from the event target.
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest?.('#theme-toggle')) return;
+    toggleTheme();
   });
 
   window.addEventListener('storage', (event) => {
     if (event.key !== THEME_KEY) return;
-    themeOverride = readStoredTheme();
-    applyTheme();
+    syncTheme();
   });
 
-  window.addEventListener('pageshow', () => {
-    themeOverride = readStoredTheme();
-    applyTheme();
-  });
+  window.addEventListener('pageshow', syncTheme);
+}
 
-  applyTheme();
+export function initTheme() {
+  syncTheme();
+  listen();
 }

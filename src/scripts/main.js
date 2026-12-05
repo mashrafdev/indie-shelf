@@ -1,6 +1,9 @@
 import { initTheme } from './theme.js';
 import { initSidebar } from './sidebar.js';
 
+// Fixed order for every page load: theme first, then the drawer.
+const INIT_STEPS = [initTheme, initSidebar];
+
 // The router replaces <body> on each client-side navigation, so the body
 // element doubles as the "already initialized" marker.
 const initializedBodies = new WeakSet();
@@ -15,8 +18,7 @@ function init() {
   if (!body || initializedBodies.has(body)) return;
   initializedBodies.add(body);
 
-  initTheme();
-  initSidebar();
+  for (const initialize of INIT_STEPS) initialize();
 
   // The old router focused the blog heading after choosing a blog. Keep that
   // behavior for ClientRouter navigations without stealing focus on first load.
