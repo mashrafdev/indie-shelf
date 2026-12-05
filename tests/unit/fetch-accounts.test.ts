@@ -112,7 +112,7 @@ test('rejects an empty account result', async () => {
 });
 
 test('writes namespaced articles and the accounts snapshot', () => {
-  const root = mkdtempSync(join(tmpdir(), 'webring-accounts-'));
+  const root = mkdtempSync(join(tmpdir(), 'indie-shelf-accounts-'));
   const dataDir = join(root, 'data');
   const articlesDir = join(root, 'articles');
 
@@ -170,7 +170,7 @@ test('writes namespaced articles and the accounts snapshot', () => {
 });
 
 test('requires the default account in the output results', () => {
-  const root = mkdtempSync(join(tmpdir(), 'webring-accounts-'));
+  const root = mkdtempSync(join(tmpdir(), 'indie-shelf-accounts-'));
 
   try {
     assert.throws(

@@ -40,7 +40,9 @@ const alternateLocale: Locale = locale === 'ar' ? 'en' : 'ar';
       function applyBootState() {
         document.documentElement.classList.add('js');
         try {
-          const savedTheme = localStorage.getItem('webring-daily-theme');
+          const savedTheme =
+            localStorage.getItem('indie-shelf-theme') ??
+            localStorage.getItem('webring-daily-theme');
           const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
           if (
             colorSchemeMeta instanceof HTMLMetaElement &&

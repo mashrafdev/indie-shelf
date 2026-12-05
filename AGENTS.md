@@ -4,7 +4,7 @@ This file is the source of truth for AI agents working in this repository. Read 
 
 ## Project overview
 
-Webring Daily is a fully static Astro site that reads a self-hosted [Miniflux](https://miniflux.app/) instance and presents personal blogs as a reading room.
+Indie Shelf is a fully static Astro site that reads a self-hosted [Miniflux](https://miniflux.app/) instance and presents independent blogs as a reading room. Collections can come from anywhere — webrings, blogrolls, or hand-picked feeds.
 
 - Miniflux is read once per configured account at build time. Each account is a collection with its own feed subscriptions, blogs, stored entries, and stored article bodies.
 - Every account lives under `/a/<account>/` in English and `/ar/a/<account>/` in Arabic. `/` and `/ar/` redirect to the default account at build output, and old `/blog/<id>/` links redirect to that account's blog page.
@@ -15,7 +15,7 @@ Webring Daily is a fully static Astro site that reads a self-hosted [Miniflux](h
 - Selecting a post opens the stored article in a same-page reading sheet, with a link to the original.
 - Astro's `ClientRouter` keeps navigation between an account home and its blog pages from reloading the document. Theme and drawer behavior stay vanilla; the latest list and article reader are Svelte islands.
 - The interface is localized: UI copy comes from per-locale catalogs and blog names, titles, descriptions, and feed content are shown as published and may be in other languages.
-- The site is hosted on Cloudflare Workers as static assets. Production URL: `https://webring-daily.mashrafdev.workers.dev/`.
+- The site is hosted on Cloudflare Workers as static assets. Production URL: `https://indieshelf.mashrafdev.workers.dev/`.
 
 ## Stack and runtime
 
@@ -93,7 +93,7 @@ A single `MINIFLUX_TOKEN` still configures one default account:
 ```sh
 MINIFLUX_SERVER=https://rss.example.com
 MINIFLUX_TOKEN=your-miniflux-api-token
-MINIFLUX_ACCOUNT_NAME=Personal   # optional; defaults to "Webring Daily"
+MINIFLUX_ACCOUNT_NAME=Personal   # optional; defaults to "Indie Shelf"
 ```
 
 - `MINIFLUX_ACCOUNTS` is a JSON array of `{ id, name?, token }`. IDs are lowercase slugs of 1–32
@@ -109,7 +109,7 @@ MINIFLUX_ACCOUNT_NAME=Personal   # optional; defaults to "Webring Daily"
   `MINIFLUX_ACCOUNT_NAME` is optional and only used by the fallback.
 - `CLOUDFLARE_API_TOKEN` should come from the **Edit Cloudflare Workers** template and be scoped to the owning account.
 - On a new Cloudflare account, register a `workers.dev` subdomain once before the first deploy.
-- The production URL is hardcoded in `astro.config.ts` for canonical and Open Graph URLs. Update it if a custom domain is attached.
+- The production URL is hardcoded in `astro.config.ts` for canonical and Open Graph URLs, and in the two E2E origin constants (`tests/e2e/render.spec.ts`, `tests/e2e/accounts.spec.ts`). Update all three together when a custom domain is attached.
 - Tokens are build-time only. The site is static and read-only: no runtime Miniflux calls and no unread, star, or edit state.
 
 ## Current state
@@ -371,7 +371,7 @@ These hooks are the contract between markup and browser behavior. Rename or remo
 
 | Owner | Required hooks |
 |---|---|
-| Theme | `#theme-toggle`, `meta[name="color-scheme"]`, `localStorage['webring-daily-theme']`, `.theme-toggle .label-light`, `.theme-toggle .label-dark` |
+| Theme | `#theme-toggle`, `meta[name="color-scheme"]`, `localStorage['indie-shelf-theme']` (reads the legacy `webring-daily-theme` once), `.theme-toggle .label-light`, `.theme-toggle .label-dark` |
 | Locale | `html[lang]`, `html[dir]`, `#lang-switch`, `.lang-switch-text` |
 | Account switcher | `#account-switch` (`<details>`), `#account-menu`, `.account-switch-trigger`, `.account-switch-name`, `.account-link[data-account-id]`, `.account-link[aria-current="true"]` |
 | Latest search | `#q`, `#post-list`, `#count`, `#empty-state`, `#clear-search`, `.row`, `a.title`, `.row-source-name`, `.meta a`, `mark` |
@@ -501,6 +501,9 @@ test('opens an account blog at /a/<account>/blog/<id>/', { tag: '@red' }, async 
 
 ## Gotchas
 
+- The Worker is named `indieshelf`, so a deploy publishes to `indieshelf.mashrafdev.workers.dev`. The previous `webring-daily` Worker is a separate deployment; keep it for redirects or delete it once no shared links point there.
+- To serve the brand domain, add it as a Cloudflare Custom Domain for the Worker, then update `site` in `astro.config.ts` and the E2E origin constants. The build does not read the domain from the environment.
+- The theme storage key moved to `indie-shelf-theme`. The inline boot script and `theme.ts` still read `webring-daily-theme`, and `theme.ts` migrates a valid legacy value on init.
 - `public/articles/` and `public/icons/` are generated and gitignored. A cached build without a fetch cannot show stored article bodies or real icons.
 - Article files are namespaced by account. There are no root copies; a shared blog ID in two accounts has two independent article files.
 - `/` and `/ar/` are configured Astro redirects. The static build emits meta-refresh pages with a canonical pointing at the destination.

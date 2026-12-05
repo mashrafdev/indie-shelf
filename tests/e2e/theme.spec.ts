@@ -2,7 +2,7 @@ import { test, expect } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 import { blogUrl, gotoLatest, sampleBlogWithItems } from './support.ts';
 
-const THEME_KEY = 'webring-daily-theme';
+const THEME_KEY = 'indie-shelf-theme';
 const storedTheme = (page: Page) =>
   page.evaluate((key) => localStorage.getItem(key), THEME_KEY);
 
@@ -57,6 +57,23 @@ test.describe('theme with a light system preference', () => {
       'dark'
     );
     expect(await storedTheme(page)).toBe('dark');
+  });
+
+  test('moves an override stored under the previous brand key', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('webring-daily-theme', 'dark');
+    });
+
+    await gotoLatest(page);
+
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
+      'content',
+      'dark'
+    );
+    expect(await storedTheme(page)).toBe('dark');
+    expect(
+      await page.evaluate(() => localStorage.getItem('webring-daily-theme'))
+    ).toBeNull();
   });
 
   test('ignores an invalid stored value', async ({ page }) => {

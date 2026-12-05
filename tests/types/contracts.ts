@@ -118,7 +118,7 @@ const blogRow: BlogRow = {
 };
 
 const pageModel: PageModel = {
-  title: 'Webring Daily',
+  title: 'Indie Shelf',
   posts: [preparedPost],
   blogs: [blog],
   description: 'A reading room.',
@@ -172,7 +172,7 @@ const footerProps: SiteFooterProps = {
   locale: 'en',
 };
 const layoutProps: BaseLayoutProps = {
-  title: 'Webring Daily',
+  title: 'Indie Shelf',
   description: pageModel.description,
   locale: 'en',
   path: '/',

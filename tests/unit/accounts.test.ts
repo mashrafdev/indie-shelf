@@ -34,7 +34,7 @@ test('parses and validates account configuration', () => {
 
 test('falls back to one default account', () => {
   assert.deepEqual(parseAccountConfig({ MINIFLUX_TOKEN: 'legacy-token' }), [
-    { id: 'default', name: 'Webring Daily', token: 'legacy-token' },
+    { id: 'default', name: 'Indie Shelf', token: 'legacy-token' },
   ]);
 
   assert.deepEqual(
@@ -47,7 +47,7 @@ test('falls back to one default account', () => {
 
   assert.deepEqual(
     parseAccountConfig({ MINIFLUX_ACCOUNTS: '', MINIFLUX_TOKEN: 'legacy-token' }),
-    [{ id: 'default', name: 'Webring Daily', token: 'legacy-token' }]
+    [{ id: 'default', name: 'Indie Shelf', token: 'legacy-token' }]
   );
 
   assert.throws(

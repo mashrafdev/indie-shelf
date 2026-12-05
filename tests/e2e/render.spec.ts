@@ -6,7 +6,7 @@ test.describe('initial render', () => {
   test('renders the latest view from the cached snapshot', async ({ page }) => {
     await gotoLatest(page);
 
-    await expect(page).toHaveTitle(`${defaultAccount.name} · Webring Daily`);
+    await expect(page).toHaveTitle(`${defaultAccount.name} · Indie Shelf`);
     await expect(page.locator('#latest-view')).toBeVisible();
     await expect(page.locator('#blog-view')).toBeHidden();
 
@@ -30,7 +30,7 @@ test.describe('initial render', () => {
     await expect(page.locator('html')).toHaveClass(/\bjs\b/);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       'href',
-      `https://webring-daily.mashrafdev.workers.dev${latestUrl()}`
+      `https://indieshelf.mashrafdev.workers.dev${latestUrl()}`
     );
     await expect(page.locator('meta[name="description"]')).toHaveAttribute(
       'content',

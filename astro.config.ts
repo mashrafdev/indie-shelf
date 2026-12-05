@@ -9,7 +9,7 @@ const defaultAccount = encodeURIComponent(accounts.defaultId);
 
 export default defineConfig({
   output: 'static',
-  site: 'https://webring-daily.mashrafdev.workers.dev/',
+  site: 'https://indieshelf.mashrafdev.workers.dev/',
   redirects: {
     '/': `/a/${defaultAccount}/`,
     '/ar/': `/ar/a/${defaultAccount}/`,

@@ -1,4 +1,5 @@
-const THEME_KEY = 'webring-daily-theme';
+const THEME_KEY = 'indie-shelf-theme';
+const LEGACY_THEME_KEY = 'webring-daily-theme';
 
 type Theme = 'light' | 'dark';
 
@@ -7,10 +8,26 @@ let listening = false;
 
 function readStoredTheme(): Theme | null {
   try {
-    const value = localStorage.getItem(THEME_KEY);
+    const value = localStorage.getItem(THEME_KEY) ?? localStorage.getItem(LEGACY_THEME_KEY);
     return value === 'light' || value === 'dark' ? value : null;
   } catch {
     return null;
+  }
+}
+
+/** Carries an override saved under the previous brand key to the new one. */
+function migrateLegacyTheme(): void {
+  try {
+    const legacy = localStorage.getItem(LEGACY_THEME_KEY);
+    if (legacy === null) return;
+    if (legacy === 'light' || legacy === 'dark') {
+      if (localStorage.getItem(THEME_KEY) === null) {
+        localStorage.setItem(THEME_KEY, legacy);
+      }
+    }
+    localStorage.removeItem(LEGACY_THEME_KEY);
+  } catch {
+    // The boot script already applied the legacy value for this page view.
   }
 }
 
@@ -68,6 +85,7 @@ function listen(): void {
 }
 
 export function initTheme(): void {
+  migrateLegacyTheme();
   syncTheme();
   listen();
 }

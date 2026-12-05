@@ -16,7 +16,7 @@ import {
 } from './account-support.ts';
 import { firstWord, hostOf, toSearchKey, urlKey } from './support.ts';
 
-const PRODUCTION_ORIGIN = 'https://webring-daily.mashrafdev.workers.dev';
+const PRODUCTION_ORIGIN = 'https://indieshelf.mashrafdev.workers.dev';
 
 function redirectTarget(html: string): string {
   const meta = html.match(/<meta[^>]+http-equiv=["']refresh["'][^>]*>/i)?.[0] ?? '';
@@ -540,7 +540,7 @@ test.describe('account theme continuity', () => {
     const blog = sharedBlog();
 
     await page.addInitScript(() => {
-      localStorage.setItem('webring-daily-theme', 'dark');
+      localStorage.setItem('indie-shelf-theme', 'dark');
     });
 
     await expectPage(page, accountHomePath(defaultAccount.id));

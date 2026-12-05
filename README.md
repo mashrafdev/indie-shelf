@@ -1,6 +1,6 @@
-# Webring Daily
+# Indie Shelf
 
-A static reading room for personal blogs, backed by a self-hosted [Miniflux](https://miniflux.app/) instance. Feeds are grouped by site, the latest story from each blog is listed on the home page, and every blog has its own page. Content is grouped into named accounts; every account lives under `/a/<account>/`, and `/` redirects to the default account. The interface is available in English and Arabic under each account.
+A static reading room for independent blogs, backed by a self-hosted [Miniflux](https://miniflux.app/) instance. Any site with a feed can be collected — a webring, a blogroll, or a hand-picked list — and each collection lives under `/a/<account>/`. Feeds are grouped by site, the latest story from each blog is listed on the home page, and every blog has its own page. `/` redirects to the default collection. The interface is available in English and Arabic under each collection.
 
 ## Quick start
 

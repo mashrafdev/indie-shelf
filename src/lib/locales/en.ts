@@ -5,7 +5,7 @@
 export const en = {
   'common.untitled': '(untitled)',
 
-  'app.home': 'Webring Daily home',
+  'app.home': 'Indie Shelf home',
   'app.tagline': 'Independent web reader',
   'app.updated': 'Updated {date}',
   'app.blogsToggle': 'Blogs',
@@ -55,7 +55,7 @@ export const en = {
   'home.count.many': '{count} posts',
   'home.count.other': '{count} posts',
 
-  'account.home.title': '{account} · Webring Daily',
+  'account.home.title': '{account} · Indie Shelf',
   'account.home.description':
     'The latest stories from {count} personal blogs in {account}, refreshed twice a day.',
   'account.switchLabel': 'Switch collection. Current: {account}',
@@ -77,19 +77,19 @@ export const en = {
   'blog.empty': 'No items are available for this feed right now.',
   'blog.siteFallbackHost': 'this site',
 
-  'account.blog.title': '{blog} · {account} · Webring Daily',
+  'account.blog.title': '{blog} · {account} · Indie Shelf',
   'account.blog.description.zero':
-    'No posts from {host} in {account}, collected by Webring Daily.',
+    'No posts from {host} in {account}, collected by Indie Shelf.',
   'account.blog.description.one':
-    '{count} post from {host} in {account}, collected by Webring Daily.',
+    '{count} post from {host} in {account}, collected by Indie Shelf.',
   'account.blog.description.two':
-    '{count} posts from {host} in {account}, collected by Webring Daily.',
+    '{count} posts from {host} in {account}, collected by Indie Shelf.',
   'account.blog.description.few':
-    '{count} posts from {host} in {account}, collected by Webring Daily.',
+    '{count} posts from {host} in {account}, collected by Indie Shelf.',
   'account.blog.description.many':
-    '{count} posts from {host} in {account}, collected by Webring Daily.',
+    '{count} posts from {host} in {account}, collected by Indie Shelf.',
   'account.blog.description.other':
-    '{count} posts from {host} in {account}, collected by Webring Daily.',
+    '{count} posts from {host} in {account}, collected by Indie Shelf.',
 
   'footer.note':
     'A daily reading room for the independent web. Posts are stored by a self-hosted Miniflux reader.',

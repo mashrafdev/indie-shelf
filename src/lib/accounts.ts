@@ -18,7 +18,7 @@ interface NamedAccount {
 const ACCOUNT_ID_MAX_LENGTH = 32;
 const ACCOUNT_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const DEFAULT_ACCOUNT_ID = 'default';
-const DEFAULT_ACCOUNT_NAME = 'Webring Daily';
+const DEFAULT_ACCOUNT_NAME = 'Indie Shelf';
 
 /** True for a lowercase slug between 1 and 32 characters. */
 export function isAccountId(value: unknown): value is string {

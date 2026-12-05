@@ -4,7 +4,7 @@ import type { MessageKey } from './en.ts';
 export const ar = {
   'common.untitled': '(بدون عنوان)',
 
-  'app.home': 'الصفحة الرئيسية لـ Webring Daily',
+  'app.home': 'الصفحة الرئيسية لـ Indie Shelf',
   'app.tagline': 'قارئ ويب مستقل',
   'app.updated': 'آخر تحديث {date}',
   'app.blogsToggle': 'المدونات',
@@ -54,7 +54,7 @@ export const ar = {
   'home.count.many': '{count} مقالة',
   'home.count.other': '{count} مقالة',
 
-  'account.home.title': '{account} · Webring Daily',
+  'account.home.title': '{account} · Indie Shelf',
   'account.home.description':
     'أحدث القصص من {count} مدونة شخصية في {account}، تُحدَّث مرتين يوميًا.',
   'account.switchLabel': 'تبديل المجموعة. الحالية: {account}',
@@ -76,19 +76,19 @@ export const ar = {
   'blog.empty': 'لا توجد عناصر متاحة لهذه الخلاصة الآن.',
   'blog.siteFallbackHost': 'هذا الموقع',
 
-  'account.blog.title': '{blog} · {account} · Webring Daily',
+  'account.blog.title': '{blog} · {account} · Indie Shelf',
   'account.blog.description.zero':
-    'لا مقالات من {host} في {account}، جُمعت بواسطة Webring Daily.',
+    'لا مقالات من {host} في {account}، جُمعت بواسطة Indie Shelf.',
   'account.blog.description.one':
-    'مقالة واحدة من {host} في {account}، جُمعت بواسطة Webring Daily.',
+    'مقالة واحدة من {host} في {account}، جُمعت بواسطة Indie Shelf.',
   'account.blog.description.two':
-    'مقالتان من {host} في {account}، جُمعتا بواسطة Webring Daily.',
+    'مقالتان من {host} في {account}، جُمعتا بواسطة Indie Shelf.',
   'account.blog.description.few':
-    '{count} مقالات من {host} في {account}، جُمعت بواسطة Webring Daily.',
+    '{count} مقالات من {host} في {account}، جُمعت بواسطة Indie Shelf.',
   'account.blog.description.many':
-    '{count} مقالة من {host} في {account}، جُمعت بواسطة Webring Daily.',
+    '{count} مقالة من {host} في {account}، جُمعت بواسطة Indie Shelf.',
   'account.blog.description.other':
-    '{count} مقالة من {host} في {account}، جُمعت بواسطة Webring Daily.',
+    '{count} مقالة من {host} في {account}، جُمعت بواسطة Indie Shelf.',
 
   'footer.note':
     'غرفة قراءة يومية للويب المستقل. تُحفظ المقالات بواسطة قارئ Miniflux مستضاف ذاتيًا.',
