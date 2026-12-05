@@ -53,7 +53,7 @@ Useful test variants: `npm run test:e2e:parity`, `npm run test:e2e:red`, `npm ru
 
 ## Deployment
 
-The site is deployed to Cloudflare Workers as static assets. GitHub Actions builds and deploys twice a day and on every push to `main`. Configure `MINIFLUX_SERVER`, `MINIFLUX_ACCOUNTS` (or the single-account `MINIFLUX_TOKEN` fallback), `CLOUDFLARE_API_TOKEN`, and `CLOUDFLARE_ACCOUNT_ID` as repository secrets. See `AGENTS.md` for the full deployment and architecture notes.
+The site is deployed to Cloudflare Workers as static assets. GitHub Actions builds and deploys every six hours and on every push to `main`. Configure `MINIFLUX_SERVER`, `MINIFLUX_ACCOUNTS` (or the single-account `MINIFLUX_TOKEN` fallback), `CLOUDFLARE_API_TOKEN`, and `CLOUDFLARE_ACCOUNT_ID` as repository secrets. See `AGENTS.md` for the full deployment and architecture notes.
 
 ## Documentation
 

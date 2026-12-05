@@ -193,7 +193,7 @@ a language switch to the alternate locale and a collection switcher when two or 
 | `tests/unit/` | `node:test` cases for the pure `src/lib/` helpers, account config, fetch outputs, and snapshot guards. |
 | `tests/e2e/` | Playwright smoke suite for the built static site, including account routes, isolation, switcher, and legacy redirects. |
 | `tests/types/contracts.ts` | Compile-time type assertions for the domain and component prop contracts; covered by `npm run typecheck`. |
-| `.github/workflows/daily.yml` | Scheduled and push-triggered build and Cloudflare deploy; accepts `MINIFLUX_ACCOUNTS` or the single-token fallback. |
+| `.github/workflows/deploy.yml` | Scheduled and push-triggered build and Cloudflare deploy; accepts `MINIFLUX_ACCOUNTS` or the single-token fallback. |
 | `.opencode/skills/phased-work/` | Local project skill for long migrations and features: `scaffold.mjs`/`retire.mjs`, PRD and audit templates, the `LOOP.md` prompt, and the audit tools copied into `audit/tools/`. |
 | `skills-lock.json` | Pins the vendored `modern-web-guidance` agent skill; the skill files under `.agents/` are gitignored. |
 
