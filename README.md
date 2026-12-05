@@ -1,6 +1,6 @@
 # Webring Daily
 
-A static reading room for personal blogs, backed by a self-hosted [Miniflux](https://miniflux.app/) instance. Feeds are grouped by site, the latest story from each blog is listed on the home page, and stored articles open in a same-page reader.
+A static reading room for personal blogs, backed by a self-hosted [Miniflux](https://miniflux.app/) instance. Feeds are grouped by site, the latest story from each blog is listed on the home page, every blog has its own page at `/blog/<id>/`, and stored articles open in a same-page reader.
 
 ## Quick start
 
@@ -27,9 +27,10 @@ npm run dev
 | `npm run build:cached` | Build from the committed snapshot without contacting Miniflux. |
 | `npm run preview` | Serve the built site locally. |
 | `npm run deploy` | Build and deploy to Cloudflare with Wrangler. |
+| `npm run test:unit` | Run the `node:test` unit suite for the pure helpers. |
 | `npm run test:e2e` | Run the Playwright end-to-end suite. |
 
-Useful test variants: `npm run test:e2e:headed`, `npm run test:e2e:ui`, and `npm run test:e2e:report`.
+Useful test variants: `npm run test:e2e:parity`, `npm run test:e2e:red`, `npm run test:e2e:headed`, `npm run test:e2e:ui`, and `npm run test:e2e:report`.
 
 ## Deployment
 
@@ -39,4 +40,4 @@ The site is deployed to Cloudflare Workers as static assets. GitHub Actions buil
 
 - `AGENTS.md` is the source of truth for architecture, behavior, conventions, and verification.
 - Local planning artifacts (`PRD.md`, `audit/`) are gitignored if future phased work needs them.
-- `tests/README.md` describes the end-to-end suite.
+- `tests/README.md` describes the unit and end-to-end suites.

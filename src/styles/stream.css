@@ -64,9 +64,6 @@
   align-items: center;
 }
 
-.latest-view[hidden],
-.blog-view[hidden] { display: none; }
-
 .list {
   display: flex;
   flex-direction: column;

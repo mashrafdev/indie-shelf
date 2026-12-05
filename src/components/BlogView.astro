@@ -21,18 +21,18 @@ const countLabel = `${itemCount} ${itemCount === 1 ? 'item' : 'items'} in this f
   <header class="blog-detail-header">
     <p class="eyebrow"><span aria-hidden="true">//</span> Blog feed</p>
     <h1 id="blog-title" tabindex="-1">{blog.title}</h1>
-    <p class="blog-detail-meta" id="blog-detail-meta">
-      <span id="blog-site-part">
+    <p class="blog-detail-meta">
+      <span>
         Site: <a id="blog-site-link" href={siteUrl}>{hostOf(siteUrl) || 'Visit site'}</a>
       </span>
-      <span id="blog-feed-part">
+      <span>
         Feed: <a class="blog-feed-url" id="blog-feed-link" href={feedUrl}>{feedUrl}</a>
       </span>
     </p>
   </header>
 
   <div class="blog-status-row">
-    <p class="count" id="blog-status" role="status" aria-atomic="true">
+    <p class="count" role="status" aria-atomic="true">
       <span id="blog-status-text">{countLabel}</span>
     </p>
   </div>
@@ -41,6 +41,6 @@ const countLabel = `${itemCount} ${itemCount === 1 ? 'item' : 'items'} in this f
     {rows.map((post) => <PostRow post={post} variant="blog" />)}
   </ul>
   {itemCount === 0 && (
-    <p class="empty-state" id="blog-empty-state">No items are available for this feed right now.</p>
+    <p class="empty-state">No items are available for this feed right now.</p>
   )}
 </section>

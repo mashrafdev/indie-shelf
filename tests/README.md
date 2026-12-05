@@ -4,8 +4,15 @@
 
 - `tests/unit/` runs `node:test` against the plain-JS helpers in `src/lib/`.
 - `tests/e2e/` is the Playwright smoke suite for the built static site. It exercises the same HTML,
-  CSS, and browser modules that production serves, including the `ClientRouter` navigation between
-  the latest view and `/blog/<id>/` pages.
+  CSS, and browser modules that production serves, including `ClientRouter` navigation between the
+  latest view and `/blog/<id>/` pages.
+
+## Unit coverage
+
+- The trimmed `preparePosts` latest-row model, including the absence of the feed `items` array.
+- `prepareBlogItems` mapping, unsafe-link rejection, LCP promotion, and empty blogs.
+- `highlightParts` matching and the text-only fallback.
+- `blogItemsFromData` grouping and duplicate-feed merging.
 
 ## E2E coverage
 
@@ -16,16 +23,16 @@
 - Navigation: sidebar links, server-rendered `aria-current`, no full document reload, title and
   canonical updates, heading focus, browser Back, and the absence of a `?blog=` query.
 - Latest-post search: title/blog matching, counts, empty state, clear button, Escape, `beforematch`,
-  highlights, and image cleanup.
-- Blog directory filtering by name and host, counts, empty state, Escape, and selected-blog
-  stability.
+  `<mark>` highlights, `hidden="until-found"` rows, and image cleanup.
+- Blog directory filtering by name and host, counts, empty state, Escape, selected-blog stability,
+  and the reset that follows a navigation.
 - Compact drawer: popover mode, focus movement, inert background, Escape/close/backdrop dismissal,
   focus return, and resize cleanup.
 - Article reader on the home and blog pages: stored-article loading, sanitization, URL-hash lookup,
-  fallback states, close paths, modifier clicks, and image cleanup.
+  fallback states, close paths, modifier clicks, history behavior, and image cleanup.
 - Theme: system preference, persistence, pre-paint bootstrap, `pageshow`, `storage` events, and
   survival across a `ClientRouter` navigation.
-- No-JavaScript fallback and basic accessibility hooks.
+- No-JavaScript fallback and basic accessibility hooks on both pages.
 
 Tests read `src/data/posts.json` through `tests/e2e/support.js`, so expectations follow the
 committed snapshot.
@@ -39,8 +46,10 @@ npm run test:e2e:parity    # every case not tagged @red
 npm run test:e2e:red       # only cases tagged @red
 ```
 
-A case tagged `@red` belongs to a phase that has not landed yet; the tag is removed once the owning
-phase is complete. Untagged cases are characterization tests and must pass at every phase boundary.
+The migration's phase-1 cases keep their `@red` tag as a frozen record. They all pass now, so
+`test:e2e:red` is a regression check rather than a list of pending work. Do not add a new `@red` tag
+unless a PRD phase owns it. Untagged cases are characterization tests and must pass at every phase
+boundary.
 
 The Playwright config builds with `npm run build:cached`, starts the preview server on port `4399`,
 and reuses an existing server outside CI. Set `E2E_PORT` to use another port.

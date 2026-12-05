@@ -60,12 +60,6 @@
   padding-block: 0.55rem;
 }
 
-.feed-progress {
-  inline-size: 6rem;
-  block-size: 0.35rem;
-  accent-color: var(--link);
-}
-
 @media (max-width: 30em) {
   .blog-detail-meta > span:not([hidden]) {
     border-radius: 0.45rem;

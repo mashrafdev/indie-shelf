@@ -8,17 +8,19 @@ Webring Daily is a fully static Astro site that reads a self-hosted [Miniflux](h
 
 - Feeds are grouped by site hostname, so RSS/Atom/JSON variants and comment feeds for one site become one blog.
 - The home page lists the latest story from each blog, with source avatar, excerpt, and optional thumbnail.
-- Selecting a blog shows its site link, representative feed URL, and the entries Miniflux has stored.
+- Every blog has its own prerendered route, `/blog/<id>/`, listing its site link, representative feed URL, and the entries Miniflux has stored.
 - Selecting a post opens the stored article in a same-page reading sheet, with a link to the original.
+- Astro's `ClientRouter` keeps navigation between the home and blog pages from reloading the document. Theme and drawer behavior stay vanilla; the latest list and article reader are Svelte islands.
 - The interface is English. Blog names, titles, descriptions, and feed content are shown as published and may be in other languages.
 - The site is hosted on Cloudflare Workers as static assets. Production URL: `https://webring-daily.mashrafdev.workers.dev/`.
 
 ## Stack and runtime
 
 - Astro `7.4.13`, `output: 'static'`, no Astro adapter.
+- Svelte 5 through `@astrojs/svelte` `9.1.6`; only stateful UI is an island.
 - Node.js `>=22.23.4`; `.nvmrc` pins `22.23.5`.
-- Plain JavaScript modules. No TypeScript, no client framework, no router, no state library.
-- Playwright for end-to-end tests.
+- Plain JavaScript modules and Svelte 5 runes. No TypeScript, no hand-written client router, no state library.
+- Playwright for end-to-end tests and `node --test` for pure helpers.
 - `sanitize-html` at build time for stored article HTML.
 - Wrangler `4.170.0` for Cloudflare deployment.
 - IBM Plex Mono is served locally from `src/assets/fonts/` through Astro's Fonts API.
@@ -33,8 +35,9 @@ npm run build             # fetch, then static build to dist/
 npm run build:cached      # build from committed snapshot only
 npm run preview           # serve dist/
 npm run deploy            # fetch, build, wrangler deploy
-npm run test:e2e          # Playwright smoke suite (builds cached site + preview)
-npm run test:e2e:red      # only cases tagged @red (the TDD gate)
+npm run test:unit         # node:test unit suite for src/lib helpers
+npm run test:e2e          # full Playwright suite (builds cached site + preview)
+npm run test:e2e:red      # only cases tagged @red (frozen migration cases; all pass)
 npm run test:e2e:parity   # every case not tagged @red
 npm run test:e2e:headed
 npm run test:e2e:ui
@@ -68,52 +71,50 @@ MINIFLUX_TOKEN=your-miniflux-api-token
 
 ## Current state
 
-The refactor of `src/pages/index.astro` into modules is complete. Helpers, CSS, the shared document shell, presentational components, and browser modules are extracted; `index.astro` is a composition file plus the `main.js` import. Phase 6 removed the remaining dead CSS (`.no-js`, `.stream-stamp`) and finalized these docs. The planning and audit artifacts from that work were archived outside the repository and are not part of the working tree.
+The route and island migration is complete. Blogs are prerendered pages instead of a `?blog=` query view, the hand-written browser router and feed loader are gone, and the only hydrated components are `LatestView.svelte` and `ArticleReader.svelte`. `main.js` is now the small entry point for the vanilla theme and drawer modules, re-armed after each `ClientRouter` navigation. The final cleanup pass removed the legacy view shell, feed endpoints, and dead CSS.
 
 | Path | Role |
 |---|---|
-| `src/layouts/BaseLayout.astro` | Document shell: doctype, `<html>`/`<head>`, charset/viewport/text-scale/color-scheme meta, inline theme bootstrap before paint, title, description, canonical, Open Graph tags, Font preload, and the single `../styles/global.css` import. Props: `title`, `description`, `canonical` (final absolute URL string). |
-| `src/pages/index.astro` | Page composition: `buildPageModel`, canonical URL calculation, `<BaseLayout>` wrapping `AppBar`, `BlogSidebar`, `BlogView`, `LatestView`, `SiteFooter`, `BlogItemTemplate`, and `ArticleReader`, plus the processed `<script>` that imports `../scripts/main.js`. |
+| `src/layouts/BaseLayout.astro` | Document shell: doctype, `<html>`/`<head>`, charset/viewport/text-scale/color-scheme meta, inline theme bootstrap before paint, title, description, canonical, Open Graph tags, Font preload, `<ClientRouter />`, and the single `../styles/global.css` import. Props: `title`, `description`, `canonical` (final absolute URL string). |
+| `src/pages/index.astro` | Home route: `buildPageModel`, canonical URL calculation, and `<BaseLayout>` wrapping `AppBar`, `BlogSidebar`, `LatestView` (island), `SiteFooter`, and `ArticleReader` (island), plus the processed `<script>` that imports `../scripts/main.js`. |
+| `src/pages/blog/[id].astro` | Prerendered per-blog route. `getStaticPaths` maps every blog to `{ blog, rows }` using `blogItemsFromData` and `prepareBlogItems`; renders per-blog title, description, canonical, a sidebar with `selectedId`, `BlogView` with server-rendered rows, and the `ArticleReader` island. |
 | `src/components/Icon.astro` | Shared inline SVG set: `book`, `menu`, `sun`, `moon`, `search`, `close`, `arrow-up-right`, `back`. Props: `name`, `class?`, `strokeWidth?` (default `1.7`). |
 | `src/components/SearchField.astro` | Visually hidden label plus `.search-field` wrapper and search input. Props: `id`, `label`, `placeholder`, `controls`, `name?`, `compact?`, `class?`. |
 | `src/components/AppBar.astro` | Brand, updated status, sidebar toggle, theme toggle. Props: `generatedLabel`, `homeHref`. |
-| `src/components/BlogSidebar.astro` | Blog filter, blog list with icons and UTC today badges, close button, legend, no-JS note. Props: `blogs`. |
-| `src/components/PostRow.astro` | One server-rendered latest-post row. Props: `post` (prepared `PostView`). |
-| `src/components/LatestView.astro` | Stream head, search panel, count, clear button, post list, empty state. Props: `posts`. |
-| `src/components/BlogView.astro` | Static blog-detail shell, toolbar, header, status row, list, empty state. No props. |
-| `src/components/BlogItemTemplate.astro` | Hidden `<template>` row used by the browser. No props; keep its row markup in sync with `PostRow.astro`. |
-| `src/components/ArticleReader.astro` | Static article reader `<dialog>` shell. No props. |
+| `src/components/BlogSidebar.astro` | Blog filter, blog list with icons and UTC today badges, close button, legend, no-JS note. Renders `/blog/<id>/` links and `aria-current` from `selectedId`. Props: `blogs`, `selectedId?`. |
+| `src/components/LatestView.svelte` | Home island: stream head, search field, count, clear button, post list with `<mark>` highlights, `hidden="until-found"` rows, empty state, `beforematch` handling, IME handling, and row image cleanup. Mounted with `client:idle`. Props: `posts`. |
+| `src/components/PostRow.svelte` | The single row component. `variant="latest"` includes the source avatar, name, and date; `variant="blog"` shows only the date. Renders server-only on blog pages; use inside the `LatestView` island on the home page. Props: `post`, `variant?`, `hidden?`, `highlight?`. |
+| `src/components/ArticleReader.svelte` | Reader island: modal dialog, delegated row click, `/articles/<id>.json` loading and caching, sanitizing, fallback states, image removal, pointer light-dismiss fallback, and focus return. Mounted with `client:idle` on both pages. |
+| `src/components/BlogView.astro` | Blog header, site/feed links, item count, server-rendered rows, empty state. Props: `blog`, `rows`. |
 | `src/components/SiteFooter.astro` | Footer brand, note, credit. Props: `generatedLabel`. |
 | `src/styles/global.css` | Import entry for the area CSS files, in fixed order: tokens, base, app-bar, sidebar, stream, blog-detail, reader, footer. |
-| `src/styles/tokens.css` | `:root` variables, contrast token overrides, color-scheme meta overrides, `::selection`, `::highlight(search-match)`. |
+| `src/styles/tokens.css` | `:root` variables, contrast token overrides, color-scheme meta overrides, and `::selection`. |
 | `src/styles/base.css` | Reset, `body`, links, form controls, `.visually-hidden`, skip link, focus styles, `.eyebrow`, page shell, `.button*`, `.search-field*`, pointer and forced-colors rules. |
 | `src/styles/app-bar.css` | App bar, brand, actions, status, theme-toggle label visibility, app-bar responsive rules. |
 | `src/styles/sidebar.css` | Sidebar, blog nav/list/link, icons, today badge, empty state, drawer, sidebar toggle/close, drawer motion. |
-| `src/styles/stream.css` | Stream head, filter controls, view visibility, list, rows, avatars, thumbnails, empty state, container/mobile row rules. |
-| `src/styles/blog-detail.css` | Detail toolbar, blog header, meta pills, status row, feed progress. |
+| `src/styles/stream.css` | Stream head, filter controls, list, rows, avatars, thumbnails, `<mark>` styling, empty state, container/mobile row rules. |
+| `src/styles/blog-detail.css` | Detail toolbar, blog header, meta pills, status row. |
 | `src/styles/reader.css` | Reader dialog/panel/header/body/state/footer, mobile and reduced-motion reader rules. |
 | `src/styles/footer.css` | Site footer and footer credit. |
-| `src/lib/blogs.js` | `getBlogEntries(data)`: normalizes the blog directory, merges duplicate site URLs, creates stable IDs, sorts by newest post, and computes UTC today counts. Also exports `createBlogIndex(blogs)`. |
+| `src/lib/blogs.js` | `getBlogEntries(data)` normalizes the blog directory, merges duplicate site URLs, creates stable IDs, sorts by newest post, and computes UTC today counts. `blogItemsFromData(data)` groups stored entries per blog, merges duplicate feeds, deduplicates by URL, and sorts newest first. Also exports `createBlogIndex(blogs)`. |
 | `src/lib/dates.js` | `formatPostDate(iso)` and `formatGeneratedDate(iso)` with UTC formatters. |
 | `src/lib/urls.js` | `safeHttpUrl`, `siteKeyOf`, `hostOf`, `urlKey` URL helpers. |
 | `src/lib/search.js` | `toSearchKey(value)` and `initialOf(value)`. |
-| `src/lib/posts.js` | `findLcpIndex(posts)` and `preparePosts(posts, blogIndex, lcpIndex)`; builds the latest-row view model. |
+| `src/lib/highlight.js` | `highlightParts(text, needle)` splits text into plain and matched parts for `<mark>` rendering. |
+| `src/lib/posts.js` | `findLcpIndex(posts)`, `preparePosts(posts, blogIndex, lcpIndex)` for the explicit latest-row model, and `prepareBlogItems(items, blog)` for blog-page rows. |
 | `src/lib/page.js` | `buildPageModel(data)`: returns `{ posts, blogs, description, generatedLabel }`. |
-| `src/scripts/main.js` | Single browser entry point; imports and initializes the modules in fixed order. |
-| `src/scripts/theme.js` | Theme toggle, `localStorage` override, system preference fallback, `storage` and `pageshow` sync. |
-| `src/scripts/latest-search.js` | Latest-post filter over `#post-list .row`, count, clear button, `beforematch`, highlights, and row image cleanup. |
-| `src/scripts/sidebar.js` | Blog map from the DOM, blog filter, compact popover drawer, selected-blog state, and reveal/close helpers. Exports `initSidebar`, `getBlog`, `setSelectedBlog`, `revealSelectedBlog`, `closeSidebar`. |
-| `src/scripts/blog-browser.js` | Latest/blog view switching, feed loading and caching, URL/history sync, blog-list clicks, and `pageshow`/`popstate` handling. |
-| `src/scripts/article-reader.js` | Reader dialog open/close, stored-article loading, fallback states, image cleanup, and light-dismiss fallback. |
+| `src/scripts/main.js` | Single browser entry point: initializes theme then drawer, runs on load and `astro:page-load`, and is idempotent per body. |
+| `src/scripts/theme.js` | Delegated theme toggle, `localStorage` override, system preference fallback, `storage`/`pageshow` sync. |
+| `src/scripts/sidebar.js` | Blog filter, compact popover drawer, inert background, reveal of the server-rendered selected link, and close-on-swap. |
 | `src/scripts/reader-sanitize.js` | Browser-only allowlist sanitizer and URL checks for stored article HTML. |
-| `src/pages/feeds/[id].json.js` | Prerendered `/feeds/<id>.json` endpoints with a blog's stored entries. |
 | `src/data/posts.json` | Committed Miniflux snapshot; initial render and source for `build:cached`. |
 | `scripts/fetch-feeds.mjs` | Miniflux client, site grouping, icon writing, article sanitizing, entry normalization. |
 | `src/assets/fonts/` | Locally served IBM Plex Mono files registered in `astro.config.mjs`. |
 | `public/_headers` | Cloudflare cache policy copied into `dist/`. |
 | `wrangler.jsonc` | Worker name, compatibility date, static asset directory. |
 | `playwright.config.js` | Builds cached site, starts preview on port `4399`, prefers system Chromium. |
-| `tests/e2e/` | Playwright smoke suite. |
+| `tests/unit/` | `node:test` cases for the pure `src/lib/` helpers. |
+| `tests/e2e/` | Playwright smoke suite for the built static site. |
 | `.github/workflows/daily.yml` | Scheduled and push-triggered build and Cloudflare deploy. |
 
 Generated and gitignored: `public/icons/`, `public/articles/`, `dist/`, `.astro/`, `.wrangler/`, test artifacts. `src/data/posts.json` is the only fetched content committed to git.
@@ -127,27 +128,24 @@ src/
   layouts/BaseLayout.astro
   components/
     AppBar.astro
-    ArticleReader.astro
-    BlogItemTemplate.astro
+    ArticleReader.svelte
     BlogSidebar.astro
     BlogView.astro
     Icon.astro
-    LatestView.astro
-    PostRow.astro
+    LatestView.svelte
+    PostRow.svelte
     SearchField.astro
     SiteFooter.astro
   lib/
     blogs.js
     dates.js
+    highlight.js
     page.js
     posts.js
     search.js
     urls.js
   scripts/
     main.js
-    article-reader.js
-    blog-browser.js
-    latest-search.js
     reader-sanitize.js
     sidebar.js
     theme.js
@@ -161,43 +159,50 @@ src/
     sidebar.css
     stream.css
     tokens.css
-  pages/index.astro   # short composition file
+  pages/
+    index.astro       # home route
+    blog/[id].astro   # prerendered blog routes
 ```
 
 Structure rules:
 
-- `src/pages/index.astro` stays at most 150 lines, with no `<style>` block and no feature JavaScript.
-- Components have one responsibility and stay under ~200 lines.
-- Script modules stay under ~350 lines, CSS files under ~350, helper files under ~150.
+- Page files stay at most 150 lines, with no `<style>` block and no feature JavaScript beyond island directives and the `main.js` import.
+- Components have one responsibility. Astro components stay under ~200 lines; a Svelte island may reach ~350 lines while it owns a single interaction.
+- Script modules stay under ~350 lines, CSS files under ~350, helper files under ~200.
 - Global area-based CSS is intentional: selectors cross component boundaries and client-inserted rows/article HTML must be styled.
-- One browser entry point, `src/scripts/main.js`, with this init order:
-  `initTheme()`, `initLatestSearch()`, `initSidebar()`, `initBlogBrowser()`, `initArticleReader()`.
-- Named exports only. Each browser module exports an `init...()` function. No generic `utils.js`.
-- Do not add dependencies, TypeScript, a client router, or a state library.
+- One browser entry point, `src/scripts/main.js`. It runs `initTheme()` then `initSidebar()` on first load and on `astro:page-load`, guarded by a `WeakSet` of initialized bodies.
+- Blog pages render `PostRow.svelte` without a client directive so rows cost zero JavaScript. Only `LatestView.svelte` and `ArticleReader.svelte` hydrate, both with `client:idle`.
+- Theme and drawer stay vanilla by decision: the toggle is cheap to keep as a delegated document listener, and the drawer's imperative popover/`inert`/focus behavior is a poor island fit.
+- Named exports only. Browser modules export an `init...()` function. No generic `utils.js`.
+- Do not add dependencies, TypeScript, a hand-written client router, or a state library.
 
 ## Data flow
 
 ```text
 src/data/posts.json
         |
-        v
-lib/page.js: buildPageModel(data)
+        +--> lib/page.js: buildPageModel(data)
+        |          |
+        |          +--> posts[] ----------> index.astro -> LatestView.svelte (client:idle) -> PostRow
+        |          +--> blogs[] ----------> BlogSidebar
+        |          +--> description ------> BaseLayout
+        |          +--> generatedLabel ---> AppBar / SiteFooter
         |
-        +--> posts[] ----------> LatestView -> PostRow
-        +--> blogs[] ----------> BlogSidebar
-        +--> description ------> BaseLayout
-        +--> generatedLabel ---> AppBar / SiteFooter
+        +--> lib/blogs.js: blogItemsFromData(data)
+                   |
+                   +--> lib/posts.js: prepareBlogItems(items, blog)
+                              |
+                              +--> blog/[id].astro -> BlogView.astro -> PostRow.svelte (SSR)
+                                                   -> ArticleReader.svelte (client:idle)
 
 Browser:
-main.js
-  +-- theme.js
-  +-- latest-search.js
-  +-- sidebar.js
-  +-- blog-browser.js
-  +-- article-reader.js -> reader-sanitize.js
+main.js -> theme.js
+        -> sidebar.js
+ArticleReader.svelte -> reader-sanitize.js
+                     -> fetch /articles/<id>.json
 ```
 
-The server renders the initial page. Browser modules rely on the DOM contracts (`id`, classes, `data-*`) and the existing JSON endpoints. Do not change the snapshot shape or data-fetching model as part of routine work.
+The server renders every list. There is no feed JSON endpoint and no client-side blog renderer. `ClientRouter` swaps `<body>` while keeping the document and script; `astro:page-load` re-runs the vanilla initializers against the new DOM. Do not change the snapshot shape or data-fetching model as part of routine work.
 
 ## Helper API contracts
 
@@ -211,23 +216,27 @@ The server renders the initial page. Browser modules rely on the DOM contracts (
 | `urlKey(value, base?)` | Absolute URL without the hash; used for article lookup. Browser callers pass `document.baseURI` so relative URLs resolve as before. |
 | `toSearchKey(value)` | NFD-normalizes, strips diacritics, lowercases, collapses whitespace. |
 | `initialOf(value)` | First Unicode code point uppercased, or `'?'`. |
-| `createBlogIndex(blogs)` | `{ byId, idForPost }` using current site/feed URL matching rules. |
+| `createBlogIndex(blogs)` | `{ byId, idForPost }` using site/feed URL matching rules. |
+| `blogItemsFromData(data)` | `Map<blogId, items[]>`: merges feeds for one site, deduplicates by URL, newest first. |
 | `findLcpIndex(posts)` | First image index only when within the first six posts; otherwise `-1`. |
-| `preparePosts(posts, blogIndex, lcpIndex)` | Resolves safe URLs, dates, blog identity, source label/initial/icon, LCP flag. |
+| `preparePosts(posts, blogIndex, lcpIndex)` | Returns an explicit latest-row model: `blogId`, `title`, `postUrl`, `date`, `dateLabel`, `desc`, `imageUrl`, `siteHref`, `sourceName`, `sourceInitial`, `sourceIcon`, `isLcp`. Never spreads the feed's `items` array. |
+| `prepareBlogItems(items, blog)` | Returns blog-row fields (`blogId`, `title`, `postUrl`, `date`, `dateLabel`, `desc`, `imageUrl`, `isLcp`), drops entries whose link is not a safe `http(s)` URL, and applies the same LCP rule. |
+| `highlightParts(text, needle)` | Returns `{ text, match }` parts; literal, case-insensitive matching; one plain part when there is no query or no match. |
 | `buildPageModel(data)` | Returns `{ posts, blogs, description, generatedLabel }`. |
 
 Keep the existing description text and LCP rule unchanged: promote only the first image when it is within the first six posts; all other thumbnails stay `loading="lazy"`.
 
 ## DOM contract
 
-These hooks are the contract between markup and browser modules. Rename or remove them only together with the owning module and its tests.
+These hooks are the contract between markup and browser behavior. Rename or remove them only together with the owning module and its tests.
 
 | Owner | Required hooks |
 |---|---|
 | Theme | `#theme-toggle`, `meta[name="color-scheme"]`, `localStorage['webring-daily-theme']`, `.theme-toggle .label-light`, `.theme-toggle .label-dark` |
-| Latest search | `#q`, `#post-list`, `#count`, `#empty-state`, `#clear-search`, `.row`, `a.title`, `.row-source-name`, `.meta a` |
-| Sidebar | `#blog-sidebar`, `#sidebar-toggle`, `.sidebar-toggle-text`, `#sidebar-close`, `#blog-filter`, `#blog-count`, `#blog-list`, `#blog-list-empty`, `.blog-nav`, `.blog-link[data-blog-id]`, `li[data-blog-key]`, `data-blog-title`, `data-site-url`, `data-feed-url` |
-| Blog view | `#blog-view`, `#latest-view`, `#blog-title`, `#blog-site-part`, `#blog-site-link`, `#blog-feed-part`, `#blog-feed-link`, `#blog-meta-empty`, `#blog-status-text`, `#blog-status-link`, `#feed-progress`, `#blog-items`, `#blog-empty-state`, `#back-to-latest`, `#latest-heading`, `#blog-item-template` |
+| Latest search | `#q`, `#post-list`, `#count`, `#empty-state`, `#clear-search`, `.row`, `a.title`, `.row-source-name`, `.meta a`, `mark` |
+| Sidebar | `#blog-sidebar`, `#sidebar-toggle`, `.sidebar-toggle-text`, `#sidebar-close`, `#blog-filter`, `#blog-count`, `#blog-list`, `#blog-list-empty`, `.blog-nav`, `.blog-link[data-blog-id]`, `.blog-link[aria-current="true"]`, `li[data-blog-key]`, `data-blog-title`, `data-site-url` |
+| Home view | `#latest-view`, `#latest-heading`, `#post-list` |
+| Blog view | `#blog-view`, `#blog-title`, `#blog-site-link`, `#blog-feed-link`, `#blog-status-text`, `#blog-items`, `#back-to-latest`, `.empty-state` |
 | Rows | `.row[data-blog-id]`, `a.title`, `.meta`, `.meta time`, `.desc`, `.thumb`, `.row-source-name`, `.row-avatar`, `.row-avatar-img`, `.row-avatar-initial`, `.row-arrow` |
 | Reader | `#reader`, `#reader-title`, `#reader-meta`, `#reader-body`, `#reader-status`, `#reader-original`, `#reader-close` |
 | Layout | `#main-content`, `#blogs-heading`, `.page`, `.layout`, `.main-content` |
@@ -236,22 +245,21 @@ These hooks are the contract between markup and browser modules. Rename or remov
 
 The site currently guarantees:
 
-- Initial render shows latest view; blog view is hidden.
-- Latest search filters by title and blog name, updates count, toggles clear, updates highlights when supported, and clears on `Escape`.
-- `beforematch` clears search when the browser's find feature reaches a hidden row.
-- Blog filter searches blog names and hosts without changing the selected blog.
+- The initial render is the latest list at `/`. Every blog has a prerendered `/blog/<id>/` page; unknown IDs return 404.
+- The sidebar links to `/blog/<id>/` and the current blog's link is marked `aria-current="true"` in the server HTML.
+- `ClientRouter` navigation from home to a blog keeps the document shell, updates the title and canonical, and focuses the blog heading. Browser Back returns to the latest list.
+- No navigation produces a `?blog=` parameter. The `?blog=` view and `/feeds/<id>.json` endpoints are retired with no redirect shim.
+- Blog items are server-rendered from `src/data/posts.json`; there is no feed loading, caching, or error state in the browser. Blogs without stored items show the empty state.
+- Latest search filters by title and blog name, updates the count, toggles the clear button, and clears on `Escape`.
+- Matches are wrapped in `<mark>`; clearing the query removes them.
+- Non-matching rows stay mounted with `hidden="until-found"` where supported. `beforematch` clears the search when find-in-page reaches a hidden row.
+- Blog filter searches blog names and hosts without changing the selected blog. The filter resets on navigation because the sidebar is re-rendered.
 - On compact screens the sidebar becomes a manual popover drawer with inert background, `Escape`/backdrop close, and focus return.
-- Choosing a blog pushes `?blog=<id>`, shows the blog view, updates the document title, and focuses the blog heading.
-- Back returns to latest, pushes history, and focuses the latest heading.
-- `popstate` and persisted `pageshow` sync the view from the URL.
-- Invalid `?blog=` values are removed with `replaceState`.
-- Blog feed items load from `/feeds/<id>.json`, cache in memory, and show loading, empty, and error states.
-- Article rows open the reader only when the row has a blog ID and a safe URL.
-- Modifier-clicks, middle-clicks, and "open in new tab" go directly to the original post.
-- The reader loads `/articles/<id>.json`, looks up by URL without the hash, and sanitizes HTML before insertion.
-- The reader falls back to summary + original link when the full article is unavailable.
-- Theme follows system preference by default, persists an explicit override, updates the `color-scheme` meta tag, and restores on `pageshow`/`storage`.
-- No-JS users still see latest posts and a static sidebar.
+- Article rows open the reader only when the row has a blog ID and a safe URL. Modifier-clicks, middle-clicks, and "open in new tab" go directly to the original post.
+- The reader loads `/articles/<id>.json`, looks up by URL without the hash, sanitizes HTML before insertion, and falls back to summary + original link when the full article is unavailable.
+- Opening or closing the reader does not push a history entry, and closing returns focus to the triggering row.
+- Theme follows system preference by default, persists an explicit override, updates the `color-scheme` meta tag, and survives a `ClientRouter` navigation. `pageshow` and `storage` keep it in sync.
+- No-JS users still see the latest list, the static sidebar with `/blog/<id>/` links, and full blog pages with a back link.
 - Broken images are removed from rows and reader content.
 
 ## Feed and asset pipeline
@@ -262,13 +270,17 @@ The site currently guarantees:
 - Sites with no stored entries are omitted. Failed feeds are logged; the build stops only if Miniflux returns no entries at all.
 - Descriptions and images come from stored HTML content and enclosures. Images load from original sites and are removed on error.
 - Article bodies are sanitized at build time into `public/articles/<blog-id>.json`, keyed by canonical URL. The reader fetches only the selected blog's file, caches it in memory, and sanitizes again before inserting.
+- Blog pages get their entry lists through `blogItemsFromData` at build time; no per-blog feed file is emitted.
 - Sidebar icons come from Miniflux's cached feed icons and are written to `public/icons/`. Blogs without a usable icon show a letter badge.
 - `src/data/posts.json` is the committed initial snapshot. CI fetches fresh content, deploys the output, and does not commit fetched content back.
 - `build:cached` without a prior fetch still renders, but article bodies and generated icons are unavailable; the reader falls back to summary + original link.
 
 ## Testing requirements
 
-The Playwright suite in `tests/e2e/` covers rendering, search, blog filter, drawer, blog view, reader, theme, no-JS, and accessibility hooks.
+- `tests/unit/` uses `node --test` for pure helper behavior: the trimmed `preparePosts` model, `prepareBlogItems`, `highlightParts`, and `blogItemsFromData`.
+- `tests/e2e/` uses Playwright against the built site and covers routes, navigation, search, blog filter, drawer, reader, theme, no-JS, and accessibility hooks.
+- The migration's phase-1 cases keep their `@red` tag as a frozen record. They all pass now; `npm run test:e2e:red` is a regression check, not a to-do list. Do not add a new `@red` tag without a PRD phase that owns it.
+- `npm run test:e2e:parity` runs every untagged characterization case. Together with the red-tagged cases it makes the full suite.
 
 ### Test-first workflow
 
@@ -287,10 +299,9 @@ test('opens a blog at /blog/<id>/', { tag: '@red' }, async ({ page }) => { ... }
 - `npm run test:e2e:red` must be all-failing before implementation and all-passing after it.
 - Never tag a test `@red` if it already passes; that is a characterization test.
 - A test changes only with a PRD note explaining the contract change. Never bend a test to match code.
-- Run `npm run test:e2e` after every behavior-affecting change and after every completed phase.
-- Also run `npm run build:cached`, `node --check` on changed plain JS, and `git diff --check`.
+- Run `npm run test:unit`, `npm run test:e2e`, `npm run build:cached`, `node --check` on changed plain JS, and `git diff --check` after behavior-affecting work.
 - Do not mark a phase complete while tests fail.
-- The config builds the cached site, starts `astro preview` on `4399` (override with `E2E_PORT`), and reuses an existing server outside CI.
+- The E2E config builds the cached site, starts `astro preview` on `4399` (override with `E2E_PORT`), and reuses an existing server outside CI.
 - It prefers `/usr/bin/chromium`, `/usr/bin/chromium-browser`, or `/usr/bin/google-chrome`; otherwise run `npx playwright install chromium` once.
 - Failures write artifacts to `test-results/` and `playwright-report/`, both gitignored.
 
@@ -309,13 +320,16 @@ test('opens a blog at /blog/<id>/', { tag: '@red' }, async ({ page }) => { ... }
 ## Conventions
 
 - Preserve existing markup, URLs, styling, accessibility behavior, and client-side behavior unless a change is intentional and covered by tests.
-- Add the failing test before the implementation for any behavior change, and keep it in `@red` until the owning phase lands.
+- Add the failing test before the implementation for any behavior change. Tag it `@red` only while a PRD phase owns it.
 - Move CSS rules verbatim when relocating them. Do not restyle while moving.
-- Use area-based global CSS, not scoped component CSS, because client-inserted DOM must be covered.
+- Use area-based global CSS, not scoped component CSS, because server- and client-inserted DOM must be covered.
 - CSS lives in `src/styles/` and is imported once through `global.css`; keep the fixed import order and do not add `<style>` blocks to pages.
-- Keep `PostRow` and `BlogItemTemplate` row classes/data attributes in sync; add a short comment linking them.
+- Use `PostRow.svelte` for every post row. `variant="latest"` shows the source line; `variant="blog"` omits it and shows only the date.
 - `SearchField` renders its own `.visually-hidden` label, so `.controls label` styling is not needed.
 - Keep the inline theme bootstrap in `BaseLayout` before body paint to avoid a flash of the wrong theme.
+- Selection is server-rendered from the URL (`aria-current`), never mirrored in client state.
+- Bind document-level listeners once. Read the current nodes from module state, because `ClientRouter` replaces `<body>`.
+- Keep per-page initialization idempotent. `main.js` marks initialized bodies in a `WeakSet`.
 - Prefer domain-named helpers over a generic utility module.
 - Scope latest-search row queries to `#post-list`.
 - Comments explain non-obvious behavior only; do not restate code.
@@ -324,12 +338,16 @@ test('opens a blog at /blog/<id>/', { tag: '@red' }, async ({ page }) => { ... }
 ## Gotchas
 
 - `public/articles/` and `public/icons/` are generated and gitignored. A cached build without a fetch cannot show stored article bodies or real icons.
-- `PRD.md` and `audit/` are gitignored so `git status --short` stays clean; the completed refactor's artifacts were archived outside the repo and are not in the working tree.
-- Audit scripts write under `audit/` only. `audit:shots` needs a running `astro preview`; `audit:verify --strict` is meaningful only after the blog routes exist.
+- `PRD.md` and `audit/` are gitignored and local to the migration. They are not part of the shipped tree.
+- Audit scripts write under `audit/` only. `audit:shots` needs a running `astro preview`; `audit:verify --strict` expects the prerendered blog routes.
 - The cached snapshot can reference icons that no longer exist in `public/icons/`; a couple of 404s in a cached build are pre-existing data staleness, not a regression.
 - Astro/Vite inlines the `global.css` `@import` chain into one bundled stylesheet; the order in `global.css` is the cascade order.
 - The article sheet is a native modal dialog and must not push a history entry of its own.
 - The mobile drawer is a navigation panel, not a page; it must not push history.
 - Article HTML is sanitized twice: at build time and again in the browser before insertion.
+- `ClientRouter` keeps the document but swaps `<body>`, so module-level references to sidebar/toggle/filter nodes must be refreshed in `initSidebar()`; the document listeners stay bound once.
+- Svelte strips event attributes from SSR output. `PostRow.svelte` builds the avatar and thumbnail `<img>` tags as escaped raw HTML so the inline `onerror="this.remove()"` survives on server-rendered rows.
+- `hidden="until-found"` is feature-detected through `onbeforematch`; browsers without it get a plain hidden attribute.
+- The reader uses `closedby="any"` where supported and a pointerdown/pointerup fallback elsewhere, so text selection dragged onto the backdrop does not dismiss it.
 - Inline `onerror="this.remove()"` is retained for now; CSP hardening is out of scope.
 - Cloudflare serves only static files; the fetch script runs during build and needs no runtime bindings.
