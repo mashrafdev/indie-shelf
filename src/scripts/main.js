@@ -1,6 +1,5 @@
 import { initTheme } from './theme.js';
 import { initSidebar } from './sidebar.js';
-import { initArticleReader } from './article-reader.js';
 
 // The router replaces <body> on each client-side navigation, so the body
 // element doubles as the "already initialized" marker.
@@ -18,7 +17,6 @@ function init() {
 
   initTheme();
   initSidebar();
-  initArticleReader();
 
   // The old router focused the blog heading after choosing a blog. Keep that
   // behavior for ClientRouter navigations without stealing focus on first load.

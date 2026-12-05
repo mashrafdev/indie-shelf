@@ -1,7 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import AppBar from '../components/AppBar.astro';
-import ArticleReader from '../components/ArticleReader.astro';
+import ArticleReader from '../components/ArticleReader.svelte';
 import BlogSidebar from '../components/BlogSidebar.astro';
 import LatestView from '../components/LatestView.svelte';
 import SiteFooter from '../components/SiteFooter.astro';
@@ -33,7 +33,7 @@ const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
     <SiteFooter generatedLabel={generatedLabel} />
   </div>
 
-  <ArticleReader />
+  <ArticleReader client:idle />
 
   <script>
     import '../scripts/main.js';

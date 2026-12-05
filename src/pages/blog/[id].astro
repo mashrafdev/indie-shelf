@@ -1,7 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import AppBar from '../../components/AppBar.astro';
-import ArticleReader from '../../components/ArticleReader.astro';
+import ArticleReader from '../../components/ArticleReader.svelte';
 import BlogSidebar from '../../components/BlogSidebar.astro';
 import BlogView from '../../components/BlogView.astro';
 import SiteFooter from '../../components/SiteFooter.astro';
@@ -61,7 +61,7 @@ const description = `${rows.length} ${rows.length === 1 ? 'post' : 'posts'} from
     <SiteFooter generatedLabel={generatedLabel} />
   </div>
 
-  <ArticleReader />
+  <ArticleReader client:idle />
 
   <script>
     import '../../scripts/main.js';
