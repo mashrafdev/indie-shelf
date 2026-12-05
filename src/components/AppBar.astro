@@ -1,21 +1,25 @@
 ---
 import Icon from './Icon.astro';
+import { localizePath, LOCALE_INFO, t } from '../lib/i18n.ts';
 import type { AppBarProps } from '../lib/types.ts';
 
 interface Props extends AppBarProps {}
 
-const { generatedLabel, homeHref } = Astro.props;
+const { generatedLabel, locale, path } = Astro.props;
+const alternateLocale = locale === 'ar' ? 'en' : 'ar';
+const alternateHref = localizePath(alternateLocale, path);
+const alternateName = LOCALE_INFO[alternateLocale].nativeName;
 ---
 
 <header class="app-bar">
   <div class="app-bar-inner">
-    <a class="brand" href={homeHref} aria-label="Webring Daily home">
+    <a class="brand" href={localizePath(locale, '/')} aria-label={t(locale, 'app.home')}>
       <span class="brand-mark" aria-hidden="true">
         <Icon name="book" strokeWidth={1.6} />
       </span>
       <span class="brand-copy">
         <span class="brand-name">Webring Daily</span>
-        <span class="brand-tag">Independent web reader</span>
+        <span class="brand-tag">{t(locale, 'app.tagline')}</span>
       </span>
     </a>
 
@@ -23,9 +27,19 @@ const { generatedLabel, homeHref } = Astro.props;
       {generatedLabel && (
         <p class="app-status">
           <span class="app-status-dot" aria-hidden="true"></span>
-          Updated {generatedLabel}
+          {t(locale, 'app.updated', { date: generatedLabel })}
         </p>
       )}
+      <a
+        class="button lang-switch"
+        id="lang-switch"
+        href={alternateHref}
+        hreflang={alternateLocale}
+        aria-label={t(locale, 'app.switchTo', { language: alternateName })}
+      >
+        <Icon name="globe" />
+        <span class="lang-switch-text" lang={alternateLocale} aria-hidden="true">{alternateName}</span>
+      </a>
       <button
         class="button sidebar-toggle"
         id="sidebar-toggle"
@@ -34,16 +48,16 @@ const { generatedLabel, homeHref } = Astro.props;
         aria-expanded="false"
       >
         <Icon name="menu" />
-        <span class="sidebar-toggle-text">Blogs</span>
+        <span class="sidebar-toggle-text">{t(locale, 'app.blogsToggle')}</span>
       </button>
       <button class="button theme-toggle" id="theme-toggle" type="button">
         <span class="label-light">
           <Icon name="sun" />
-          <span class="label-text">Use light</span>
+          <span class="label-text">{t(locale, 'app.themeLight')}</span>
         </span>
         <span class="label-dark">
           <Icon name="moon" />
-          <span class="label-text">Use dark</span>
+          <span class="label-text">{t(locale, 'app.themeDark')}</span>
         </span>
       </button>
     </div>

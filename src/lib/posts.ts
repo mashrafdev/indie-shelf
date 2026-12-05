@@ -7,6 +7,7 @@ import type {
   PreparedPost,
 } from './types.ts';
 import { formatPostDate } from './dates.ts';
+import { t, type Locale } from './i18n.ts';
 import { initialOf } from './search.ts';
 import { safeHttpUrl } from './urls.ts';
 
@@ -24,7 +25,8 @@ export function findLcpIndex(
 export function preparePosts(
   posts: FeedSnapshot[] | null | undefined,
   blogIndex: BlogIndex,
-  lcpIndex: number
+  lcpIndex: number,
+  locale: Locale = 'en'
 ): PreparedPost[] {
   return (Array.isArray(posts) ? posts : []).map((post, index) => {
     const siteUrl = safeHttpUrl(post.siteUrl);
@@ -36,7 +38,7 @@ export function preparePosts(
       title: post.title,
       postUrl: safeHttpUrl(post.link, siteUrl) || '#',
       date: post.date,
-      dateLabel: formatPostDate(post.date),
+      dateLabel: formatPostDate(post.date, locale),
       desc: post.desc,
       imageUrl: post.image ? safeHttpUrl(post.image, siteUrl) : '',
       siteHref: siteUrl || '#',
@@ -50,7 +52,8 @@ export function preparePosts(
 
 export function prepareBlogItems(
   items: FeedItem[] | null | undefined,
-  blog: Blog | null | undefined
+  blog: Blog | null | undefined,
+  locale: Locale = 'en'
 ): PreparedBlogItem[] {
   const siteUrl = safeHttpUrl(blog?.siteUrl);
   const rows = (Array.isArray(items) ? items : []).flatMap((item): PreparedBlogItem[] => {
@@ -63,10 +66,10 @@ export function prepareBlogItems(
         title:
           typeof item?.title === 'string' && item.title.trim()
             ? item.title
-            : '(untitled)',
+            : t(locale, 'common.untitled'),
         postUrl,
         date: typeof item?.date === 'string' ? item.date : '',
-        dateLabel: formatPostDate(item?.date),
+        dateLabel: formatPostDate(item?.date, locale),
         desc: typeof item?.desc === 'string' ? item.desc : '',
         imageUrl: item?.image ? safeHttpUrl(item.image, siteUrl) : '',
         isLcp: false,

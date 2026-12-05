@@ -142,9 +142,17 @@ const blogPostRowProps: PostRowProps = {
   highlight: 'Hello',
 };
 
-const appBarProps: AppBarProps = { generatedLabel: pageModel.generatedLabel, homeHref: '/' };
-const sidebarProps: BlogSidebarProps = { blogs: pageModel.blogs, selectedId: blog.id };
-const blogViewProps: BlogViewProps = { blog, rows: [blogRow] };
+const appBarProps: AppBarProps = {
+  generatedLabel: pageModel.generatedLabel,
+  locale: 'en',
+  path: '/',
+};
+const sidebarProps: BlogSidebarProps = {
+  blogs: pageModel.blogs,
+  locale: 'en',
+  selectedId: blog.id,
+};
+const blogViewProps: BlogViewProps = { blog, rows: [blogRow], locale: 'en' };
 const iconProps: IconProps = { name: 'book', strokeWidth: 1.6 };
 const searchFieldProps: SearchFieldProps = {
   id: 'blog-filter',
@@ -153,13 +161,17 @@ const searchFieldProps: SearchFieldProps = {
   controls: 'blog-list',
   compact: true,
 };
-const footerProps: SiteFooterProps = { generatedLabel: pageModel.generatedLabel };
+const footerProps: SiteFooterProps = {
+  generatedLabel: pageModel.generatedLabel,
+  locale: 'en',
+};
 const layoutProps: BaseLayoutProps = {
   title: 'Webring Daily',
   description: pageModel.description,
-  canonical: 'https://webring-daily.example/',
+  locale: 'en',
+  path: '/',
 };
-const latestViewProps: LatestViewProps = { posts: pageModel.posts };
+const latestViewProps: LatestViewProps = { posts: pageModel.posts, locale: 'en' };
 
 expectType<string>(preparedPost.title);
 expectType<string>(preparedPost.postUrl);

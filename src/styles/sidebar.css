@@ -34,7 +34,8 @@
 }
 
 .sidebar-count {
-  margin: 0 0 0 auto;
+  margin-block: 0;
+  margin-inline-start: auto;
   color: var(--muted);
   font-size: 0.65rem;
   white-space: nowrap;
@@ -91,7 +92,10 @@
   inset-block: 0.55rem;
   inset-inline-start: 0;
   inline-size: 3px;
-  border-radius: 0 3px 3px 0;
+  border-start-start-radius: 0;
+  border-start-end-radius: 3px;
+  border-end-end-radius: 3px;
+  border-end-start-radius: 0;
   background: transparent;
   content: '';
 }
@@ -209,8 +213,10 @@
   .js .sidebar { display: none; }
 
   .js .sidebar[popover] {
+    --drawer-shift: -100%;
     position: fixed;
-    inset: 0 auto 0 0;
+    inset-block: 0;
+    inset-inline-start: 0;
     z-index: 40;
     inline-size: min(22rem, 88dvw);
     block-size: 100dvh;
@@ -227,8 +233,10 @@
        behind the drawer; the fallback lock below covers browsers that
        ignore overscroll-behavior on the non-scrolling surfaces. */
     overscroll-behavior: contain;
-    transform: translateX(-100%);
+    transform: translateX(var(--drawer-shift));
   }
+
+  :root[dir='rtl'] .js .sidebar[popover] { --drawer-shift: 100%; }
 
   .js .sidebar[popover]:popover-open {
     display: flex;
@@ -276,7 +284,7 @@ html.drawer-open { overflow: hidden; }
   }
 
   @starting-style {
-    .js .sidebar[popover]:popover-open { transform: translateX(-100%); }
+    .js .sidebar[popover]:popover-open { transform: translateX(var(--drawer-shift)); }
     .js .sidebar[popover]:popover-open::backdrop { opacity: 0; }
   }
 }

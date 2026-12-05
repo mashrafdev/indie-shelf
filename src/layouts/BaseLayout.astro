@@ -1,16 +1,36 @@
 ---
 import { Font } from 'astro:assets';
 import { ClientRouter } from 'astro:transitions';
+import {
+  dirOf,
+  LOCALE_INFO,
+  LOCALES,
+  localizePath,
+  normalizePath,
+  stripLocale,
+  type Locale,
+} from '../lib/i18n.ts';
 import type { BaseLayoutProps } from '../lib/types.ts';
 import '../styles/global.css';
 
 interface Props extends BaseLayoutProps {}
 
-const { title, description, canonical } = Astro.props;
+const { title, description, locale, path } = Astro.props;
+
+const neutralPath = normalizePath(stripLocale(path));
+const absoluteUrl = (value: string): string =>
+  Astro.site ? new URL(value, Astro.site).href : new URL(value, Astro.url).href;
+const canonical = absoluteUrl(localizePath(locale, neutralPath));
+const englishUrl = absoluteUrl(localizePath('en', neutralPath));
+const alternates = LOCALES.map((code) => ({
+  code,
+  href: absoluteUrl(localizePath(code, neutralPath)),
+}));
+const alternateLocale: Locale = locale === 'ar' ? 'en' : 'ar';
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={locale} dir={dirOf(locale)}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -41,11 +61,17 @@ const { title, description, canonical } = Astro.props;
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    {alternates.map((alternate) => (
+      <link rel="alternate" hreflang={alternate.code} href={alternate.href} />
+    ))}
+    <link rel="alternate" hreflang="x-default" href={englishUrl} />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <Font cssVariable="--font-ibm-plex-mono" preload />
+    <meta property="og:locale" content={LOCALE_INFO[locale].ogLocale} />
+    <meta property="og:locale:alternate" content={LOCALE_INFO[alternateLocale].ogLocale} />
+    <Font cssVariable="--font-ibm-plex-mono" preload={locale === 'en'} />
     <ClientRouter />
   </head>
   <body>

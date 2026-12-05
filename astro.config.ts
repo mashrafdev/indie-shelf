@@ -4,6 +4,13 @@ import svelte from '@astrojs/svelte';
 export default defineConfig({
   output: 'static',
   site: 'https://webring-daily.mashrafdev.workers.dev/',
+  i18n: {
+    locales: ['en', 'ar'],
+    defaultLocale: 'en',
+    routing: {
+      prefixDefaultLocale: false,
+    },
+  },
   integrations: [svelte()],
   fonts: [
     {

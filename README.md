@@ -1,6 +1,6 @@
 # Webring Daily
 
-A static reading room for personal blogs, backed by a self-hosted [Miniflux](https://miniflux.app/) instance. Feeds are grouped by site, the latest story from each blog is listed on the home page, every blog has its own page at `/blog/<id>/`, and stored articles open in a same-page reader.
+A static reading room for personal blogs, backed by a self-hosted [Miniflux](https://miniflux.app/) instance. Feeds are grouped by site, the latest story from each blog is listed on the home page, every blog has its own page at `/blog/<id>/`, and stored articles open in a same-page reader. The interface is available in English at `/` and Arabic at `/ar/`.
 
 ## Quick start
 

@@ -1,0 +1,44 @@
+---
+import AppBar from './AppBar.astro';
+import ArticleReader from './ArticleReader.svelte';
+import BlogSidebar from './BlogSidebar.astro';
+import LatestView from './LatestView.svelte';
+import SiteFooter from './SiteFooter.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { t, type Locale } from '../lib/i18n.ts';
+import { buildPageModel } from '../lib/page.ts';
+import type { Snapshot } from '../lib/types.ts';
+
+interface Props {
+  locale: Locale;
+  data: Snapshot;
+}
+
+const { locale, data } = Astro.props;
+const { posts, blogs, description, generatedLabel } = buildPageModel(data, locale);
+const path = '/';
+---
+
+<BaseLayout title={t(locale, 'home.title')} description={description} locale={locale} path={path}>
+  <a class="skip-link" href="#main-content">{t(locale, 'app.skip')}</a>
+
+  <AppBar generatedLabel={generatedLabel} locale={locale} path={path} />
+
+  <div class="page">
+    <div class="layout">
+      <BlogSidebar blogs={blogs} locale={locale} />
+
+      <main class="main-content" id="main-content" tabindex="-1">
+        <LatestView posts={posts} locale={locale} client:idle />
+      </main>
+    </div>
+
+    <SiteFooter generatedLabel={generatedLabel} locale={locale} />
+  </div>
+
+  <ArticleReader locale={locale} client:idle />
+
+  <script>
+    import '../scripts/main.ts';
+  </script>
+</BaseLayout>

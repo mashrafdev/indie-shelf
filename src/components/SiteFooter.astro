@@ -1,20 +1,24 @@
 ---
+import { t } from '../lib/i18n.ts';
 import type { SiteFooterProps } from '../lib/types.ts';
 
 interface Props extends SiteFooterProps {}
 
-const { generatedLabel } = Astro.props;
+const { generatedLabel, locale } = Astro.props;
 ---
 
 <footer class="site-footer">
   <div class="footer-inner">
     <div>
       <p class="footer-brand"><span class="footer-mark" aria-hidden="true">W</span> Webring Daily</p>
-      <p class="footer-note">A daily reading room for the independent web. Posts are stored by a self-hosted Miniflux reader.</p>
+      <p class="footer-note">{t(locale, 'footer.note')}</p>
     </div>
     <p class="footer-credit">
-      {generatedLabel && <>Updated {generatedLabel}. </>}
-      Set in <a href="https://github.com/google/fonts/tree/main/ofl/ibmplexmono">IBM Plex Mono</a>, SIL OFL 1.1.
+      {generatedLabel && <>{t(locale, 'footer.updated', { date: generatedLabel })} </>}
+      {t(locale, 'footer.fontBefore')}<a href="https://github.com/google/fonts/tree/main/ofl/ibmplexmono">IBM Plex Mono</a>{t(
+        locale,
+        'footer.fontAfter'
+      )}
     </p>
   </div>
 </footer>

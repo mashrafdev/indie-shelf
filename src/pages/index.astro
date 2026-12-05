@@ -1,44 +1,7 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
-import AppBar from '../components/AppBar.astro';
-import ArticleReader from '../components/ArticleReader.svelte';
-import BlogSidebar from '../components/BlogSidebar.astro';
-import LatestView from '../components/LatestView.svelte';
-import SiteFooter from '../components/SiteFooter.astro';
+import HomePage from '../components/HomePage.astro';
 import data from '../data/posts.json';
 import { readSnapshot } from '../lib/boundaries.ts';
-import { buildPageModel } from '../lib/page.ts';
-
-const { posts, blogs, description, generatedLabel } = buildPageModel(
-  readSnapshot(data)
-);
-
-const canonicalPath = Astro.url.pathname.endsWith('/')
-  ? Astro.url.pathname
-  : `${Astro.url.pathname}/`;
-const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
 ---
 
-<BaseLayout title="Webring Daily" description={description} canonical={canonical.href}>
-  <a class="skip-link" href="#main-content">Skip to the reading list</a>
-
-  <AppBar generatedLabel={generatedLabel} homeHref={canonicalPath} />
-
-  <div class="page">
-    <div class="layout">
-      <BlogSidebar blogs={blogs} />
-
-      <main class="main-content" id="main-content" tabindex="-1">
-        <LatestView posts={posts} client:idle />
-      </main>
-    </div>
-
-    <SiteFooter generatedLabel={generatedLabel} />
-  </div>
-
-  <ArticleReader client:idle />
-
-  <script>
-    import '../scripts/main.ts';
-  </script>
-</BaseLayout>
+<HomePage locale="en" data={readSnapshot(data)} />

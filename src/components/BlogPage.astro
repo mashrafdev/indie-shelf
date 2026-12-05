@@ -1,0 +1,54 @@
+---
+import AppBar from './AppBar.astro';
+import ArticleReader from './ArticleReader.svelte';
+import BlogSidebar from './BlogSidebar.astro';
+import BlogView from './BlogView.astro';
+import SiteFooter from './SiteFooter.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import data from '../data/posts.json';
+import { readSnapshot } from '../lib/boundaries.ts';
+import { getBlogEntries } from '../lib/blogs.ts';
+import { formatGeneratedDate } from '../lib/dates.ts';
+import { t, tn, type Locale } from '../lib/i18n.ts';
+import type { Blog, BlogRow } from '../lib/types.ts';
+
+interface Props {
+  locale: Locale;
+  blog: Blog;
+  rows: BlogRow[];
+}
+
+const { locale, blog, rows } = Astro.props;
+const snapshot = readSnapshot(data);
+const blogs = getBlogEntries(snapshot);
+const generatedLabel = formatGeneratedDate(snapshot.generatedAt, locale);
+const path = `/blog/${encodeURIComponent(blog.id)}/`;
+const title = t(locale, 'blog.title', { blog: blog.title });
+const description = tn(locale, 'blog.description', rows.length, {
+  host: blog.host || t(locale, 'blog.siteFallbackHost'),
+});
+---
+
+<BaseLayout title={title} description={description} locale={locale} path={path}>
+  <a class="skip-link" href="#main-content">{t(locale, 'app.skip')}</a>
+
+  <AppBar generatedLabel={generatedLabel} locale={locale} path={path} />
+
+  <div class="page">
+    <div class="layout">
+      <BlogSidebar blogs={blogs} locale={locale} selectedId={blog.id} />
+
+      <main class="main-content" id="main-content" tabindex="-1">
+        <BlogView blog={blog} rows={rows} locale={locale} />
+      </main>
+    </div>
+
+    <SiteFooter generatedLabel={generatedLabel} locale={locale} />
+  </div>
+
+  <ArticleReader locale={locale} client:idle />
+
+  <script>
+    import '../scripts/main.ts';
+  </script>
+</BaseLayout>

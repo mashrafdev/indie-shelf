@@ -14,6 +14,7 @@
 - `highlightParts` matching and the text-only fallback.
 - `blogItemsFromData` grouping and duplicate-feed merging.
 - The `readSnapshot`/`readArticleItems` boundary guards and the runtime snapshot contract lock.
+- i18n helpers: locale detection and direction, message interpolation, CLDR plurals, number and date formatting, and path localization.
 
 ## E2E coverage
 
@@ -37,6 +38,9 @@
 - No-JavaScript fallback on wide and compact screens: the static sidebar and working links, the
   hidden compact toggle, and the note that explains the unavailable search and reader. Basic
   accessibility hooks on both pages.
+- Locales: English at `/` and Arabic at `/ar/`, `lang`/`dir`, translated labels, locale-prefixed
+  links, the language switch across a `ClientRouter` navigation, Arabic plural counts, and the RTL
+  drawer opening from the right edge.
 
 Tests read `src/data/posts.json` through `tests/e2e/support.ts`, so expectations follow the
 committed snapshot.

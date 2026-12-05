@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { readArticleItems } from '../lib/boundaries.ts';
+  import { t } from '../lib/i18n.ts';
+  import type { ArticleReaderProps } from '../lib/types.ts';
   import { safeHttpUrl, urlKey } from '../lib/urls.ts';
   import { sanitizeReaderHtml } from '../scripts/reader-sanitize.ts';
 
@@ -8,6 +10,8 @@
     reason: string;
     summary: string;
   }
+
+  let { locale }: ArticleReaderProps = $props();
 
   const articleCache = new Map<string, Promise<Map<string, string> | null>>();
 
@@ -21,7 +25,7 @@
   let bodyEl: HTMLDivElement | undefined = $state();
   let closeButtonEl: HTMLButtonElement | undefined = $state();
 
-  let title = $state('Article');
+  let title = $state('');
   let metaItems = $state<string[]>([]);
   let originalHref = $state('#');
   let status = $state('');
@@ -56,7 +60,7 @@
 
   function showReaderFallback(summary: string, reason: string): void {
     loading = false;
-    status = 'The full article is unavailable here.';
+    status = t(locale, 'reader.unavailableStatus');
     bodyHtml = '';
     fallback = { reason, summary };
   }
@@ -69,10 +73,7 @@
     }
 
     if (!fragment.childNodes.length) {
-      showReaderFallback(
-        '',
-        'Miniflux stored an empty article body for this post. Open the original to keep reading.'
-      );
+      showReaderFallback('', t(locale, 'reader.emptyReason'));
       return;
     }
 
@@ -81,12 +82,12 @@
     bodyHtml = holder.innerHTML;
     fallback = null;
     loading = false;
-    status = 'Full article loaded.';
+    status = t(locale, 'reader.loadedStatus');
   }
 
   function openReader(row: HTMLElement, link: HTMLAnchorElement, original: string): void {
     const blogId = row.dataset.blogId || '';
-    const articleTitle = link.textContent?.trim() || 'Article';
+    const articleTitle = link.textContent?.trim() || t(locale, 'reader.article');
     const site =
       row.querySelector<HTMLElement>('.row-source-name')?.textContent?.trim() ||
       row.querySelector<HTMLElement>('.meta a')?.textContent?.trim() ||
@@ -102,7 +103,7 @@
     title = articleTitle;
     metaItems = [site, date].filter(Boolean);
     originalHref = original;
-    status = 'Loading the full article.';
+    status = t(locale, 'reader.loadingStatus');
     loading = true;
     fallback = null;
     bodyHtml = '';
@@ -111,10 +112,7 @@
     if (bodyEl) bodyEl.scrollTop = 0;
 
     if (!blogId) {
-      showReaderFallback(
-        summary,
-        'This post is not linked to a stored blog feed, so its full text is not available here.'
-      );
+      showReaderFallback(summary, t(locale, 'reader.noBlogReason'));
       return;
     }
 
@@ -122,10 +120,7 @@
       if (token !== requestToken || !dialogEl?.open) return;
       const html = articles?.get(urlKey(original, document.baseURI));
       if (!html) {
-        showReaderFallback(
-          summary,
-          'Miniflux did not store the article body for this post, or it has not been fetched yet. Open the original to keep reading.'
-        );
+        showReaderFallback(summary, t(locale, 'reader.missingReason'));
         return;
       }
       showReaderContent(html, original, articleTitle);
@@ -249,15 +244,15 @@
   <div class="reader-panel">
     <header class="reader-head">
       <div class="reader-heading">
-        <p class="eyebrow"><span aria-hidden="true">//</span> Reading</p>
-        <h2 class="reader-title" id="reader-title">{title}</h2>
-        <p class="reader-meta" id="reader-meta">{#each metaItems as item}<span>{item}</span>{/each}</p>
+        <p class="eyebrow"><span aria-hidden="true">//</span> {t(locale, 'reader.eyebrow')}</p>
+        <h2 class="reader-title" id="reader-title" dir="auto">{title}</h2>
+        <p class="reader-meta" id="reader-meta">{#each metaItems as item}<span dir="auto">{item}</span>{/each}</p>
       </div>
       <button
         class="button button-icon reader-close"
         id="reader-close"
         type="button"
-        aria-label="Close article"
+        aria-label={t(locale, 'reader.close')}
         autofocus
         bind:this={closeButtonEl}
       >
@@ -278,23 +273,24 @@
       class="reader-body"
       id="reader-body"
       tabindex="-1"
+      dir="auto"
       aria-busy={loading ? 'true' : undefined}
       bind:this={bodyEl}
     >
       {#if loading}
-        <p class="reader-state">Loading the full article…</p>
+        <p class="reader-state">{t(locale, 'reader.loading')}</p>
       {:else if fallback}
         <div class="reader-state">
-          <strong>Full text unavailable</strong>
+          <strong>{t(locale, 'reader.unavailableHead')}</strong>
           <p>{fallback.reason}</p>
-          {#if fallback.summary}<p>{fallback.summary}</p>{/if}
+          {#if fallback.summary}<p dir="auto">{fallback.summary}</p>{/if}
         </div>
       {:else}
         {@html bodyHtml}
       {/if}
     </div>
     <footer class="reader-foot">
-      <p class="reader-foot-note">Reading stored feed content</p>
+      <p class="reader-foot-note">{t(locale, 'reader.footNote')}</p>
       <a
         class="button button-primary reader-original"
         id="reader-original"
@@ -302,7 +298,7 @@
         target="_blank"
         rel="noopener noreferrer"
       >
-        Open original article
+        {t(locale, 'reader.openOriginal')}
         <svg
           viewBox="0 0 24 24"
           fill="none"

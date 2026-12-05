@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import PostRow from './PostRow.svelte';
+  import { t, tn } from '../lib/i18n.ts';
   import { toSearchKey } from '../lib/search.ts';
   import type { LatestViewProps } from '../lib/types.ts';
 
-  let { posts }: LatestViewProps = $props();
+  let { posts, locale }: LatestViewProps = $props();
 
   // `hidden="until-found"` is only meaningful in browsers that fire beforematch.
   const supportsUntilFound =
@@ -34,6 +35,7 @@
     entries.map((entry) => !queryKey || entry.key.includes(queryKey))
   );
   const shown = $derived(visible.filter(Boolean).length);
+  const countLabel = $derived(tn(locale, 'home.count', shown));
 
   function hiddenFor(index: number): 'until-found' | '' | undefined {
     if (visible[index]) return undefined;
@@ -96,17 +98,15 @@
 <section class="latest-view" id="latest-view" aria-labelledby="latest-heading">
   <header class="stream-head">
     <div>
-      <p class="eyebrow"><span aria-hidden="true">//</span> The daily edition</p>
-      <h1 id="latest-heading" tabindex="-1">Latest posts</h1>
-      <p class="stream-sub">
-        One story from each corner of the personal web, refreshed twice a day.
-      </p>
+      <p class="eyebrow"><span aria-hidden="true">//</span> {t(locale, 'home.eyebrow')}</p>
+      <h1 id="latest-heading" tabindex="-1">{t(locale, 'home.heading')}</h1>
+      <p class="stream-sub">{t(locale, 'home.sub')}</p>
     </div>
   </header>
 
-  <search class="filter-panel" aria-label="Search posts">
+  <search class="filter-panel" aria-label={t(locale, 'home.searchRegion')}>
     <div class="controls">
-      <label class="visually-hidden" for="q">Search posts by title or blog name</label>
+      <label class="visually-hidden" for="q">{t(locale, 'home.searchLabel')}</label>
       <div class="search-field">
         <svg
           viewBox="0 0 24 24"
@@ -124,7 +124,7 @@
           id="q"
           name="q"
           type="search"
-          placeholder="Search titles and blogs…"
+          placeholder={t(locale, 'home.searchPlaceholder')}
           autocomplete="off"
           autocapitalize="off"
           autocorrect="off"
@@ -139,13 +139,13 @@
         />
       </div>
       <span class="count" id="count" role="status" aria-atomic="true">
-        {shown} {shown === 1 ? 'post' : 'posts'}
+        {countLabel}
       </span>
       <button
         class="button clear-search"
         id="clear-search"
         type="button"
-        aria-label="Clear search"
+        aria-label={t(locale, 'home.clearLabel')}
         hidden={!query.trim()}
         onclick={onClear}
       >
@@ -160,17 +160,17 @@
         >
           <path d="m6 6 12 12M18 6 6 18"></path>
         </svg>
-        <span>Clear</span>
+        <span>{t(locale, 'home.clear')}</span>
       </button>
     </div>
   </search>
 
-  <ul class="list" id="post-list" role="list" aria-label="Latest posts" bind:this={listEl}>
+  <ul class="list" id="post-list" role="list" aria-label={t(locale, 'home.listLabel')} bind:this={listEl}>
     {#each entries as entry, index (index)}
       <PostRow post={entry.post} hidden={hiddenFor(index)} highlight={query.trim()} />
     {/each}
   </ul>
   <p class="empty-state" id="empty-state" hidden={shown !== 0}>
-    No posts match those filters.
+    {t(locale, 'home.empty')}
   </p>
 </section>

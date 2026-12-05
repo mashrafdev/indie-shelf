@@ -1,7 +1,9 @@
+import { formatNumber, localeOf, t, tn } from '../lib/i18n.ts';
 import { toSearchKey } from '../lib/search.ts';
 
-const NUMBER_FMT = new Intl.NumberFormat('en-US');
 const compactQuery = window.matchMedia('(max-width: 64em)');
+
+const currentLocale = () => localeOf(document.documentElement.lang);
 
 const initializedSidebars = new WeakSet<Element>();
 let sidebar: HTMLElement | null = null;
@@ -97,7 +99,7 @@ function syncDrawerMode(): void {
   sidebar.removeAttribute('role');
   sidebar.removeAttribute('aria-modal');
   sidebarToggle.setAttribute('aria-expanded', 'false');
-  setToggleLabel('Blogs');
+  setToggleLabel(t(currentLocale(), 'app.blogsToggle'));
   setPageInert(false);
   document.documentElement.classList.remove('drawer-open');
 }
@@ -124,7 +126,9 @@ function setSidebar(open: boolean, { returnFocus = false } = {}): void {
   }
 
   sidebarToggle.setAttribute('aria-expanded', String(open));
-  setToggleLabel(open ? 'Hide blogs' : 'Blogs');
+  setToggleLabel(
+    t(currentLocale(), open ? 'app.blogsToggleHide' : 'app.blogsToggle')
+  );
   if (!open && returnFocus) sidebarToggle.focus();
 }
 
@@ -223,8 +227,11 @@ export function initSidebar(): void {
     }
 
     const label = query
-      ? `${NUMBER_FMT.format(shown)} of ${NUMBER_FMT.format(blogEntries.length)} blogs`
-      : `${NUMBER_FMT.format(blogEntries.length)} blogs`;
+      ? t(currentLocale(), 'sidebar.countFiltered', {
+          shown: formatNumber(currentLocale(), shown),
+          total: formatNumber(currentLocale(), blogEntries.length),
+        })
+      : tn(currentLocale(), 'sidebar.countBlogs', blogEntries.length);
     if (blogCount.textContent !== label) blogCount.textContent = label;
     blogListEmpty.hidden = shown !== 0;
   }

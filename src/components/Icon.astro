@@ -43,6 +43,13 @@ const { name, class: className, strokeWidth = 1.7 } = Astro.props;
       <path d="M8 7h9v9"></path>
     </>
   )}
+  {name === 'globe' && (
+    <>
+      <circle cx="12" cy="12" r="9"></circle>
+      <path d="M3 12h18"></path>
+      <path d="M12 3c2.4 2.4 3.6 5.4 3.6 9S14.4 18.6 12 21c-2.4-2.4-3.6-5.4-3.6-9S9.6 5.4 12 3Z"></path>
+    </>
+  )}
   {name === 'back' && (
     <>
       <path d="M19 12H5"></path>

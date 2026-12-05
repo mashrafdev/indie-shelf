@@ -6,6 +6,7 @@ declare global {
     __emptyArticle?: boolean;
     __imgError?: boolean;
     __initialColorScheme?: string | null;
+    __i18nMarker?: string;
     __readerXss?: boolean;
     __swapTheme?: string | null;
   }

@@ -20,7 +20,9 @@
   --scrollbar-thumb: light-dark(#b8b2a1, #4a5040);
   --scrollbar-track: light-dark(#ece7da, #171a14);
   --app-bar-height: 3.5rem;
+  --font-ui: var(--font-ibm-plex-mono);
   accent-color: var(--link);
+
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   scrollbar-gutter: stable;
   font-synthesis: none;
@@ -32,6 +34,18 @@
     --muted: light-dark(#1a1a1a, #f0f0f0);
     --faint: light-dark(#333333, #dddddd);
   }
+}
+
+/* Arabic needs a joining-aware font; IBM Plex Mono has no Arabic glyphs. */
+:root[lang='ar'] {
+  --font-ui: 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Geeza Pro', 'Segoe UI',
+    Tahoma, system-ui, sans-serif;
+}
+
+/* Letter-spacing and uppercasing break Arabic joining and add no signal. */
+:root[lang='ar'] :where(.eyebrow, .brand-tag, .sidebar-head h2) {
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 /* The <meta name="color-scheme"> value is the source of truth for the manual override. */

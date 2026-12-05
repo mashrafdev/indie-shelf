@@ -1,6 +1,7 @@
 /* Reading sheet ----------------------------------------------------- */
 
 .reader {
+  --reader-shift: calc(100% + 1rem);
   position: fixed;
   inset-block: 1rem;
   inset-inline: auto 1rem;
@@ -16,7 +17,7 @@
   border-radius: 0.85rem;
   box-shadow: 0 1.5rem 4rem var(--shadow);
   overflow: hidden;
-  transform: translateX(calc(100% + 1rem));
+  transform: translateX(var(--reader-shift));
   transition-property: transform, display, overlay;
   transition-duration: 260ms;
   transition-timing-function: ease;
@@ -42,9 +43,11 @@
 .reader[open]::backdrop { background-color: rgb(0 0 0 / 0.42); }
 
 @starting-style {
-  .reader[open] { transform: translateX(calc(100% + 1rem)); }
+  .reader[open] { transform: translateX(var(--reader-shift)); }
   .reader[open]::backdrop { background-color: transparent; }
 }
+
+:root[dir='rtl'] .reader { --reader-shift: calc(-100% - 1rem); }
 
 .reader:modal { overscroll-behavior: contain; }
 
@@ -237,6 +240,8 @@
 }
 
 .reader-original { gap: 0.45rem; }
+
+:root[dir='rtl'] .reader-original svg { scale: -1 1; }
 
 @media (max-width: 40em) {
   .reader {

@@ -233,15 +233,21 @@ mark {
 }
 
 .row-arrow svg {
+  --arrow-shift: 0.12rem;
   inline-size: 0.9rem;
   block-size: 0.9rem;
   transition: translate 140ms ease;
 }
 
+:root[dir='rtl'] .row-arrow svg {
+  --arrow-shift: -0.12rem;
+  scale: -1 1;
+}
+
 .row:has(a.title:hover) .row-arrow { color: var(--link); }
 
 .row:has(a.title:hover) .row-arrow svg {
-  translate: 0.12rem -0.12rem;
+  translate: var(--arrow-shift) -0.12rem;
 }
 
 .empty-state {

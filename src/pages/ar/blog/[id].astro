@@ -1,0 +1,12 @@
+---
+import BlogPage from '../../../components/BlogPage.astro';
+import { blogStaticPaths, type BlogPageProps } from '../../../lib/blog-pages.ts';
+
+interface Props extends BlogPageProps {}
+
+export const getStaticPaths = () => blogStaticPaths('ar');
+
+const { blog, rows } = Astro.props;
+---
+
+<BlogPage locale="ar" blog={blog} rows={rows} />

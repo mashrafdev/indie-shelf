@@ -99,6 +99,14 @@
   box-shadow: 0 0 0 0.18rem color-mix(in srgb, var(--link) 18%, transparent);
 }
 
+.lang-switch { gap: 0.38rem; padding-inline: 0.62rem; }
+
+.lang-switch svg {
+  flex: 0 0 auto;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
 .theme-toggle .label-light,
 .theme-toggle .label-dark {
   display: none;
@@ -135,4 +143,8 @@
   }
 
   .theme-toggle { padding-inline: 0.65rem; }
+
+  .lang-switch { padding-inline: 0.55rem; }
+
+  .lang-switch .lang-switch-text { display: none; }
 }

@@ -1,9 +1,13 @@
 import type { FeedSnapshot, PageModel, SnapshotInput } from './types.ts';
 import { createBlogIndex, getBlogEntries } from './blogs.ts';
 import { formatGeneratedDate } from './dates.ts';
+import { formatNumber, t, type Locale } from './i18n.ts';
 import { findLcpIndex, preparePosts } from './posts.ts';
 
-export function buildPageModel(data: SnapshotInput | null | undefined): PageModel {
+export function buildPageModel(
+  data: SnapshotInput | null | undefined,
+  locale: Locale = 'en'
+): PageModel {
   const blogs = getBlogEntries(data);
   const blogIndex = createBlogIndex(blogs);
   const feedPosts = data?.posts;
@@ -11,9 +15,11 @@ export function buildPageModel(data: SnapshotInput | null | undefined): PageMode
   const lcpIndex = findLcpIndex(posts);
 
   return {
-    posts: preparePosts(posts, blogIndex, lcpIndex),
+    posts: preparePosts(posts, blogIndex, lcpIndex, locale),
     blogs,
-    description: `A calm reading room for ${blogs.length} personal blogs: the latest stories from the independent web, refreshed twice daily.`,
-    generatedLabel: formatGeneratedDate(data?.generatedAt),
+    description: t(locale, 'home.description', {
+      count: formatNumber(locale, blogs.length),
+    }),
+    generatedLabel: formatGeneratedDate(data?.generatedAt, locale),
   };
 }

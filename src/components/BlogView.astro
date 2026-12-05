@@ -1,35 +1,38 @@
 ---
 import Icon from './Icon.astro';
 import PostRow from './PostRow.svelte';
+import { localizePath, t, tn } from '../lib/i18n.ts';
 import { hostOf, safeHttpUrl } from '../lib/urls.ts';
 import type { BlogViewProps } from '../lib/types.ts';
 
 interface Props extends BlogViewProps {}
 
-const { blog, rows } = Astro.props;
+const { blog, rows, locale } = Astro.props;
 const siteUrl = safeHttpUrl(blog.siteUrl);
 const feedUrl = safeHttpUrl(blog.feedUrl);
 const itemCount = rows.length;
-const countLabel = `${itemCount} ${itemCount === 1 ? 'item' : 'items'} in this feed`;
+const countLabel = tn(locale, 'blog.itemCount', itemCount);
 ---
 
 <section class="blog-view" id="blog-view" aria-labelledby="blog-title">
   <div class="detail-toolbar">
-    <a class="button back-button" id="back-to-latest" href="/">
+    <a class="button back-button" id="back-to-latest" href={localizePath(locale, '/')}>
       <Icon name="back" />
-      All latest posts
+      {t(locale, 'blog.back')}
     </a>
   </div>
 
   <header class="blog-detail-header">
-    <p class="eyebrow"><span aria-hidden="true">//</span> Blog feed</p>
-    <h1 id="blog-title" tabindex="-1">{blog.title}</h1>
+    <p class="eyebrow"><span aria-hidden="true">//</span> {t(locale, 'blog.eyebrow')}</p>
+    <h1 id="blog-title" tabindex="-1" dir="auto">{blog.title}</h1>
     <p class="blog-detail-meta">
       <span>
-        Site: <a id="blog-site-link" href={siteUrl}>{hostOf(siteUrl) || 'Visit site'}</a>
+        {t(locale, 'blog.siteLabel')}
+        <a id="blog-site-link" href={siteUrl}>{hostOf(siteUrl) || t(locale, 'blog.siteFallback')}</a>
       </span>
       <span>
-        Feed: <a class="blog-feed-url" id="blog-feed-link" href={feedUrl}>{feedUrl}</a>
+        {t(locale, 'blog.feedLabel')}
+        <a class="blog-feed-url" id="blog-feed-link" href={feedUrl} dir="ltr">{feedUrl}</a>
       </span>
     </p>
   </header>
@@ -40,10 +43,10 @@ const countLabel = `${itemCount} ${itemCount === 1 ? 'item' : 'items'} in this f
     </p>
   </div>
 
-  <ul class="list" id="blog-items" role="list" aria-label="Feed items">
+  <ul class="list" id="blog-items" role="list" aria-label={t(locale, 'blog.listLabel')}>
     {rows.map((post) => <PostRow post={post} variant="blog" />)}
   </ul>
   {itemCount === 0 && (
-    <p class="empty-state">No items are available for this feed right now.</p>
+    <p class="empty-state">{t(locale, 'blog.empty')}</p>
   )}
 </section>

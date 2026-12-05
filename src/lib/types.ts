@@ -4,6 +4,8 @@
  * code lives here.
  */
 
+import type { Locale } from './i18n.ts';
+
 export interface FeedItem {
   title: string;
   link: string;
@@ -127,21 +129,26 @@ export type IconName =
   | 'search'
   | 'close'
   | 'arrow-up-right'
+  | 'globe'
   | 'back';
 
 export interface AppBarProps {
   generatedLabel: string;
-  homeHref: string;
+  locale: Locale;
+  /** Locale-neutral path for the current page, such as `/blog/example/`. */
+  path: string;
 }
 
 export interface BlogSidebarProps {
   blogs: Blog[];
+  locale: Locale;
   selectedId?: string | null;
 }
 
 export interface BlogViewProps {
   blog: Blog;
   rows: BlogRow[];
+  locale: Locale;
 }
 
 export interface IconProps {
@@ -162,16 +169,24 @@ export interface SearchFieldProps {
 
 export interface SiteFooterProps {
   generatedLabel: string;
+  locale: Locale;
 }
 
 export interface BaseLayoutProps {
   title: string;
   description: string;
-  canonical: string;
+  locale: Locale;
+  /** Locale-neutral path for the current page, such as `/blog/example/`. */
+  path: string;
 }
 
 export interface LatestViewProps {
   posts: PreparedPost[];
+  locale: Locale;
+}
+
+export interface ArticleReaderProps {
+  locale: Locale;
 }
 
 export interface PostRowProps {

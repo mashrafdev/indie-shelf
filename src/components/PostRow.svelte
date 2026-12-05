@@ -30,7 +30,7 @@
   <div class="row-inner">
     <div class="body">
       <h2>
-        <a class="title" href={post.postUrl}>{#each titleParts as part}{#if part.match}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</a>
+        <a class="title" href={post.postUrl} dir="auto">{#each titleParts as part}{#if part.match}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</a>
       </h2>
       {#if showSource}
         <p class="meta">
@@ -41,7 +41,7 @@
               {/if}
               <span class="row-avatar-initial">{post.sourceInitial}</span>
             </span>
-            <span class="row-source-name">{#each sourceParts as part}{#if part.match}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</span>
+            <span class="row-source-name" dir="auto">{#each sourceParts as part}{#if part.match}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</span>
           </a>
           {#if post.dateLabel}
             <span aria-hidden="true">·</span>
@@ -54,7 +54,7 @@
         </p>
       {/if}
       {#if post.desc}
-        <p class="desc">{post.desc}</p>
+        <p class="desc" dir="auto">{post.desc}</p>
       {/if}
     </div>
     {#if post.imageUrl}

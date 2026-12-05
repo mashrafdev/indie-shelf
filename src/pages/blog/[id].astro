@@ -1,79 +1,12 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import AppBar from '../../components/AppBar.astro';
-import ArticleReader from '../../components/ArticleReader.svelte';
-import BlogSidebar from '../../components/BlogSidebar.astro';
-import BlogView from '../../components/BlogView.astro';
-import SiteFooter from '../../components/SiteFooter.astro';
-import type { GetStaticPaths } from 'astro';
-import data from '../../data/posts.json';
-import { readSnapshot } from '../../lib/boundaries.ts';
-import { blogItemsFromData, getBlogEntries } from '../../lib/blogs.ts';
-import { formatGeneratedDate } from '../../lib/dates.ts';
-import { prepareBlogItems } from '../../lib/posts.ts';
-import { initialOf } from '../../lib/search.ts';
-import { safeHttpUrl } from '../../lib/urls.ts';
-import type { Blog, BlogRow } from '../../lib/types.ts';
+import BlogPage from '../../components/BlogPage.astro';
+import { blogStaticPaths, type BlogPageProps } from '../../lib/blog-pages.ts';
 
-interface Props {
-  blog: Blog;
-  rows: BlogRow[];
-}
+interface Props extends BlogPageProps {}
 
-export const getStaticPaths: GetStaticPaths = () => {
-  const snapshot = readSnapshot(data);
-  const blogs = getBlogEntries(snapshot);
-  const itemsByBlog = blogItemsFromData(snapshot);
-
-  return blogs.map((blog) => {
-    const siteUrl = safeHttpUrl(blog.siteUrl);
-    const rows = prepareBlogItems(itemsByBlog.get(blog.id) || [], blog).map((row) => ({
-      ...row,
-      siteHref: siteUrl || '#',
-      sourceName: blog.title,
-      sourceInitial: initialOf(blog.title),
-      sourceIcon: blog.icon,
-    }));
-
-    return {
-      params: { id: blog.id },
-      props: { blog, rows },
-    };
-  });
-}
+export const getStaticPaths = () => blogStaticPaths('en');
 
 const { blog, rows } = Astro.props;
-const snapshot = readSnapshot(data);
-const blogs = getBlogEntries(snapshot);
-const generatedLabel = formatGeneratedDate(snapshot.generatedAt);
-const canonicalPath = `/blog/${encodeURIComponent(blog.id)}/`;
-const canonical = Astro.site ? new URL(canonicalPath, Astro.site) : Astro.url;
-const title = `${blog.title} · Webring Daily`;
-const description = `${rows.length} ${rows.length === 1 ? 'post' : 'posts'} from ${
-  blog.host || 'this site'
-}, collected by Webring Daily.`;
 ---
 
-<BaseLayout title={title} description={description} canonical={canonical.href}>
-  <a class="skip-link" href="#main-content">Skip to the reading list</a>
-
-  <AppBar generatedLabel={generatedLabel} homeHref="/" />
-
-  <div class="page">
-    <div class="layout">
-      <BlogSidebar blogs={blogs} selectedId={blog.id} />
-
-      <main class="main-content" id="main-content" tabindex="-1">
-        <BlogView blog={blog} rows={rows} />
-      </main>
-    </div>
-
-    <SiteFooter generatedLabel={generatedLabel} />
-  </div>
-
-  <ArticleReader client:idle />
-
-  <script>
-    import '../../scripts/main.ts';
-  </script>
-</BaseLayout>
+<BlogPage locale="en" blog={blog} rows={rows} />

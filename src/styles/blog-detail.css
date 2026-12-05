@@ -4,6 +4,8 @@
 
 .back-button { gap: 0.5rem; }
 
+:root[dir='rtl'] .back-button svg { scale: -1 1; }
+
 .blog-detail-header {
   padding-block-end: 1rem;
   border-block-end: 1px solid var(--border);
