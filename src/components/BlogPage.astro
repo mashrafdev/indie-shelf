@@ -5,48 +5,58 @@ import BlogSidebar from './BlogSidebar.astro';
 import BlogView from './BlogView.astro';
 import SiteFooter from './SiteFooter.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import data from '../data/posts.json';
-import { readSnapshot } from '../lib/boundaries.ts';
+import { accountPath } from '../lib/accounts.ts';
 import { getBlogEntries } from '../lib/blogs.ts';
 import { formatGeneratedDate } from '../lib/dates.ts';
-import { t, tn, type Locale } from '../lib/i18n.ts';
-import type { Blog, BlogRow } from '../lib/types.ts';
+import { t, type Locale } from '../lib/i18n.ts';
+import { buildBlogPageMeta } from '../lib/page.ts';
+import type { AccountSummary, Blog, BlogRow, Snapshot } from '../lib/types.ts';
 
 interface Props {
   locale: Locale;
+  account: AccountSummary;
+  accounts: AccountSummary[];
+  data: Snapshot;
   blog: Blog;
   rows: BlogRow[];
 }
 
-const { locale, blog, rows } = Astro.props;
-const snapshot = readSnapshot(data);
-const blogs = getBlogEntries(snapshot);
-const generatedLabel = formatGeneratedDate(snapshot.generatedAt, locale);
-const path = `/blog/${encodeURIComponent(blog.id)}/`;
-const title = t(locale, 'blog.title', { blog: blog.title });
-const description = tn(locale, 'blog.description', rows.length, {
-  host: blog.host || t(locale, 'blog.siteFallbackHost'),
-});
+const { locale, blog, rows, account, accounts, data } = Astro.props;
+const blogs = getBlogEntries(data);
+const generatedLabel = formatGeneratedDate(data.generatedAt, locale);
+const path = accountPath(account.id, `/blog/${encodeURIComponent(blog.id)}/`);
+const { title, description } = buildBlogPageMeta(blog, rows.length, locale, account);
 ---
 
 <BaseLayout title={title} description={description} locale={locale} path={path}>
   <a class="skip-link" href="#main-content">{t(locale, 'app.skip')}</a>
 
-  <AppBar generatedLabel={generatedLabel} locale={locale} path={path} />
+  <AppBar
+    generatedLabel={generatedLabel}
+    locale={locale}
+    path={path}
+    account={account}
+    accounts={accounts}
+  />
 
   <div class="page">
     <div class="layout">
-      <BlogSidebar blogs={blogs} locale={locale} selectedId={blog.id} />
+      <BlogSidebar
+        blogs={blogs}
+        locale={locale}
+        selectedId={blog.id}
+        account={account}
+      />
 
       <main class="main-content" id="main-content" tabindex="-1">
-        <BlogView blog={blog} rows={rows} locale={locale} />
+        <BlogView blog={blog} rows={rows} locale={locale} account={account} />
       </main>
     </div>
 
     <SiteFooter generatedLabel={generatedLabel} locale={locale} />
   </div>
 
-  <ArticleReader locale={locale} client:idle />
+  <ArticleReader locale={locale} account={account} client:idle />
 
   <script>
     import '../scripts/main.ts';

@@ -35,7 +35,7 @@ export interface BlogDirectoryEntry {
   icon: string;
 }
 
-/** Shape written to `src/data/posts.json` by `scripts/fetch-feeds.ts`. */
+/** One account's blog and post snapshot. */
 export interface Snapshot {
   generatedAt: string;
   blogs: BlogDirectoryEntry[];
@@ -50,6 +50,25 @@ export interface SnapshotInput {
   generatedAt?: string;
   blogs?: BlogDirectoryEntry[];
   posts?: FeedSnapshot[];
+}
+
+/** Account metadata shown by the switcher and page titles. */
+export interface AccountSummary {
+  id: string;
+  name: string;
+}
+
+/** One account in the generated `src/data/accounts.json` snapshot. */
+export interface AccountSnapshot extends AccountSummary {
+  blogs: BlogDirectoryEntry[];
+  posts: FeedSnapshot[];
+}
+
+/** Shape written to `src/data/accounts.json` by the fetch and seed scripts. */
+export interface AccountsSnapshot {
+  generatedAt: string;
+  defaultId: string;
+  accounts: AccountSnapshot[];
 }
 
 /** A site after grouping feeds and computing its stable ID and badges. */
@@ -105,6 +124,7 @@ export interface BlogRow extends PreparedBlogItem {
 export type PostRowModel = PreparedPost | BlogRow;
 
 export interface PageModel {
+  title: string;
   posts: PreparedPost[];
   blogs: Blog[];
   description: string;
@@ -130,25 +150,31 @@ export type IconName =
   | 'close'
   | 'arrow-up-right'
   | 'globe'
-  | 'back';
+  | 'back'
+  | 'layers'
+  | 'chevron';
 
 export interface AppBarProps {
   generatedLabel: string;
   locale: Locale;
-  /** Locale-neutral path for the current page, such as `/blog/example/`. */
+  /** Locale-neutral path for the current page, such as `/a/work/blog/example/`. */
   path: string;
+  account: AccountSummary;
+  accounts: AccountSummary[];
 }
 
 export interface BlogSidebarProps {
   blogs: Blog[];
   locale: Locale;
   selectedId?: string | null;
+  account: AccountSummary;
 }
 
 export interface BlogViewProps {
   blog: Blog;
   rows: BlogRow[];
   locale: Locale;
+  account: AccountSummary;
 }
 
 export interface IconProps {
@@ -176,7 +202,7 @@ export interface BaseLayoutProps {
   title: string;
   description: string;
   locale: Locale;
-  /** Locale-neutral path for the current page, such as `/blog/example/`. */
+  /** Locale-neutral path for the current page, such as `/a/work/blog/example/`. */
   path: string;
 }
 
@@ -187,6 +213,7 @@ export interface LatestViewProps {
 
 export interface ArticleReaderProps {
   locale: Locale;
+  account: AccountSummary;
 }
 
 export interface PostRowProps {

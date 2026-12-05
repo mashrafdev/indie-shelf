@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
  * fetch-feeds.ts
- * Reads the feeds and entries stored in a Miniflux instance and writes
- * src/data/posts.json with one blog per site and its latest stored entries.
+ * Reads the feeds and entries stored in one Miniflux instance for every
+ * configured account and writes src/data/accounts.json.
  *
- * Configuration comes from MINIFLUX_SERVER and MINIFLUX_TOKEN, either in the
- * environment or in a local .env file. The Miniflux API token is only used at
- * build time; it is never shipped to the browser.
+ * Configuration comes from MINIFLUX_SERVER and either MINIFLUX_ACCOUNTS (JSON)
+ * or MINIFLUX_TOKEN, in the environment or a local .env file. Each account uses
+ * its own token. Tokens are only used at build time and never shipped to the
+ * browser or printed in logs.
  *
  * Feeds that share a site hostname are merged into one blog. Alternate
  * RSS/Atom/JSON feeds and comment feeds therefore do not create duplicate
@@ -16,14 +17,22 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sanitizeHtml from 'sanitize-html';
+import { parseAccountConfig } from '../src/lib/accounts.ts';
+import type { AccountConfig } from '../src/lib/accounts.ts';
 import { getBlogEntries } from '../src/lib/blogs.ts';
+import type { BlogDirectoryEntry, FeedSnapshot } from '../src/lib/types.ts';
+import {
+  fetchAccountsSequentially,
+  writeAccountOutputs,
+  type AccountArticle,
+  type AccountFetchResult,
+} from './fetch-accounts.ts';
 
 interface MinifluxFeed {
   id: number;
@@ -90,7 +99,8 @@ interface HttpError extends Error {
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ENV_FILE = join(root, '.env');
-const OUT = join(root, 'src', 'data', 'posts.json');
+const DATA_DIR = join(root, 'src', 'data');
+const ACCOUNTS_OUT = join(DATA_DIR, 'accounts.json');
 const ICONS_DIR = join(root, 'public', 'icons');
 const ARTICLES_DIR = join(root, 'public', 'articles');
 
@@ -133,11 +143,12 @@ const NAMED_ENTITIES: Record<string, string> = {
   cent: '\u00a2',
 };
 
-let server = '';
-let token = '';
-
 function isHttpError(error: unknown): error is HttpError {
   return error instanceof Error;
+}
+
+function redactToken(value: string, secret: string): string {
+  return secret ? value.split(secret).join('[redacted]') : value;
 }
 
 function loadEnvFile(file: string): void {
@@ -202,16 +213,18 @@ function retryDelay(error: unknown, attempt: number): number {
 }
 
 async function minifluxGet(
+  serverUrl: string,
+  authToken: string,
   path: string,
   { timeout = TIMEOUT_MS }: { timeout?: number } = {}
 ): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
   try {
-    const response = await fetch(`${server}${path}`, {
+    const response = await fetch(`${serverUrl}${path}`, {
       signal: controller.signal,
       headers: {
-        'X-Auth-Token': token,
+        'X-Auth-Token': authToken,
         accept: 'application/json',
       },
     });
@@ -602,12 +615,16 @@ function writeIconFile(feed: MinifluxFeed, buffer: Buffer, extension: string): s
   return `/icons/${filename}`;
 }
 
-async function fetchIcon(feed: MinifluxFeed): Promise<string> {
+async function fetchIcon(
+  serverUrl: string,
+  authToken: string,
+  feed: MinifluxFeed
+): Promise<string> {
   if (!feed?.id) return '';
 
   try {
     const payload = await withRetry(() =>
-      minifluxGet(`/v1/feeds/${encodeURIComponent(feed.id)}/icon`)
+      minifluxGet(serverUrl, authToken, `/v1/feeds/${encodeURIComponent(feed.id)}/icon`)
     );
     const data = iconDataFromPayload(payload);
     const buffer = decodeIconData(data);
@@ -623,7 +640,7 @@ async function fetchIcon(feed: MinifluxFeed): Promise<string> {
         'ICON FAIL:',
         String(feed.title || feed.feed_url || feed.id).slice(0, 50),
         '|',
-        describeError(error)
+        redactToken(describeError(error), authToken)
       );
     }
     return '';
@@ -677,13 +694,6 @@ function describeError(error: unknown): string {
   const base = status ? `HTTP ${status}` : message;
   const text = cause && !base.includes(cause) ? `${base} (${cause})` : base;
   return text.replace(/\s+/g, ' ').slice(0, 160);
-}
-
-function writeJsonAtomic(file: string, value: unknown): void {
-  mkdirSync(dirname(file), { recursive: true });
-  const tmp = `${file}.tmp`;
-  writeFileSync(tmp, JSON.stringify(value, null, 1));
-  renameSync(tmp, file);
 }
 
 async function pool<T, R>(
@@ -760,21 +770,34 @@ function iconDataFromPayload(payload: unknown): unknown {
   return payload.data;
 }
 
-async function main(): Promise<void> {
-  loadEnvFile(ENV_FILE);
+interface AccountRunStats {
+  feeds: number;
+  sites: number;
+  failedFeeds: number;
+  emptySites: number;
+  withImage: number;
+  articleCount: number;
+  articleBytes: number;
+}
 
-  token = (process.env.MINIFLUX_TOKEN || '').trim();
-  if (!token) {
-    throw new Error('MINIFLUX_TOKEN is not set. Add it to .env or the environment.');
-  }
-  server = normalizeServer(process.env.MINIFLUX_SERVER);
+interface AccountRun extends AccountFetchResult {
+  /** Primary feed for each entry in `blogs`, in the same order. */
+  iconFeeds: MinifluxFeed[];
+  stats: AccountRunStats;
+}
 
-  const payload = await withRetry(() => minifluxGet('/v1/feeds'));
+async function fetchAccount(
+  config: AccountConfig,
+  serverUrl: string
+): Promise<AccountRun> {
+  const payload = await withRetry(() =>
+    minifluxGet(serverUrl, config.token, '/v1/feeds')
+  );
   const feeds = Array.isArray(payload) ? payload.filter(isMinifluxFeed) : [];
   if (!feeds.length) {
-    throw new Error('Miniflux returned no feeds');
+    throw new Error(`Account ${config.id} returned no feeds`);
   }
-  console.log(`feeds in miniflux: ${feeds.length}`);
+  console.log(`account ${config.id}: feeds ${feeds.length}`);
 
   const sites = new Map<string, MinifluxFeed[]>();
   for (const feed of feeds) {
@@ -795,12 +818,14 @@ async function main(): Promise<void> {
     for (const feed of feedsToFetch) tasks.push({ site, feed });
   }
 
-  console.log(`sites: ${sites.size}  feed requests: ${tasks.length}`);
+  console.log(`account ${config.id}: sites ${sites.size}  feed requests ${tasks.length}`);
 
   const results = await pool(tasks, CONCURRENCY, async ({ site, feed }): Promise<FetchResult> => {
     try {
       const entriesPayload = await withRetry(() =>
         minifluxGet(
+          serverUrl,
+          config.token,
           `/v1/feeds/${encodeURIComponent(feed.id)}/entries?limit=${ENTRIES_PER_FEED}&order=published_at&direction=desc`
         )
       );
@@ -811,9 +836,10 @@ async function main(): Promise<void> {
     } catch (error) {
       console.log(
         'FAIL:',
+        config.id,
         String(feed.title || feed.feed_url || feed.id).slice(0, 50),
         '|',
-        describeError(error)
+        redactToken(describeError(error), config.token)
       );
       return { site, feed, entries: [], ok: false };
     }
@@ -849,12 +875,7 @@ async function main(): Promise<void> {
     siteEntries.push({ group, primary: pickPrimaryFeed(group), items });
   }
 
-  rmSync(ICONS_DIR, { recursive: true, force: true });
-  const icons = await pool(siteEntries, ICON_CONCURRENCY, async (entry) =>
-    fetchIcon(entry.primary)
-  );
-
-  const records = siteEntries.map(({ group, primary, items }, index) => {
+  const records = siteEntries.map(({ group, primary, items }) => {
     const siteUrl =
       httpUrl(primary.site_url) ||
       originOf(primary.feed_url) ||
@@ -863,16 +884,10 @@ async function main(): Promise<void> {
     const title = stripMarkup(primary.title) || group.site;
     const feedUrl = primary.feed_url || '';
 
-    return {
-      siteUrl,
-      feedUrl,
-      title,
-      icon: icons[index] || '',
-      items,
-    };
+    return { siteUrl, feedUrl, title, items, feed: primary };
   });
 
-  const posts = records.map(({ siteUrl, feedUrl, title, items }) => {
+  const posts: FeedSnapshot[] = records.map(({ siteUrl, feedUrl, title, items }) => {
     const latest = items[0]!;
     return {
       site: title,
@@ -884,9 +899,9 @@ async function main(): Promise<void> {
       desc: latest.desc,
       image: cleanImage(latest.image),
       // The feed snapshot stays small; full article HTML lives in
-      // public/articles/<blog-id>.json and is fetched only on demand.
-      items: items.map(({ title, link, date, desc, image }) => ({
-        title,
+      // public/articles/<account>/<blog-id>.json and is fetched only on demand.
+      items: items.map(({ title: itemTitle, link, date, desc, image }) => ({
+        title: itemTitle,
         link,
         date,
         desc,
@@ -895,19 +910,20 @@ async function main(): Promise<void> {
     };
   });
 
-  const blogs = records.map(({ siteUrl, feedUrl, title, icon }) => ({
-    title,
-    siteUrl,
-    feedUrl,
-    icon,
+  const blogRecords = records.map(({ siteUrl, feedUrl, title, feed }) => ({
+    blog: { title, siteUrl, feedUrl, icon: '' } satisfies BlogDirectoryEntry,
+    feed,
   }));
+  blogRecords.sort((a, b) =>
+    a.blog.title.localeCompare(b.blog.title, 'en', { sensitivity: 'base' })
+  );
+  const blogs = blogRecords.map(({ blog }) => blog);
+  const iconFeeds = blogRecords.map(({ feed }) => feed);
+  posts.sort(byNewest);
 
   if (!posts.length) {
-    throw new Error('no entries found in Miniflux; refusing to write an empty page');
+    throw new Error(`Account ${config.id} returned no entries`);
   }
-
-  blogs.sort((a, b) => a.title.localeCompare(b.title, 'en', { sensitivity: 'base' }));
-  posts.sort(byNewest);
 
   // Reuse the same stable per-blog IDs as the page so the reader endpoint and
   // the data-blog-id attributes on each row always agree.
@@ -919,12 +935,7 @@ async function main(): Promise<void> {
     }
   }
 
-  // Write to a temporary directory first so a failed fetch cannot leave the
-  // previously deployed article directory half-replaced.
-  const articlesTmpDir = `${ARTICLES_DIR}.tmp`;
-  rmSync(articlesTmpDir, { recursive: true, force: true });
-  mkdirSync(articlesTmpDir, { recursive: true });
-
+  const articles: AccountArticle[] = [];
   let articleCount = 0;
   let articleBytes = 0;
 
@@ -944,32 +955,86 @@ async function main(): Promise<void> {
       articleBytes += item.content.length;
     }
 
-    // No generatedAt here: unchanged blogs keep byte-identical files, so
-    // Wrangler only uploads the assets that actually changed.
-    writeJsonAtomic(join(articlesTmpDir, `${id}.json`), { items });
+    articles.push({ blogId: id, items });
   }
 
-  rmSync(ARTICLES_DIR, { recursive: true, force: true });
-  renameSync(articlesTmpDir, ARTICLES_DIR);
+  return {
+    id: config.id,
+    name: config.name,
+    blogs,
+    posts,
+    articles,
+    iconFeeds,
+    stats: {
+      feeds: feeds.length,
+      sites: sites.size,
+      failedFeeds: results.filter((result) => !result.ok).length,
+      emptySites: groups.size - blogs.length,
+      withImage: posts.filter((post) => post.image).length,
+      articleCount,
+      articleBytes,
+    },
+  };
+}
 
-  const now = new Date().toISOString();
-  writeJsonAtomic(OUT, { generatedAt: now, blogs, posts });
+async function main(): Promise<void> {
+  loadEnvFile(ENV_FILE);
 
-  const failed = results.filter((result) => !result.ok).length;
-  const empty = groups.size - blogs.length;
-  console.log(
-    `blogs: ${blogs.length}  posts: ${posts.length}  icons: ${
-      icons.filter(Boolean).length
-    }  failed feeds: ${failed}  empty sites: ${empty}  with image: ${
-      posts.filter((post) => post.image).length
-    }`
+  const accounts = parseAccountConfig(process.env);
+  const server = normalizeServer(process.env.MINIFLUX_SERVER);
+  const defaultId = accounts[0]?.id;
+  if (!defaultId) {
+    throw new Error('No accounts are configured.');
+  }
+
+  const runs = await fetchAccountsSequentially(accounts, (config) =>
+    fetchAccount(config, server)
   );
+
+  // Icons are shared because feed IDs are unique on one server. Wipe only
+  // after every account fetched, so a failed run keeps the previous icons.
+  rmSync(ICONS_DIR, { recursive: true, force: true });
+  const iconCache = new Map<number, Promise<string>>();
+  const configById = new Map(accounts.map((account) => [account.id, account]));
+
+  for (const run of runs) {
+    const config = configById.get(run.id)!;
+    const icons = await pool(run.iconFeeds, ICON_CONCURRENCY, (feed) => {
+      let pending = iconCache.get(feed.id);
+      if (!pending) {
+        pending = fetchIcon(server, config.token, feed);
+        iconCache.set(feed.id, pending);
+      }
+      return pending;
+    });
+
+    run.blogs.forEach((blog, index) => {
+      blog.icon = icons[index] || '';
+    });
+  }
+
+  const generatedAt = new Date().toISOString();
+  const written = writeAccountOutputs(runs, {
+    defaultId,
+    generatedAt,
+    dataDir: DATA_DIR,
+    articlesDir: ARTICLES_DIR,
+  });
+
+  for (const run of runs) {
+    const iconCount = run.blogs.filter((blog) => blog.icon).length;
+    console.log(
+      `account ${run.id}: blogs ${run.blogs.length}  posts ${run.posts.length}  icons ${iconCount}  failed feeds ${run.stats.failedFeeds}  empty sites ${run.stats.emptySites}  with image ${run.stats.withImage}`
+    );
+    console.log(
+      `account ${run.id}: articles ${run.stats.articleCount}  html ${(run.stats.articleBytes / 1048576).toFixed(1)} MB`
+    );
+  }
+
   console.log(
-    `articles: ${articleCount}  html: ${(articleBytes / 1048576).toFixed(1)} MB  files: ${
-      records.length
-    }`
+    `accounts: ${runs.length}/${accounts.length}  article files: ${written.articleFiles}`
   );
-  console.log('wrote', OUT);
+  console.log('wrote', ACCOUNTS_OUT);
   console.log('wrote', ARTICLES_DIR);
 }
 

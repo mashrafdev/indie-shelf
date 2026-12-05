@@ -1,12 +1,23 @@
 ---
-import BlogPage from '../../components/BlogPage.astro';
-import { blogStaticPaths, type BlogPageProps } from '../../lib/blog-pages.ts';
+import accountsData from '../../data/accounts.json';
+import { readAccounts } from '../../lib/boundaries.ts';
+import { getBlogEntries } from '../../lib/blogs.ts';
 
-interface Props extends BlogPageProps {}
+export const getStaticPaths = () => {
+  const snapshot = readAccounts(accountsData);
+  const account =
+    snapshot.accounts.find((entry) => entry.id === snapshot.defaultId) ??
+    snapshot.accounts[0];
+  if (!account) return [];
 
-export const getStaticPaths = () => blogStaticPaths('en');
+  return getBlogEntries(account).map((blog) => ({
+    params: { id: blog.id },
+    props: {
+      target: `/a/${encodeURIComponent(account.id)}/blog/${encodeURIComponent(blog.id)}/`,
+    },
+  }));
+};
 
-const { blog, rows } = Astro.props;
+const { target } = Astro.props;
+return Astro.redirect(target, 301);
 ---
-
-<BlogPage locale="en" blog={blog} rows={rows} />

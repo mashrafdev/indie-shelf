@@ -38,9 +38,6 @@ export const en = {
   'sidebar.today.many': '{count} posts published today (UTC)',
   'sidebar.today.other': '{count} posts published today (UTC)',
 
-  'home.title': 'Webring Daily',
-  'home.description':
-    'A calm reading room for {count} personal blogs: the latest stories from the independent web, refreshed twice daily.',
   'home.eyebrow': 'The daily edition',
   'home.heading': 'Latest posts',
   'home.sub': 'One story from each corner of the personal web, refreshed twice a day.',
@@ -58,6 +55,13 @@ export const en = {
   'home.count.many': '{count} posts',
   'home.count.other': '{count} posts',
 
+  'account.home.title': '{account} · Webring Daily',
+  'account.home.description':
+    'The latest stories from {count} personal blogs in {account}, refreshed twice a day.',
+  'account.switchLabel': 'Switch collection. Current: {account}',
+  'account.switchEyebrow': 'Collection',
+  'account.menuLabel': 'Choose a collection',
+
   'blog.back': 'All latest posts',
   'blog.eyebrow': 'Blog feed',
   'blog.siteLabel': 'Site:',
@@ -71,14 +75,21 @@ export const en = {
   'blog.itemCount.other': '{count} items in this feed',
   'blog.listLabel': 'Feed items',
   'blog.empty': 'No items are available for this feed right now.',
-  'blog.description.zero': '{count} posts from {host}, collected by Webring Daily.',
-  'blog.description.one': '{count} post from {host}, collected by Webring Daily.',
-  'blog.description.two': '{count} posts from {host}, collected by Webring Daily.',
-  'blog.description.few': '{count} posts from {host}, collected by Webring Daily.',
-  'blog.description.many': '{count} posts from {host}, collected by Webring Daily.',
-  'blog.description.other': '{count} posts from {host}, collected by Webring Daily.',
-  'blog.title': '{blog} · Webring Daily',
   'blog.siteFallbackHost': 'this site',
+
+  'account.blog.title': '{blog} · {account} · Webring Daily',
+  'account.blog.description.zero':
+    'No posts from {host} in {account}, collected by Webring Daily.',
+  'account.blog.description.one':
+    '{count} post from {host} in {account}, collected by Webring Daily.',
+  'account.blog.description.two':
+    '{count} posts from {host} in {account}, collected by Webring Daily.',
+  'account.blog.description.few':
+    '{count} posts from {host} in {account}, collected by Webring Daily.',
+  'account.blog.description.many':
+    '{count} posts from {host} in {account}, collected by Webring Daily.',
+  'account.blog.description.other':
+    '{count} posts from {host} in {account}, collected by Webring Daily.',
 
   'footer.note':
     'A daily reading room for the independent web. Posts are stored by a self-hosted Miniflux reader.',

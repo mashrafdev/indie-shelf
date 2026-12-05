@@ -1,9 +1,19 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig, fontProviders } from 'astro/config';
 import svelte from '@astrojs/svelte';
+
+const accounts = JSON.parse(
+  readFileSync(new URL('./src/data/accounts.json', import.meta.url), 'utf8')
+) as { defaultId: string };
+const defaultAccount = encodeURIComponent(accounts.defaultId);
 
 export default defineConfig({
   output: 'static',
   site: 'https://webring-daily.mashrafdev.workers.dev/',
+  redirects: {
+    '/': `/a/${defaultAccount}/`,
+    '/ar/': `/ar/a/${defaultAccount}/`,
+  },
   i18n: {
     locales: ['en', 'ar'],
     defaultLocale: 'en',

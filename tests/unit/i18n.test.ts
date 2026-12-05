@@ -65,15 +65,23 @@ test('dates follow the requested locale', () => {
   assert.notEqual(arabicDate, 'Dec 1, 2026');
 });
 
-test('page descriptions are localized without changing the English copy', () => {
+test('page descriptions are localized and name the account', () => {
+  const account = { id: 'personal', name: 'Personal' };
+
   assert.equal(
-    buildPageModel({ generatedAt: '2026-12-05T00:00:00.000Z', blogs: [], posts: [] })
-      .description,
-    'A calm reading room for 0 personal blogs: the latest stories from the independent web, refreshed twice daily.'
+    buildPageModel(
+      { generatedAt: '2026-12-05T00:00:00.000Z', blogs: [], posts: [] },
+      'en',
+      account
+    ).description,
+    'The latest stories from 0 personal blogs in Personal, refreshed twice a day.'
   );
   assert.match(
-    buildPageModel({ generatedAt: '2026-12-05T00:00:00.000Z', blogs: [], posts: [] }, 'ar')
-      .description,
-    /غرفة قراءة هادئة/
+    buildPageModel(
+      { generatedAt: '2026-12-05T00:00:00.000Z', blogs: [], posts: [] },
+      'ar',
+      account
+    ).description,
+    /أحدث القصص/
   );
 });

@@ -101,6 +101,94 @@
 
 .lang-switch { gap: 0.38rem; padding-inline: 0.62rem; }
 
+.account-switch { position: relative; }
+
+.account-switch-trigger {
+  gap: 0.5rem;
+  padding-inline: 0.65rem 0.55rem;
+  list-style: none;
+}
+
+.account-switch-trigger::-webkit-details-marker { display: none; }
+
+.account-switch-icon { inline-size: 0.95rem; block-size: 0.95rem; }
+
+.account-switch-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  min-inline-size: 0;
+  line-height: 1.05;
+  text-align: start;
+}
+
+.account-switch-eyebrow {
+  color: var(--muted);
+  font-size: 0.55rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.account-switch-name {
+  max-inline-size: 8.5rem;
+  overflow: hidden;
+  font-size: 0.72rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-switch-chevron {
+  inline-size: 0.8rem;
+  block-size: 0.8rem;
+  transition: transform 140ms ease;
+}
+
+.account-switch[open] .account-switch-chevron { transform: rotate(180deg); }
+
+.account-menu {
+  position: absolute;
+  inset-block-start: calc(100% + 0.4rem);
+  inset-inline-end: 0;
+  z-index: 40;
+  min-inline-size: 13rem;
+  margin: 0;
+  padding: 0.35rem;
+  list-style: none;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  box-shadow: 0 12px 30px var(--shadow);
+}
+
+.account-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.6rem;
+  color: var(--text);
+  border-radius: 0.4rem;
+  font-size: 0.75rem;
+  text-decoration: none;
+}
+
+.account-link:hover {
+  color: var(--link);
+  background: var(--surface);
+}
+
+.account-link[aria-current='true'] {
+  color: var(--accent-text);
+  background: var(--accent-bg);
+}
+
+.account-link-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .lang-switch svg {
   flex: 0 0 auto;
   inline-size: 1rem;
@@ -147,4 +235,15 @@
   .lang-switch { padding-inline: 0.55rem; }
 
   .lang-switch .lang-switch-text { display: none; }
+
+  .account-switch-copy { display: none; }
+
+  .account-switch-trigger { padding-inline: 0.65rem; }
+
+  .account-menu {
+    position: fixed;
+    inset-block-start: calc(var(--app-bar-height) + 0.25rem);
+    inset-inline: 0.5rem;
+    min-inline-size: 0;
+  }
 }

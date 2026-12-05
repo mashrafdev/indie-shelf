@@ -26,6 +26,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MINIFLUX_ACCOUNTS: ${{ secrets.MINIFLUX_ACCOUNTS }}
           MINIFLUX_TOKEN: ${{ secrets.MINIFLUX_TOKEN }}
           MINIFLUX_SERVER: ${{ secrets.MINIFLUX_SERVER }}
         run: |
@@ -33,8 +34,12 @@ jobs:
             echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID under Settings → Secrets and variables → Actions."
             exit 1
           fi
-          if [ -z "$MINIFLUX_TOKEN" ] || [ -z "$MINIFLUX_SERVER" ]; then
-            echo "::error::Add MINIFLUX_TOKEN and MINIFLUX_SERVER under Settings → Secrets and variables → Actions."
+          if [ -z "$MINIFLUX_SERVER" ]; then
+            echo "::error::Add MINIFLUX_SERVER under Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+          if [ -z "$MINIFLUX_ACCOUNTS" ] && [ -z "$MINIFLUX_TOKEN" ]; then
+            echo "::error::Add MINIFLUX_ACCOUNTS (preferred) or the single-account MINIFLUX_TOKEN fallback under Settings → Secrets and variables → Actions."
             exit 1
           fi
 
@@ -50,7 +55,9 @@ jobs:
 
       - name: Build site
         env:
+          MINIFLUX_ACCOUNTS: ${{ secrets.MINIFLUX_ACCOUNTS }}
           MINIFLUX_TOKEN: ${{ secrets.MINIFLUX_TOKEN }}
+          MINIFLUX_ACCOUNT_NAME: ${{ secrets.MINIFLUX_ACCOUNT_NAME }}
           MINIFLUX_SERVER: ${{ secrets.MINIFLUX_SERVER }}
         run: npm run build
 

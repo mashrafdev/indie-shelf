@@ -1,12 +1,12 @@
 import { test, expect } from './fixtures.ts';
 import { getBlogEntries } from '../../src/lib/blogs.ts';
-import { blogUrl, data, gotoBlog, sampleBlogWithItems } from './support.ts';
+import { blogUrl, data, gotoBlog, latestUrl, sampleBlogWithItems } from './support.ts';
 
 const sampleBlogs = (count = 5) => getBlogEntries(data).slice(0, count);
 
 test.describe('blog page', () => {
   test(
-    'serves /blog/<id>/ for a blog in the snapshot',
+    'serves /a/<account>/blog/<id>/ for a blog in the snapshot',
     { tag: '@red' },
     async ({ page }) => {
       for (const blog of sampleBlogs()) {
@@ -63,7 +63,7 @@ test.describe('blog page', () => {
   );
 
   test('returns 404 for an unknown blog id', async ({ request }) => {
-    const response = await request.get('/blog/not-a-real-blog/');
+    const response = await request.get(blogUrl('not-a-real-blog'));
     expect(response.status()).toBe(404);
   });
 
@@ -72,7 +72,7 @@ test.describe('blog page', () => {
     { tag: '@red' },
     async ({ page }) => {
       const blog = sampleBlogWithItems();
-      await page.goto(`/?blog=${encodeURIComponent(blog.id)}`, {
+      await page.goto(`${latestUrl()}?blog=${encodeURIComponent(blog.id)}`, {
         waitUntil: 'domcontentloaded',
       });
 
@@ -93,13 +93,13 @@ test.describe('blog page', () => {
   );
 
   test(
-    'back link points to /',
+    'back link points to the account home',
     { tag: '@red' },
     async ({ page }) => {
       const blog = sampleBlogWithItems();
       await gotoBlog(page, blog.id);
 
-      await expect(page.locator('#back-to-latest')).toHaveAttribute('href', '/');
+      await expect(page.locator('#back-to-latest')).toHaveAttribute('href', latestUrl());
     }
   );
 });

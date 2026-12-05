@@ -56,4 +56,12 @@ const { name, class: className, strokeWidth = 1.7 } = Astro.props;
       <path d="m11 6-6 6 6 6"></path>
     </>
   )}
+  {name === 'layers' && (
+    <>
+      <path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z"></path>
+      <path d="m4 12 8 4.5 8-4.5"></path>
+      <path d="m4 16.5 8 4.5 8-4.5"></path>
+    </>
+  )}
+  {name === 'chevron' && <path d="m6 9 6 6 6-6"></path>}
 </svg>

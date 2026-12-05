@@ -5,28 +5,41 @@ import BlogSidebar from './BlogSidebar.astro';
 import LatestView from './LatestView.svelte';
 import SiteFooter from './SiteFooter.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { accountPath } from '../lib/accounts.ts';
 import { t, type Locale } from '../lib/i18n.ts';
 import { buildPageModel } from '../lib/page.ts';
-import type { Snapshot } from '../lib/types.ts';
+import type { AccountSummary, Snapshot } from '../lib/types.ts';
 
 interface Props {
   locale: Locale;
+  account: AccountSummary;
+  accounts: AccountSummary[];
   data: Snapshot;
 }
 
-const { locale, data } = Astro.props;
-const { posts, blogs, description, generatedLabel } = buildPageModel(data, locale);
-const path = '/';
+const { locale, data, account, accounts } = Astro.props;
+const { title, posts, blogs, description, generatedLabel } = buildPageModel(
+  data,
+  locale,
+  account
+);
+const path = accountPath(account.id);
 ---
 
-<BaseLayout title={t(locale, 'home.title')} description={description} locale={locale} path={path}>
+<BaseLayout title={title} description={description} locale={locale} path={path}>
   <a class="skip-link" href="#main-content">{t(locale, 'app.skip')}</a>
 
-  <AppBar generatedLabel={generatedLabel} locale={locale} path={path} />
+  <AppBar
+    generatedLabel={generatedLabel}
+    locale={locale}
+    path={path}
+    account={account}
+    accounts={accounts}
+  />
 
   <div class="page">
     <div class="layout">
-      <BlogSidebar blogs={blogs} locale={locale} />
+      <BlogSidebar blogs={blogs} locale={locale} account={account} />
 
       <main class="main-content" id="main-content" tabindex="-1">
         <LatestView posts={posts} locale={locale} client:idle />
@@ -36,7 +49,7 @@ const path = '/';
     <SiteFooter generatedLabel={generatedLabel} locale={locale} />
   </div>
 
-  <ArticleReader locale={locale} client:idle />
+  <ArticleReader locale={locale} account={account} client:idle />
 
   <script>
     import '../scripts/main.ts';

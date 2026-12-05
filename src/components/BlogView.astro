@@ -1,22 +1,24 @@
 ---
 import Icon from './Icon.astro';
 import PostRow from './PostRow.svelte';
+import { accountPath } from '../lib/accounts.ts';
 import { localizePath, t, tn } from '../lib/i18n.ts';
 import { hostOf, safeHttpUrl } from '../lib/urls.ts';
 import type { BlogViewProps } from '../lib/types.ts';
 
 interface Props extends BlogViewProps {}
 
-const { blog, rows, locale } = Astro.props;
+const { blog, rows, locale, account } = Astro.props;
 const siteUrl = safeHttpUrl(blog.siteUrl);
 const feedUrl = safeHttpUrl(blog.feedUrl);
+const backHref = localizePath(locale, accountPath(account.id));
 const itemCount = rows.length;
 const countLabel = tn(locale, 'blog.itemCount', itemCount);
 ---
 
 <section class="blog-view" id="blog-view" aria-labelledby="blog-title">
   <div class="detail-toolbar">
-    <a class="button back-button" id="back-to-latest" href={localizePath(locale, '/')}>
+    <a class="button back-button" id="back-to-latest" href={backHref}>
       <Icon name="back" />
       {t(locale, 'blog.back')}
     </a>

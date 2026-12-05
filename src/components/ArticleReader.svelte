@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { articlePath } from '../lib/accounts.ts';
   import { readArticleItems } from '../lib/boundaries.ts';
   import { t } from '../lib/i18n.ts';
   import type { ArticleReaderProps } from '../lib/types.ts';
@@ -11,7 +12,7 @@
     summary: string;
   }
 
-  let { locale }: ArticleReaderProps = $props();
+  let { locale, account }: ArticleReaderProps = $props();
 
   const articleCache = new Map<string, Promise<Map<string, string> | null>>();
 
@@ -37,24 +38,26 @@
   let triggerEl: HTMLElement | null = null;
 
   function loadArticles(blogId: string): Promise<Map<string, string> | null> {
-    const cached = articleCache.get(blogId);
+    const cacheKey = `${account.id}/${blogId}`;
+    const cached = articleCache.get(cacheKey);
     if (cached) return cached;
 
-    const promise = fetch(
-      new URL(`/articles/${encodeURIComponent(blogId)}.json`, document.baseURI),
-      { headers: { accept: 'application/json' } }
-    )
+    const path = articlePath(account.id, blogId);
+
+    const promise = fetch(new URL(path, document.baseURI), {
+      headers: { accept: 'application/json' },
+    })
       .then((response) => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         return response.json();
       })
       .then((data: unknown) => readArticleItems(data))
       .catch(() => {
-        articleCache.delete(blogId);
+        articleCache.delete(cacheKey);
         return null;
       });
 
-    articleCache.set(blogId, promise);
+    articleCache.set(cacheKey, promise);
     return promise;
   }
 

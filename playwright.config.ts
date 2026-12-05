@@ -46,7 +46,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npm run build:cached && npm run preview -- --host 127.0.0.1 --port ${port} --ignore-lock`,
+    command: `npm run seed && npm run build:cached && npm run preview -- --host 127.0.0.1 --port ${port} --ignore-lock`,
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,

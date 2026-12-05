@@ -2,6 +2,7 @@ import { test, expect } from './fixtures.ts';
 import type { Locator, Page } from '@playwright/test';
 import {
   blogUrl,
+  defaultAccountId,
   escapeHtml,
   firstReaderRow,
   gotoBlog,
@@ -345,7 +346,9 @@ test.describe('article reader on a blog page', () => {
       });
 
       const articleRequest = page.waitForRequest((request) =>
-        new URL(request.url()).pathname.endsWith(`/articles/${blog.id}.json`)
+        new URL(request.url()).pathname.endsWith(
+          `/articles/${defaultAccountId}/${blog.id}.json`
+        )
       );
       await row.locator('a.title').click();
 

@@ -1,12 +1,15 @@
 import type {
+  AccountSnapshot,
+  AccountsSnapshot,
   BlogDirectoryEntry,
   FeedItem,
   FeedSnapshot,
   Snapshot,
 } from './types.ts';
+import { isAccountId } from './accounts.ts';
 
 /**
- * Narrowing guards for the untrusted edges of the build: the committed JSON
+ * Narrowing guards for the untrusted edges of the build: the generated JSON
  * snapshot, the fetched article file, and (next to the fetch script) Miniflux.
  * Valid data is returned unchanged; anything malformed is dropped or replaced
  * with the same empty fallbacks the renderers already used.
@@ -67,7 +70,7 @@ function readFeed(value: unknown): FeedSnapshot | null {
   };
 }
 
-/** Read `src/data/posts.json`; a missing or malformed root yields an empty snapshot. */
+/** Read one account snapshot; a missing or malformed root yields empty fallbacks. */
 export function readSnapshot(value: unknown): Snapshot {
   const root = isRecord(value) ? value : {};
   return {
@@ -77,8 +80,47 @@ export function readSnapshot(value: unknown): Snapshot {
   };
 }
 
-/** Read `/articles/<id>.json`; non-string bodies are dropped, not rendered. */
-export function readArticleItems(value: unknown): Map<string, string> {
+/**
+ * Read `src/data/accounts.json`. Malformed accounts are dropped, duplicate IDs
+ * keep the first record, and `defaultId` falls back to the first account when
+ * it is missing or unknown.
+ */
+export function readAccounts(value: unknown): AccountsSnapshot {
+  const root = isRecord(value) ? value : {};
+  const seen = new Set<string>();
+  const accounts: AccountSnapshot[] = [];
+
+  if (Array.isArray(root.accounts)) {
+    for (const candidate of root.accounts) {
+      if (!isRecord(candidate) || !isAccountId(candidate.id)) continue;
+      if (seen.has(candidate.id)) continue;
+      seen.add(candidate.id);
+      accounts.push({
+        id: candidate.id,
+        name: stringOr(candidate.name) || candidate.id,
+        blogs: Array.isArray(candidate.blogs)
+          ? compact(candidate.blogs.map(readBlog))
+          : [],
+        posts: Array.isArray(candidate.posts)
+          ? compact(candidate.posts.map(readFeed))
+          : [],
+      });
+    }
+  }
+
+  const requested = stringOr(root.defaultId);
+  const defaultId = accounts.some((account) => account.id === requested)
+    ? requested
+    : (accounts[0]?.id ?? '');
+
+  return {
+    generatedAt: stringOr(root.generatedAt),
+    defaultId,
+    accounts,
+  };
+}
+
+/** Read `/articles/<id>.json`; non-string bodies are dropped, not rendered. */export function readArticleItems(value: unknown): Map<string, string> {
   const record = isRecord(value) && isRecord(value.items) ? value.items : {};
   const items = new Map<string, string>();
   for (const [key, entry] of Object.entries(record)) {

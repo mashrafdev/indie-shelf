@@ -37,9 +37,6 @@ export const ar = {
   'sidebar.today.many': '{count} مقالة منشورة اليوم (UTC)',
   'sidebar.today.other': '{count} مقالة منشورة اليوم (UTC)',
 
-  'home.title': 'Webring Daily — أحدث المقالات',
-  'home.description':
-    'غرفة قراءة هادئة لـ {count} مدونة شخصية: أحدث القصص من الويب المستقل، تُحدَّث مرتين يوميًا.',
   'home.eyebrow': 'الإصدار اليومي',
   'home.heading': 'أحدث المقالات',
   'home.sub': 'قصة من كل زاوية من الويب الشخصي، تُحدَّث مرتين يوميًا.',
@@ -57,6 +54,13 @@ export const ar = {
   'home.count.many': '{count} مقالة',
   'home.count.other': '{count} مقالة',
 
+  'account.home.title': '{account} · Webring Daily',
+  'account.home.description':
+    'أحدث القصص من {count} مدونة شخصية في {account}، تُحدَّث مرتين يوميًا.',
+  'account.switchLabel': 'تبديل المجموعة. الحالية: {account}',
+  'account.switchEyebrow': 'المجموعة',
+  'account.menuLabel': 'اختر مجموعة',
+
   'blog.back': 'كل أحدث المقالات',
   'blog.eyebrow': 'خلاصة المدونة',
   'blog.siteLabel': 'الموقع:',
@@ -70,14 +74,21 @@ export const ar = {
   'blog.itemCount.other': '{count} عنصر في هذه الخلاصة',
   'blog.listLabel': 'عناصر الخلاصة',
   'blog.empty': 'لا توجد عناصر متاحة لهذه الخلاصة الآن.',
-  'blog.description.zero': 'لا مقالات من {host}، جُمعت بواسطة Webring Daily.',
-  'blog.description.one': 'مقالة واحدة من {host}، جُمعت بواسطة Webring Daily.',
-  'blog.description.two': 'مقالتان من {host}، جُمعتا بواسطة Webring Daily.',
-  'blog.description.few': '{count} مقالات من {host}، جُمعت بواسطة Webring Daily.',
-  'blog.description.many': '{count} مقالة من {host}، جُمعت بواسطة Webring Daily.',
-  'blog.description.other': '{count} مقالة من {host}، جُمعت بواسطة Webring Daily.',
-  'blog.title': '{blog} · Webring Daily',
   'blog.siteFallbackHost': 'هذا الموقع',
+
+  'account.blog.title': '{blog} · {account} · Webring Daily',
+  'account.blog.description.zero':
+    'لا مقالات من {host} في {account}، جُمعت بواسطة Webring Daily.',
+  'account.blog.description.one':
+    'مقالة واحدة من {host} في {account}، جُمعت بواسطة Webring Daily.',
+  'account.blog.description.two':
+    'مقالتان من {host} في {account}، جُمعتا بواسطة Webring Daily.',
+  'account.blog.description.few':
+    '{count} مقالات من {host} في {account}، جُمعت بواسطة Webring Daily.',
+  'account.blog.description.many':
+    '{count} مقالة من {host} في {account}، جُمعت بواسطة Webring Daily.',
+  'account.blog.description.other':
+    '{count} مقالة من {host} في {account}، جُمعت بواسطة Webring Daily.',
 
   'footer.note':
     'غرفة قراءة يومية للويب المستقل. تُحفظ المقالات بواسطة قارئ Miniflux مستضاف ذاتيًا.',

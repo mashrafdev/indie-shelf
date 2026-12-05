@@ -43,7 +43,7 @@
 }
 
 /* Letter-spacing and uppercasing break Arabic joining and add no signal. */
-:root[lang='ar'] :where(.eyebrow, .brand-tag, .sidebar-head h2) {
+:root[lang='ar'] :where(.eyebrow, .brand-tag, .sidebar-head h2, .account-switch-eyebrow) {
   letter-spacing: normal;
   text-transform: none;
 }

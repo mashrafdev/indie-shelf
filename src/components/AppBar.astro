@@ -1,11 +1,13 @@
 ---
 import Icon from './Icon.astro';
+import { accountPath } from '../lib/accounts.ts';
 import { localizePath, LOCALE_INFO, t } from '../lib/i18n.ts';
 import type { AppBarProps } from '../lib/types.ts';
 
 interface Props extends AppBarProps {}
 
-const { generatedLabel, locale, path } = Astro.props;
+const { generatedLabel, locale, path, account, accounts } = Astro.props;
+const homeHref = localizePath(locale, accountPath(account.id));
 const alternateLocale = locale === 'ar' ? 'en' : 'ar';
 const alternateHref = localizePath(alternateLocale, path);
 const alternateName = LOCALE_INFO[alternateLocale].nativeName;
@@ -13,7 +15,7 @@ const alternateName = LOCALE_INFO[alternateLocale].nativeName;
 
 <header class="app-bar">
   <div class="app-bar-inner">
-    <a class="brand" href={localizePath(locale, '/')} aria-label={t(locale, 'app.home')}>
+    <a class="brand" href={homeHref} aria-label={t(locale, 'app.home')}>
       <span class="brand-mark" aria-hidden="true">
         <Icon name="book" strokeWidth={1.6} />
       </span>
@@ -29,6 +31,35 @@ const alternateName = LOCALE_INFO[alternateLocale].nativeName;
           <span class="app-status-dot" aria-hidden="true"></span>
           {t(locale, 'app.updated', { date: generatedLabel })}
         </p>
+      )}
+      {accounts.length > 1 && (
+        <details class="account-switch" id="account-switch">
+          <summary
+            class="button account-switch-trigger"
+            aria-label={t(locale, 'account.switchLabel', { account: account.name })}
+          >
+            <Icon name="layers" class="account-switch-icon" />
+            <span class="account-switch-copy">
+              <span class="account-switch-eyebrow">{t(locale, 'account.switchEyebrow')}</span>
+              <span class="account-switch-name" dir="auto">{account.name}</span>
+            </span>
+            <Icon name="chevron" class="account-switch-chevron" />
+          </summary>
+          <ul class="account-menu" id="account-menu" aria-label={t(locale, 'account.menuLabel')}>
+            {accounts.map((entry) => (
+              <li>
+                <a
+                  class="account-link"
+                  href={localizePath(locale, accountPath(entry.id))}
+                  data-account-id={entry.id}
+                  aria-current={entry.id === account.id ? 'true' : undefined}
+                >
+                  <span class="account-link-name" dir="auto">{entry.name}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
       <a
         class="button lang-switch"

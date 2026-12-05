@@ -4,8 +4,8 @@
 
 - `tests/unit/` runs `node:test` against the TypeScript helpers in `src/lib/`.
 - `tests/e2e/` is the Playwright smoke suite for the built static site. It exercises the same HTML,
-  CSS, and browser modules that production serves, including `ClientRouter` navigation between the
-  latest view and `/blog/<id>/` pages.
+  CSS, and browser modules that production serves, including `ClientRouter` navigation between an
+  account home and its `/a/<account>/blog/<id>/` pages.
 
 ## Unit coverage
 
@@ -13,15 +13,21 @@
 - `prepareBlogItems` mapping, unsafe-link rejection, LCP promotion, and empty blogs.
 - `highlightParts` matching and the text-only fallback.
 - `blogItemsFromData` grouping and duplicate-feed merging.
-- The `readSnapshot`/`readArticleItems` boundary guards and the runtime snapshot contract lock.
+- Account config parsing, account/blog/article path builders, sequential fetch policy, output writing,
+  and the accounts snapshot guard.
+- The `readSnapshot`/`readArticleItems` boundary guards and the default-account snapshot contract lock.
 - i18n helpers: locale detection and direction, message interpolation, CLDR plurals, number and date formatting, and path localization.
 
 ## E2E coverage
 
 - Initial latest-view render, snapshot counts, canonical metadata, and LCP thumbnail behavior.
-- Blog routes: a prerendered `/blog/<id>/` page per blog, per-blog title/description/canonical,
-  server-rendered items, the back link, unknown-ID 404s, and the retired `?blog=` and
-  `/feeds/<id>.json` surfaces.
+- Account homes and blog routes: `/a/<account>/` and `/a/<account>/blog/<id>/` in both locales,
+  per-account title/description/canonical, server-rendered items, the back link, unknown-ID 404s,
+  and the retired `?blog=` and `/feeds/<id>.json` surfaces.
+- The collection switcher: account list, current marker, bypass-free links, keyboard and dismiss
+  gestures, RTL placement, theme continuity, and no-JS operation.
+- URL contract: `/` and `/ar/` redirect to the default account, legacy `/blog/<id>/` links redirect,
+  and no account content is served at an unprefixed URL.
 - Navigation: sidebar links, server-rendered `aria-current`, no full document reload, title and
   canonical updates, heading focus, browser Back, and the absence of a `?blog=` query.
 - Latest-post search: title/blog matching, counts, empty state, clear button, Escape, `beforematch`,
@@ -38,12 +44,13 @@
 - No-JavaScript fallback on wide and compact screens: the static sidebar and working links, the
   hidden compact toggle, and the note that explains the unavailable search and reader. Basic
   accessibility hooks on both pages.
-- Locales: English at `/` and Arabic at `/ar/`, `lang`/`dir`, translated labels, locale-prefixed
-  links, the language switch across a `ClientRouter` navigation, Arabic plural counts, and the RTL
-  drawer opening from the right edge.
+- Locales: English at `/a/<account>/`, Arabic at `/ar/a/<account>/`, `lang`/`dir`, translated labels,
+  locale-prefixed links, the language switch across a `ClientRouter` navigation, Arabic plural counts,
+  and the RTL drawer opening from the right edge.
 
-Tests read `src/data/posts.json` through `tests/e2e/support.ts`, so expectations follow the
-committed snapshot.
+Tests read the generated `src/data/accounts.json` through `tests/e2e/support.ts`. `npm run test:unit`
+and every E2E entry point run `npm run seed` first, so expectations follow the deterministic demo
+`personal`/`work` fixture rather than a locally fetched snapshot.
 
 ## Run
 

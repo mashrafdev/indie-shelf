@@ -3,9 +3,24 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { readArticleItems, readSnapshot } from '../../src/lib/boundaries.ts';
 
-const snapshot: unknown = JSON.parse(
-  readFileSync(new URL('../../src/data/posts.json', import.meta.url), 'utf8')
+const accountsFixture: {
+  generatedAt: string;
+  defaultId: string;
+  accounts: Array<{ id: string; blogs: unknown; posts: unknown }>;
+} = JSON.parse(
+  readFileSync(new URL('../../src/data/accounts.json', import.meta.url), 'utf8')
 );
+
+const defaultAccount =
+  accountsFixture.accounts.find((account) => account.id === accountsFixture.defaultId) ??
+  accountsFixture.accounts[0];
+if (!defaultAccount) throw new Error('Generated accounts fixture is empty');
+
+const snapshot: unknown = {
+  generatedAt: accountsFixture.generatedAt,
+  blogs: defaultAccount.blogs,
+  posts: defaultAccount.posts,
+};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -33,7 +48,7 @@ function nullableStringAt(value: unknown, path: string): string | null {
   return value;
 }
 
-test('snapshot satisfies the domain contract', () => {
+test('the default account snapshot satisfies the domain contract', () => {
   const root = recordAt(snapshot, 'snapshot');
 
   const generatedAt = stringAt(root.generatedAt, 'snapshot.generatedAt');

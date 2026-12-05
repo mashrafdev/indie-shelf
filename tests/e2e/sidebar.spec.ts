@@ -55,7 +55,8 @@ async function expectCompactDrawerBooted(page: Page) {
 }
 
 test.describe('compact drawer', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
+  // Position assertions are about the final drawer, not the slide animation.
+  test.use({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
 
   test('starts closed as a manual popover dialog', async ({ page }) => {
     await gotoLatest(page);

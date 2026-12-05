@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures.ts';
 import type { Page } from '@playwright/test';
-import { gotoBlog, gotoLatest, sampleBlogWithItems } from './support.ts';
+import { blogUrl, gotoBlog, gotoLatest, latestUrl, sampleBlogWithItems } from './support.ts';
 
 const blog = sampleBlogWithItems();
 
@@ -18,7 +18,7 @@ async function openBlogFromHome(page: Page) {
 }
 
 test.describe('navigation', () => {
-  test('sidebar links point at /blog/<id>/', { tag: '@red' }, async ({ page }) => {
+  test('sidebar links point at /a/<account>/blog/<id>/', { tag: '@red' }, async ({ page }) => {
     await gotoLatest(page);
 
     const href = await page
@@ -26,7 +26,7 @@ test.describe('navigation', () => {
       .first()
       .getAttribute('href');
 
-    expect(href).toMatch(/^\/blog\//);
+    expect(href).toMatch(/^\/a\/[^/]+\/blog\/[^/]+\/$/);
   });
 
   test(
@@ -66,7 +66,7 @@ test.describe('navigation', () => {
       const canonical = await page
         .locator('link[rel="canonical"]')
         .getAttribute('href');
-      expect(canonical?.endsWith(`/blog/${blog.id}/`)).toBe(true);
+      expect(canonical?.endsWith(blogUrl(blog.id))).toBe(true);
     }
   );
 
@@ -76,7 +76,7 @@ test.describe('navigation', () => {
     await page.goBack({ waitUntil: 'domcontentloaded' });
 
     await expect(page.locator('#post-list .row').first()).toBeVisible();
-    expect(new URL(page.url()).pathname).toBe('/');
+    expect(new URL(page.url()).pathname).toBe(latestUrl());
   });
 
   test('focus lands on the blog heading after navigation', async ({ page }) => {

@@ -1,7 +1,0 @@
----
-import HomePage from '../components/HomePage.astro';
-import data from '../data/posts.json';
-import { readSnapshot } from '../lib/boundaries.ts';
----
-
-<HomePage locale="en" data={readSnapshot(data)} />

@@ -3,6 +3,7 @@
  * `npm run typecheck`; it has no runtime assertions.
  */
 import type {
+  AccountSummary,
   AppBarProps,
   ArticleFile,
   BaseLayoutProps,
@@ -117,6 +118,7 @@ const blogRow: BlogRow = {
 };
 
 const pageModel: PageModel = {
+  title: 'Webring Daily',
   posts: [preparedPost],
   blogs: [blog],
   description: 'A reading room.',
@@ -142,17 +144,21 @@ const blogPostRowProps: PostRowProps = {
   highlight: 'Hello',
 };
 
+const account: AccountSummary = { id: 'personal', name: 'Personal' };
 const appBarProps: AppBarProps = {
   generatedLabel: pageModel.generatedLabel,
   locale: 'en',
-  path: '/',
+  path: '/a/personal/',
+  account,
+  accounts: [account],
 };
 const sidebarProps: BlogSidebarProps = {
   blogs: pageModel.blogs,
   locale: 'en',
   selectedId: blog.id,
+  account,
 };
-const blogViewProps: BlogViewProps = { blog, rows: [blogRow], locale: 'en' };
+const blogViewProps: BlogViewProps = { blog, rows: [blogRow], locale: 'en', account };
 const iconProps: IconProps = { name: 'book', strokeWidth: 1.6 };
 const searchFieldProps: SearchFieldProps = {
   id: 'blog-filter',
@@ -188,7 +194,7 @@ type PreparedPostIsPostRow = Assert<IsAssignable<PreparedPost, PostRowModel>>;
 type BlogRowIsPostRow = Assert<IsAssignable<BlogRow, PostRowModel>>;
 type SnapshotIsInput = Assert<IsAssignable<Snapshot, SnapshotInput>>;
 type BlogViewAcceptsRows = Assert<
-  IsAssignable<BlogViewProps, { blog: Blog; rows: BlogRow[] }>
+  IsAssignable<BlogViewProps, { blog: Blog; rows: BlogRow[]; account: AccountSummary }>
 >;
 type LatestViewAcceptsPosts = Assert<
   IsAssignable<LatestViewProps, { posts: PreparedPost[] }>

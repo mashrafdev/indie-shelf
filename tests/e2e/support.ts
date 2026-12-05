@@ -1,12 +1,31 @@
 import { readFileSync } from 'node:fs';
 import type { Page, Locator, Route } from '@playwright/test';
-import { readSnapshot } from '../../src/lib/boundaries.ts';
+import { readAccounts } from '../../src/lib/boundaries.ts';
 import { getBlogEntries } from '../../src/lib/blogs.ts';
+import { localizePath, type Locale } from '../../src/lib/i18n.ts';
 import type { Blog, FeedItem, FeedSnapshot } from '../../src/lib/types.ts';
 
-export const data = readSnapshot(
-  JSON.parse(readFileSync(new URL('../../src/data/posts.json', import.meta.url), 'utf8'))
+const accountsFixture = readAccounts(
+  JSON.parse(readFileSync(new URL('../../src/data/accounts.json', import.meta.url), 'utf8'))
 );
+
+const defaultFixture =
+  accountsFixture.accounts.find((account) => account.id === accountsFixture.defaultId) ??
+  accountsFixture.accounts[0];
+if (!defaultFixture) throw new Error('Generated accounts fixture is empty');
+
+/** The default account owns every `/a/<id>/` route the E2E suite exercises. */
+export const defaultAccountId = defaultFixture.id;
+
+/** Default-account content, matching the formerly unprefixed snapshot. */
+export const data = {
+  generatedAt: accountsFixture.generatedAt,
+  blogs: defaultFixture.blogs,
+  posts: defaultFixture.posts,
+};
+
+export const latestUrl = (locale: Locale = 'en'): string =>
+  localizePath(locale, `/a/${encodeURIComponent(defaultAccountId)}/`);
 
 export const toSearchKey = (value: unknown): string =>
   String(value || '')
@@ -50,15 +69,31 @@ export const onePixelPng = Buffer.from(
   'base64'
 );
 
-export async function gotoLatest(page: Page, path = '/'): Promise<void> {
+/**
+ * Fulfill every image request with a local pixel. Rows remove broken images,
+ * so a remote 404 would otherwise make thumbnail assertions nondeterministic.
+ */
+export async function mockImages(page: Page): Promise<void> {
+  await page.route('**/*', (route) =>
+    route.request().resourceType() === 'image'
+      ? route.fulfill({ status: 200, contentType: 'image/png', body: onePixelPng })
+      : route.continue()
+  );
+}
+
+export async function gotoLatest(page: Page, path = latestUrl()): Promise<void> {
   await page.goto(path, { waitUntil: 'domcontentloaded' });
   await page.locator('#post-list .row').first().waitFor({ state: 'attached' });
 }
 
-export const blogUrl = (id: string): string => `/blog/${encodeURIComponent(id)}/`;
+export const blogUrl = (id: string, locale: Locale = 'en'): string =>
+  localizePath(
+    locale,
+    `/a/${encodeURIComponent(defaultAccountId)}/blog/${encodeURIComponent(id)}/`
+  );
 
-export async function gotoBlog(page: Page, id: string): Promise<void> {
-  await page.goto(blogUrl(id), { waitUntil: 'domcontentloaded' });
+export async function gotoBlog(page: Page, id: string, locale: Locale = 'en'): Promise<void> {
+  await page.goto(blogUrl(id, locale), { waitUntil: 'domcontentloaded' });
   await page.locator('#blog-items .row').first().waitFor({ state: 'attached' });
 }
 
@@ -98,15 +133,18 @@ export async function mockArticles(
 ): Promise<void> {
   const { status = 200 } = options;
 
-  await page.route(`**/articles/${blogId}.json`, async (route: Route) => {
-    if (status !== 200) {
-      await route.fulfill({ status, contentType: 'text/plain', body: 'article error' });
-      return;
+  await page.route(
+    `**/articles/${encodeURIComponent(defaultAccountId)}/${blogId}.json`,
+    async (route: Route) => {
+      if (status !== 200) {
+        await route.fulfill({ status, contentType: 'text/plain', body: 'article error' });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items }),
+      });
     }
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ items }),
-    });
-  });
+  );
 }

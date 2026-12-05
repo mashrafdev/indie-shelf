@@ -1,43 +1,98 @@
-import data from '../data/posts.json';
-import { readSnapshot } from './boundaries.ts';
 import { blogItemsFromData, getBlogEntries } from './blogs.ts';
 import type { Locale } from './i18n.ts';
 import { prepareBlogItems } from './posts.ts';
 import { initialOf } from './search.ts';
-import type { Blog, BlogRow } from './types.ts';
+import type {
+  AccountSummary,
+  AccountsSnapshot,
+  Blog,
+  BlogRow,
+  FeedItem,
+  Snapshot,
+} from './types.ts';
 import { safeHttpUrl } from './urls.ts';
 
-export interface BlogPageProps {
+export interface AccountHomeProps {
+  account: AccountSummary;
+  accounts: AccountSummary[];
+  /** The selected account's blogs and posts, plus the snapshot timestamp. */
+  data: Snapshot;
+}
+
+export interface AccountBlogProps {
+  account: AccountSummary;
+  accounts: AccountSummary[];
+  /** The selected account's blogs and posts, plus the snapshot timestamp. */
+  data: Snapshot;
   blog: Blog;
   rows: BlogRow[];
 }
 
-/**
- * Build the same prerendered blog routes for every locale. `rows` are prepared
- * here so date labels and fallbacks match the locale being rendered.
- */
-export function blogStaticPaths(
+function prepareRows(
+  items: FeedItem[],
+  blog: Blog,
   locale: Locale
-): Array<{ params: { id: string }; props: BlogPageProps }> {
-  const snapshot = readSnapshot(data);
-  const blogs = getBlogEntries(snapshot);
-  const itemsByBlog = blogItemsFromData(snapshot);
+): BlogRow[] {
+  const siteUrl = safeHttpUrl(blog.siteUrl);
 
-  return blogs.map((blog) => {
-    const siteUrl = safeHttpUrl(blog.siteUrl);
-    const rows = prepareBlogItems(itemsByBlog.get(blog.id) || [], blog, locale).map(
-      (row) => ({
-        ...row,
-        siteHref: siteUrl || '#',
-        sourceName: blog.title,
-        sourceInitial: initialOf(blog.title),
-        sourceIcon: blog.icon,
-      })
-    );
+  return prepareBlogItems(items, blog, locale).map((row) => ({
+    ...row,
+    siteHref: siteUrl || '#',
+    sourceName: blog.title,
+    sourceInitial: initialOf(blog.title),
+    sourceIcon: blog.icon,
+  }));
+}
 
-    return {
-      params: { id: blog.id },
-      props: { blog, rows },
-    };
+function summaryOf(account: { id: string; name: string }): AccountSummary {
+  return { id: account.id, name: account.name };
+}
+
+/** One `/a/<id>/` route per account, in configuration order. */
+export function accountHomePaths(
+  snapshot: AccountsSnapshot,
+  locale: Locale
+): Array<{ params: { account: string }; props: AccountHomeProps }> {
+  const accounts = snapshot.accounts.map(summaryOf);
+
+  return snapshot.accounts.map((account) => ({
+    params: { account: account.id },
+    props: {
+      account: summaryOf(account),
+      accounts,
+      data: {
+        generatedAt: snapshot.generatedAt,
+        blogs: account.blogs,
+        posts: account.posts,
+      },
+    },
+  }));
+}
+
+/** One `/a/<id>/blog/<blog-id>/` route per account blog. */
+export function accountBlogPaths(
+  snapshot: AccountsSnapshot,
+  locale: Locale
+): Array<{ params: { account: string; id: string }; props: AccountBlogProps }> {
+  const accounts = snapshot.accounts.map(summaryOf);
+
+  return snapshot.accounts.flatMap((account) => {
+    const accountSummary = summaryOf(account);
+    const itemsByBlog = blogItemsFromData(account);
+
+    return getBlogEntries(account).map((blog) => ({
+      params: { account: account.id, id: blog.id },
+      props: {
+        account: accountSummary,
+        accounts,
+        data: {
+          generatedAt: snapshot.generatedAt,
+          blogs: account.blogs,
+          posts: account.posts,
+        },
+        blog,
+        rows: prepareRows(itemsByBlog.get(blog.id) || [], blog, locale),
+      },
+    }));
   });
 }

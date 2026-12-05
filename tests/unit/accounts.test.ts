@@ -1,0 +1,251 @@
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  accountBlogPath,
+  accountPath,
+  accountSummaries,
+  articlePath,
+  defaultAccount,
+  getAccount,
+  isAccountId,
+  parseAccountConfig,
+} from '../../src/lib/accounts.ts';
+import { readAccounts } from '../../src/lib/boundaries.ts';
+
+const accountEnv = (accounts: unknown): Record<string, string> => ({
+  MINIFLUX_ACCOUNTS: JSON.stringify(accounts),
+  MINIFLUX_TOKEN: 'legacy-token-must-not-win',
+});
+
+test('parses and validates account configuration', () => {
+  const env = accountEnv([
+    { id: 'personal', name: 'Personal', token: 'token-personal' },
+    { id: 'work', name: '  Work  ', token: '  token-work  ' },
+    { id: 'notes', token: 'token-notes' },
+  ]);
+
+  assert.deepEqual(parseAccountConfig(env), [
+    { id: 'personal', name: 'Personal', token: 'token-personal' },
+    { id: 'work', name: 'Work', token: 'token-work' },
+    { id: 'notes', name: 'notes', token: 'token-notes' },
+  ]);
+});
+
+test('falls back to one default account', () => {
+  assert.deepEqual(parseAccountConfig({ MINIFLUX_TOKEN: 'legacy-token' }), [
+    { id: 'default', name: 'Webring Daily', token: 'legacy-token' },
+  ]);
+
+  assert.deepEqual(
+    parseAccountConfig({
+      MINIFLUX_TOKEN: 'legacy-token',
+      MINIFLUX_ACCOUNT_NAME: '  Personal  ',
+    }),
+    [{ id: 'default', name: 'Personal', token: 'legacy-token' }]
+  );
+
+  assert.deepEqual(
+    parseAccountConfig({ MINIFLUX_ACCOUNTS: '', MINIFLUX_TOKEN: 'legacy-token' }),
+    [{ id: 'default', name: 'Webring Daily', token: 'legacy-token' }]
+  );
+
+  assert.throws(
+    () => parseAccountConfig({}),
+    /MINIFLUX_ACCOUNTS|MINIFLUX_TOKEN/
+  );
+});
+
+test('rejects invalid account configuration', () => {
+  const token = 'top-secret-token';
+
+  const cases: Array<[string, Record<string, string>]> = [
+    ['not json', { MINIFLUX_ACCOUNTS: `{${token}` }],
+    ['not an array', accountEnv({ id: 'work', name: 'Work', token })],
+    ['empty array', accountEnv([])],
+    ['missing token', accountEnv([{ id: 'work', name: 'Work' }])],
+    ['blank token', accountEnv([{ id: 'work', name: 'Work', token: '   ' }])],
+    ['non-string token', accountEnv([{ id: 'work', name: 'Work', token: 42 }])],
+    ['invalid id', accountEnv([{ id: 'Work', name: 'Work', token }])],
+    ['long id', accountEnv([{ id: 'a'.repeat(33), name: 'Long', token }])],
+    [
+      'duplicate id',
+      accountEnv([
+        { id: 'work', name: 'Work', token },
+        { id: 'work', name: 'Work again', token },
+      ]),
+    ],
+  ];
+
+  for (const [label, env] of cases) {
+    assert.throws(
+      () => parseAccountConfig(env),
+      (error: unknown) => {
+        assert.ok(error instanceof Error, `${label}: expected an Error`);
+        assert.ok(error.message.length > 0, `${label}: expected a message`);
+        assert.ok(
+          !error.message.includes(token),
+          `${label}: error must not include a token`
+        );
+        return true;
+      },
+      label
+    );
+  }
+});
+
+test('builds account and article paths', () => {
+  assert.equal(accountPath('work'), '/a/work/');
+  assert.equal(accountPath('work', '/'), '/a/work/');
+  assert.equal(accountPath('work', '/blog/example/'), '/a/work/blog/example/');
+  assert.equal(accountPath('work', 'blog/example'), '/a/work/blog/example/');
+
+  assert.equal(accountBlogPath('work', 'example-com'), '/a/work/blog/example-com/');
+  assert.equal(articlePath('work', 'example-com'), '/articles/work/example-com.json');
+
+  assert.throws(() => accountPath('Work'), /account id/i);
+  assert.throws(() => accountBlogPath('work', ''), /blog id/i);
+  assert.throws(() => articlePath('work', ''), /blog id/i);
+  assert.throws(() => accountBlogPath('Work', 'example-com'), /account id/i);
+  assert.throws(() => articlePath('Work', 'example-com'), /account id/i);
+});
+
+test('validates account ids', () => {
+  for (const value of ['personal', 'work', 'a', 'a1', 'my-blog-2', 'a'.repeat(32)]) {
+    assert.equal(isAccountId(value), true, value);
+  }
+
+  for (const value of [
+    'Personal',
+    'my_blog',
+    '-blog',
+    'blog-',
+    'blog--x',
+    '',
+    'a'.repeat(33),
+    'blog/example',
+    null,
+    undefined,
+    123,
+  ]) {
+    assert.equal(isAccountId(value), false, String(value));
+  }
+});
+
+test('finds accounts, picks the default, and summarizes in order', () => {
+  const snapshot = {
+    defaultId: 'work',
+    accounts: [
+      { id: 'personal', name: 'Personal', tool: 'extra' },
+      { id: 'work', name: 'Work' },
+    ],
+  };
+
+  assert.equal(getAccount(snapshot, 'work')?.name, 'Work');
+  assert.equal(getAccount(snapshot, 'missing'), null);
+  assert.equal(defaultAccount(snapshot)?.id, 'work');
+  assert.deepEqual(accountSummaries(snapshot), [
+    { id: 'personal', name: 'Personal' },
+    { id: 'work', name: 'Work' },
+  ]);
+
+  assert.equal(defaultAccount({ defaultId: 'missing', accounts: snapshot.accounts })?.id, 'personal');
+  assert.equal(defaultAccount({ accounts: [] }), null);
+  assert.deepEqual(accountSummaries({ accounts: [] }), []);
+});
+
+test('narrows the combined accounts snapshot', () => {
+  const blog = {
+    title: 'Example',
+    siteUrl: 'https://example.com/',
+    feedUrl: 'https://example.com/feed.xml',
+    icon: '/icons/feed-1.png',
+  };
+  const post = {
+    site: 'Example',
+    siteUrl: 'https://example.com/',
+    feedUrl: 'https://example.com/feed.xml',
+    title: 'Hello',
+    link: 'https://example.com/hello',
+    date: '2026-12-01T00:00:00.000Z',
+    desc: 'Summary',
+    image: null,
+    items: [
+      {
+        title: 'Hello',
+        link: 'https://example.com/hello',
+        date: '2026-12-01T00:00:00.000Z',
+        desc: 'Summary',
+        image: null,
+      },
+    ],
+  };
+
+  const raw = {
+    generatedAt: '2026-12-05T00:00:00.000Z',
+    defaultId: 'work',
+    accounts: [
+      { id: 'personal', name: 'Personal', blogs: [blog], posts: [post], extra: 1 },
+      { id: 'work', name: 'Work', blogs: [], posts: [] },
+    ],
+  };
+
+  assert.deepEqual(readAccounts(raw), {
+    generatedAt: '2026-12-05T00:00:00.000Z',
+    defaultId: 'work',
+    accounts: [
+      { id: 'personal', name: 'Personal', blogs: [blog], posts: [post] },
+      { id: 'work', name: 'Work', blogs: [], posts: [] },
+    ],
+  });
+
+  const narrowed = readAccounts({
+    defaultId: 'missing',
+    accounts: [
+      null,
+      'nope',
+      { id: 'Bad Id', name: 'Bad', blogs: [], posts: [] },
+      { id: 'personal', name: undefined, blogs: 'x', posts: 'y' },
+      { id: 'personal', name: 'Duplicate', blogs: [], posts: [] },
+      { id: 'work', name: 'Work', blogs: [null, { title: 7 }], posts: [null, { link: 9 }] },
+    ],
+  });
+
+  assert.equal(narrowed.generatedAt, '');
+  assert.equal(narrowed.defaultId, 'personal');
+  assert.deepEqual(narrowed.accounts.map((account) => account.id), ['personal', 'work']);
+  assert.equal(narrowed.accounts[0]!.name, 'personal');
+  assert.deepEqual(narrowed.accounts[0]!.blogs, []);
+  assert.deepEqual(narrowed.accounts[0]!.posts, []);
+  assert.deepEqual(narrowed.accounts[1]!.blogs, [
+    { title: '', siteUrl: '', feedUrl: '', icon: '' },
+  ]);
+  assert.equal(narrowed.accounts[1]!.posts[0]!.link, '');
+  assert.deepEqual(narrowed.accounts[1]!.posts[0]!.items, []);
+
+  assert.deepEqual(readAccounts(null), {
+    generatedAt: '',
+    defaultId: '',
+    accounts: [],
+  });
+  assert.deepEqual(readAccounts({ accounts: 'x' }), {
+    generatedAt: '',
+    defaultId: '',
+    accounts: [],
+  });
+});
+
+test('seeded demo snapshot has a valid default and content', () => {
+  const accounts = readAccounts(
+    JSON.parse(readFileSync(new URL('../../src/data/accounts.json', import.meta.url), 'utf8'))
+  );
+
+  assert.equal(accounts.defaultId, 'personal');
+  assert.deepEqual(
+    accounts.accounts.map((account) => account.id),
+    ['personal', 'work']
+  );
+  assert.ok(Date.parse(accounts.generatedAt));
+  assert.ok(accounts.accounts.every((account) => account.blogs.length > 0));
+  assert.ok(accounts.accounts.every((account) => account.posts.length > 0));
+});
