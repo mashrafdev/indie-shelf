@@ -42,3 +42,38 @@ test.describe('no-JavaScript fallback', () => {
     }
   );
 });
+
+test.describe('no-JavaScript compact layout', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test(
+    'hides the drawer toggle when JavaScript is off',
+    { tag: '@red' },
+    async ({ page }) => {
+      await page.goto('/', { waitUntil: 'domcontentloaded' });
+
+      await expect(page.locator('#sidebar-toggle')).toBeHidden();
+      await expect(page.locator('#blog-sidebar')).toBeVisible();
+
+      const blog = sampleBlogWithItems();
+      await page.goto(blogUrl(blog.id), { waitUntil: 'domcontentloaded' });
+
+      await expect(page.locator('#sidebar-toggle')).toBeHidden();
+      await expect(page.locator('#blog-sidebar')).toBeVisible();
+    }
+  );
+
+  test(
+    'the no-JS note describes the links that still work',
+    { tag: '@red' },
+    async ({ page }) => {
+      await page.goto('/', { waitUntil: 'domcontentloaded' });
+
+      // Playwright's text matcher skips NOSCRIPT elements, so read the note's inner element.
+      const note = page.locator('.sidebar noscript p');
+
+      await expect(note).toContainText(/JavaScript is off/);
+      await expect(note).toContainText(/links still open/i);
+    }
+  );
+});

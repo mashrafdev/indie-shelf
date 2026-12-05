@@ -14,16 +14,23 @@ const { title, description, canonical } = Astro.props;
     <meta name="text-scale" content="scale" />
     <meta name="color-scheme" content="light dark" />
     <script is:inline>
-      document.documentElement.classList.add('js');
-      try {
-        const savedTheme = localStorage.getItem('webring-daily-theme');
-        const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
-        if (colorSchemeMeta && (savedTheme === 'light' || savedTheme === 'dark')) {
-          colorSchemeMeta.content = savedTheme;
+      function applyBootState() {
+        document.documentElement.classList.add('js');
+        try {
+          const savedTheme = localStorage.getItem('webring-daily-theme');
+          const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
+          if (colorSchemeMeta && (savedTheme === 'light' || savedTheme === 'dark')) {
+            colorSchemeMeta.content = savedTheme;
+          }
+        } catch {
+          // If storage is unavailable, the system color preference remains in effect.
         }
-      } catch {
-        // If storage is unavailable, the system color preference remains in effect.
       }
+
+      applyBootState();
+      // ClientRouter swaps the head and drops the runtime `js` class from
+      // <html>; re-apply both before page-load so the first paint is correct.
+      document.addEventListener('astro:after-swap', applyBootState);
     </script>
     <title>{title}</title>
     <meta name="description" content={description} />

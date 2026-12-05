@@ -196,6 +196,45 @@ test.describe('theme across navigation', () => {
   });
 
   test(
+    'applies an explicit theme during the swap, before page-load',
+    { tag: '@red' },
+    async ({ page }) => {
+      await page.addInitScript((key) => {
+        localStorage.setItem(key, 'dark');
+      }, THEME_KEY);
+
+      await gotoLatest(page);
+      await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
+        'content',
+        'dark'
+      );
+
+      await page.evaluate(() => {
+        window.__swapTheme = null;
+        document.addEventListener(
+          'astro:after-swap',
+          () => {
+            window.__swapTheme = document.querySelector(
+              'meta[name="color-scheme"]'
+            )?.content;
+          },
+          { once: true }
+        );
+      });
+
+      const blog = sampleBlogWithItems();
+      await page
+        .locator(`#blog-list .blog-link[data-blog-id="${blog.id}"]`)
+        .click();
+      await expect(page.locator('#blog-title')).toHaveText(blog.title);
+
+      await expect
+        .poll(() => page.evaluate(() => window.__swapTheme))
+        .toBe('dark');
+    }
+  );
+
+  test(
     'a blog page does not flash the wrong theme',
     { tag: '@red' },
     async ({ page }) => {

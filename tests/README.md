@@ -27,12 +27,15 @@
 - Blog directory filtering by name and host, counts, empty state, Escape, selected-blog stability,
   and the reset that follows a navigation.
 - Compact drawer: popover mode, focus movement, inert background, Escape/close/backdrop dismissal,
-  focus return, and resize cleanup.
+  focus return, resize cleanup, and the closed fixed drawer after navigation and browser Back.
+- Sidebar scroll: the blog-list position survives navigation on wide and compact layouts.
+- Theme: system preference, persistence, pre-paint bootstrap, `pageshow`, `storage` events, survival
+  across a `ClientRouter` navigation, and the stored theme during `astro:after-swap`.
 - Article reader on the home and blog pages: stored-article loading, sanitization, URL-hash lookup,
   fallback states, close paths, modifier clicks, history behavior, and image cleanup.
-- Theme: system preference, persistence, pre-paint bootstrap, `pageshow`, `storage` events, and
-  survival across a `ClientRouter` navigation.
-- No-JavaScript fallback and basic accessibility hooks on both pages.
+- No-JavaScript fallback on wide and compact screens: the static sidebar and working links, the
+  hidden compact toggle, and the note that explains the unavailable search and reader. Basic
+  accessibility hooks on both pages.
 
 Tests read `src/data/posts.json` through `tests/e2e/support.js`, so expectations follow the
 committed snapshot.

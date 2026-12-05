@@ -255,7 +255,7 @@
     min-block-size: 2.25rem;
   }
 
-  .sidebar-toggle { display: inline-flex; }
+  .js .sidebar-toggle { display: inline-flex; }
 }
 
 html.drawer-open { overflow: hidden; }

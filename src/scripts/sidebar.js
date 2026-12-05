@@ -11,6 +11,7 @@ let blogCount = null;
 let blogListEmpty = null;
 let sidebarOpen = false;
 let listening = false;
+let savedNavScrollTop = 0;
 
 // Selection comes from the server-rendered aria-current, so this only has to
 // keep the selected blog visible when the drawer opens.
@@ -27,13 +28,38 @@ function revealSelectedBlog() {
     selectedRect.top - navRect.top - (nav.clientHeight - selected.offsetHeight) / 2;
 }
 
+// A real scroll position wins over centering the selected blog. Zero keeps the
+// reveal so the current blog stays visible on a fresh drawer open.
+function restoreSavedNavScroll() {
+  if (!savedNavScrollTop) return;
+  const nav = currentNav();
+  if (nav) nav.scrollTop = savedNavScrollTop;
+}
+
 export function closeSidebar() {
   setSidebar(false);
 }
 
-// The router replaces <body>, so close the old drawer before it is swapped out.
+function currentNav() {
+  return sidebar?.querySelector('.blog-nav') ?? null;
+}
+
+// The router replaces <body>, so save the shared blog list position and close
+// the old drawer before it is swapped out.
 document.addEventListener('astro:before-swap', () => {
+  const nav = currentNav();
+  // A closed compact drawer is display: none and reports 0; keep the value
+  // tracked while it was open instead of overwriting it.
+  if (nav?.scrollTop) savedNavScrollTop = nav.scrollTop;
   if (sidebarOpen) closeSidebar();
+});
+
+// On wide screens the new list is already visible, so restore immediately.
+// On compact screens it is display: none and the value would be ignored;
+// setSidebar() applies it after showPopover() instead.
+document.addEventListener('astro:after-swap', () => {
+  const nav = document.querySelector('.blog-nav');
+  if (nav) nav.scrollTop = savedNavScrollTop;
 });
 
 // While the drawer is open, everything outside it is inert so the rest
@@ -148,6 +174,7 @@ export function initSidebar() {
       requestAnimationFrame(() => {
         blogFilter.focus();
         revealSelectedBlog();
+        restoreSavedNavScroll();
       });
     }
   });
@@ -155,6 +182,15 @@ export function initSidebar() {
   closeEl.addEventListener('click', () => setSidebar(false, { returnFocus: true }));
 
   listen();
+
+  const navEl = listEl.closest('.blog-nav');
+  navEl?.addEventListener(
+    'scroll',
+    () => {
+      savedNavScrollTop = navEl.scrollTop;
+    },
+    { passive: true }
+  );
 
   const blogEntries = [...listEl.children].map((item) => ({
     item,

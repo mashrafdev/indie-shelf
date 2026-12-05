@@ -4,6 +4,53 @@ import { blogUrl, gotoBlog, gotoLatest, sampleBlogWithItems } from './support.js
 const isPopoverOpen = (sidebar) =>
   sidebar.evaluate((element) => element.matches(':popover-open'));
 
+async function clickVisibleSidebarLink(page) {
+  const target = await page.locator('.blog-nav').evaluate((nav) => {
+    const bounds = nav.getBoundingClientRect();
+    for (const link of nav.querySelectorAll('.blog-link')) {
+      const rect = link.getBoundingClientRect();
+      if (rect.top >= bounds.top + 4 && rect.bottom <= bounds.bottom - 4) {
+        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      }
+    }
+    return null;
+  });
+  expect(target).not.toBeNull();
+  await page.mouse.click(target.x, target.y);
+}
+
+async function expectCompactDrawerBooted(page) {
+  const sidebar = page.locator('#blog-sidebar');
+  const toggle = page.locator('#sidebar-toggle');
+  const viewport = page.viewportSize();
+
+  await expect(page.locator('html')).toHaveClass(/\bjs\b/);
+  await expect(sidebar).toHaveAttribute('popover', 'manual');
+  await expect(sidebar).toBeHidden();
+
+  await toggle.click();
+  await expect.poll(() => isPopoverOpen(sidebar)).toBe(true);
+  await expect
+    .poll(async () => {
+      const state = await sidebar.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+          position: getComputedStyle(element).position,
+          x: rect.x,
+          y: rect.y,
+          height: rect.height,
+        };
+      });
+      return (
+        state.position === 'fixed' &&
+        Math.abs(state.x) < 1 &&
+        Math.abs(state.y) < 1 &&
+        Math.abs(state.height - viewport.height) < 1
+      );
+    })
+    .toBe(true);
+}
+
 test.describe('compact drawer', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
@@ -112,6 +159,76 @@ test.describe('compact drawer', () => {
     }
   );
 
+  test(
+    'keeps the compact drawer closed and fixed after choosing a blog',
+    { tag: '@red' },
+    async ({ page }) => {
+      await gotoLatest(page);
+
+      const firstLink = page.locator('#blog-list .blog-link').first();
+      const blogId = await firstLink.getAttribute('data-blog-id');
+
+      await page.locator('#sidebar-toggle').click();
+      await expect.poll(() => isPopoverOpen(page.locator('#blog-sidebar'))).toBe(true);
+
+      await firstLink.click();
+      await expect(page.locator('#blog-title')).toBeFocused();
+      await expect(page).toHaveURL(blogUrl(blogId));
+
+      await expectCompactDrawerBooted(page);
+    }
+  );
+
+  test(
+    'restores the compact drawer after browser Back',
+    { tag: '@red' },
+    async ({ page }) => {
+      await gotoLatest(page);
+
+      const firstLink = page.locator('#blog-list .blog-link').first();
+      await page.locator('#sidebar-toggle').click();
+      await expect.poll(() => isPopoverOpen(page.locator('#blog-sidebar'))).toBe(true);
+
+      await firstLink.click();
+      await expect(page.locator('#blog-title')).toBeFocused();
+
+      await page.goBack();
+      await page.locator('#post-list .row').first().waitFor({ state: 'attached' });
+
+      await expectCompactDrawerBooted(page);
+    }
+  );
+
+  test(
+    'keeps the sidebar scroll position on compact screens',
+    { tag: '@red' },
+    async ({ page }) => {
+      await gotoLatest(page);
+
+      const sidebar = page.locator('#blog-sidebar');
+      const toggle = page.locator('#sidebar-toggle');
+      const nav = page.locator('.blog-nav');
+
+      await toggle.click();
+      await expect(page.locator('#blog-filter')).toBeFocused();
+
+      const saved = await nav.evaluate((element) => {
+        element.scrollTop = 600;
+        return element.scrollTop;
+      });
+      expect(saved).toBeGreaterThan(0);
+
+      await clickVisibleSidebarLink(page);
+      await page.locator('#blog-title').waitFor();
+
+      await toggle.click();
+      await expect(page.locator('#blog-filter')).toBeFocused();
+      await expect
+        .poll(() => page.locator('.blog-nav').evaluate((element) => element.scrollTop))
+        .toBe(saved);
+    }
+  );
+
   test('leaving the compact layout removes the popover mode', async ({ page }) => {
     await gotoLatest(page);
 
@@ -147,6 +264,28 @@ test.describe('wide layout', () => {
     await expect(page.locator('#sidebar-toggle')).toBeHidden();
     await expect(page.locator('#main-content')).toHaveJSProperty('inert', false);
   });
+
+  test(
+    'keeps the sidebar scroll position on wide screens',
+    { tag: '@red' },
+    async ({ page }) => {
+      await gotoLatest(page);
+
+      const nav = page.locator('.blog-nav');
+      const saved = await nav.evaluate((element) => {
+        element.scrollTop = 400;
+        return element.scrollTop;
+      });
+      expect(saved).toBeGreaterThan(0);
+
+      await clickVisibleSidebarLink(page);
+      await page.locator('#blog-title').waitFor();
+
+      await expect
+        .poll(() => page.locator('.blog-nav').evaluate((element) => element.scrollTop))
+        .toBe(saved);
+    }
+  );
 });
 
 test.describe('sidebar selection without JavaScript', () => {

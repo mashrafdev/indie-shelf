@@ -73,9 +73,11 @@ MINIFLUX_TOKEN=your-miniflux-api-token
 
 The route and island migration is complete. Blogs are prerendered pages instead of a `?blog=` query view, the hand-written browser router and feed loader are gone, and the only hydrated components are `LatestView.svelte` and `ArticleReader.svelte`. `main.js` is now the small entry point for the vanilla theme and drawer modules, re-armed after each `ClientRouter` navigation. The final cleanup pass removed the legacy view shell, feed endpoints, and dead CSS.
 
+Phase 7 closed the swap-state defects: `BaseLayout` re-applies the boot state (`js` and a stored theme) on `astro:after-swap`, `sidebar.js` saves and restores the blog-list scroll, and the compact no-JS layout no longer shows a dead drawer toggle.
+
 | Path | Role |
 |---|---|
-| `src/layouts/BaseLayout.astro` | Document shell: doctype, `<html>`/`<head>`, charset/viewport/text-scale/color-scheme meta, inline theme bootstrap before paint, title, description, canonical, Open Graph tags, Font preload, `<ClientRouter />`, and the single `../styles/global.css` import. Props: `title`, `description`, `canonical` (final absolute URL string). |
+| `src/layouts/BaseLayout.astro` | Document shell: doctype, `<html>`/`<head>`, charset/viewport/text-scale/color-scheme meta, inline `applyBootState()` before paint and again on `astro:after-swap`, title, description, canonical, Open Graph tags, Font preload, `<ClientRouter />`, and the single `../styles/global.css` import. Props: `title`, `description`, `canonical` (final absolute URL string). |
 | `src/pages/index.astro` | Home route: `buildPageModel`, canonical URL calculation, and `<BaseLayout>` wrapping `AppBar`, `BlogSidebar`, `LatestView` (island), `SiteFooter`, and `ArticleReader` (island), plus the processed `<script>` that imports `../scripts/main.js`. |
 | `src/pages/blog/[id].astro` | Prerendered per-blog route. `getStaticPaths` maps every blog to `{ blog, rows }` using `blogItemsFromData` and `prepareBlogItems`; renders per-blog title, description, canonical, a sidebar with `selectedId`, `BlogView` with server-rendered rows, and the `ArticleReader` island. |
 | `src/components/Icon.astro` | Shared inline SVG set: `book`, `menu`, `sun`, `moon`, `search`, `close`, `arrow-up-right`, `back`. Props: `name`, `class?`, `strokeWidth?` (default `1.7`). |
@@ -105,7 +107,7 @@ The route and island migration is complete. Blogs are prerendered pages instead 
 | `src/lib/page.js` | `buildPageModel(data)`: returns `{ posts, blogs, description, generatedLabel }`. |
 | `src/scripts/main.js` | Single browser entry point: initializes theme then drawer, runs on load and `astro:page-load`, and is idempotent per body. |
 | `src/scripts/theme.js` | Delegated theme toggle, `localStorage` override, system preference fallback, `storage`/`pageshow` sync. |
-| `src/scripts/sidebar.js` | Blog filter, compact popover drawer, inert background, reveal of the server-rendered selected link, and close-on-swap. |
+| `src/scripts/sidebar.js` | Blog filter, compact popover drawer, inert background, reveal of the server-rendered selected link, close-on-swap, and blog-list scroll save/restore across swaps. |
 | `src/scripts/reader-sanitize.js` | Browser-only allowlist sanitizer and URL checks for stored article HTML. |
 | `src/data/posts.json` | Committed Miniflux snapshot; initial render and source for `build:cached`. |
 | `scripts/fetch-feeds.mjs` | Miniflux client, site grouping, icon writing, article sanitizing, entry normalization. |
@@ -255,11 +257,13 @@ The site currently guarantees:
 - Non-matching rows stay mounted with `hidden="until-found"` where supported. `beforematch` clears the search when find-in-page reaches a hidden row.
 - Blog filter searches blog names and hosts without changing the selected blog. The filter resets on navigation because the sidebar is re-rendered.
 - On compact screens the sidebar becomes a manual popover drawer with inert background, `Escape`/backdrop close, and focus return.
+- The compact drawer stays closed and fixed after choosing a blog and after browser Back; `html.js` and an explicit theme are restored during the swap, before `astro:page-load`.
+- The blog-list scroll position survives navigation on wide and compact layouts.
 - Article rows open the reader only when the row has a blog ID and a safe URL. Modifier-clicks, middle-clicks, and "open in new tab" go directly to the original post.
 - The reader loads `/articles/<id>.json`, looks up by URL without the hash, sanitizes HTML before insertion, and falls back to summary + original link when the full article is unavailable.
 - Opening or closing the reader does not push a history entry, and closing returns focus to the triggering row.
 - Theme follows system preference by default, persists an explicit override, updates the `color-scheme` meta tag, and survives a `ClientRouter` navigation. `pageshow` and `storage` keep it in sync.
-- No-JS users still see the latest list, the static sidebar with `/blog/<id>/` links, and full blog pages with a back link.
+- No-JS users still see the latest list, the static sidebar with working `/blog/<id>/` and post links, and full blog pages with a back link. On compact screens there is no drawer toggle, and the note says search and the reading sheet are unavailable.
 - Broken images are removed from rows and reader content.
 
 ## Feed and asset pipeline
@@ -326,7 +330,7 @@ test('opens a blog at /blog/<id>/', { tag: '@red' }, async ({ page }) => { ... }
 - CSS lives in `src/styles/` and is imported once through `global.css`; keep the fixed import order and do not add `<style>` blocks to pages.
 - Use `PostRow.svelte` for every post row. `variant="latest"` shows the source line; `variant="blog"` omits it and shows only the date.
 - `SearchField` renders its own `.visually-hidden` label, so `.controls label` styling is not needed.
-- Keep the inline theme bootstrap in `BaseLayout` before body paint to avoid a flash of the wrong theme.
+- Keep the inline boot state (`js` class and stored theme) in `BaseLayout` before body paint and re-registered for `astro:after-swap`; it closes the flash window without waiting for `theme.js`.
 - Selection is server-rendered from the URL (`aria-current`), never mirrored in client state.
 - Bind document-level listeners once. Read the current nodes from module state, because `ClientRouter` replaces `<body>`.
 - Keep per-page initialization idempotent. `main.js` marks initialized bodies in a `WeakSet`.
@@ -346,6 +350,10 @@ test('opens a blog at /blog/<id>/', { tag: '@red' }, async ({ page }) => { ... }
 - The mobile drawer is a navigation panel, not a page; it must not push history.
 - Article HTML is sanitized twice: at build time and again in the browser before insertion.
 - `ClientRouter` keeps the document but swaps `<body>`, so module-level references to sidebar/toggle/filter nodes must be refreshed in `initSidebar()`; the document listeners stay bound once.
+- `ClientRouter` also replaces `<html>` attributes and head elements during a swap: the runtime `js` class and a mutated `color-scheme` meta are lost, which is why `applyBootState()` runs on `astro:after-swap`.
+- `.blog-nav` is inside the swapped `<body>`, so its scroll resets to 0. `sidebar.js` saves it on `astro:before-swap` and restores it on `astro:after-swap`; compact restore waits for `showPopover()` because scroll assignments are ignored while the sidebar is `display: none`.
+- The compact drawer toggle is revealed only under `.js`. Without JavaScript the static sidebar is shown instead, and the inert filter inputs remain with the noscript note explaining that search is unavailable.
+- Playwright's text matcher skips `NOSCRIPT` roots, so a no-JS note assertion must target the inner paragraph (`.sidebar noscript p`), not the `noscript` element.
 - Svelte strips event attributes from SSR output. `PostRow.svelte` builds the avatar and thumbnail `<img>` tags as escaped raw HTML so the inline `onerror="this.remove()"` survives on server-rendered rows.
 - `hidden="until-found"` is feature-detected through `onbeforematch`; browsers without it get a plain hidden attribute.
 - The reader uses `closedby="any"` where supported and a pointerdown/pointerup fallback elsewhere, so text selection dragged onto the backdrop does not dismiss it.
