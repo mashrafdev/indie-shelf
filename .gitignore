@@ -16,6 +16,7 @@ pnpm-debug.log*
 mise.local.toml
 
 .agents/
+.opencode/
 
 # Playwright test artifacts
 /test-results/
