@@ -111,7 +111,7 @@ ${dryRun ? 'Scaffold preview complete.' : 'Phased work scaffolded.'}
 
 Next:
   1. Fill PRD.md (problem, metrics, phases, ## Sub-phase status ledger).
-  2. Capture baseline: npm run audit:measure -- --label baseline
+  2. Capture baseline: pnpm run audit:measure -- --label baseline
   3. Run the loop in a fresh session:
        Follow \`audit/LOOP.md\` exactly. Run one sub-phase, then stop.
 `);

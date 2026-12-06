@@ -20,40 +20,41 @@ Indie Shelf is a fully static Astro site that reads a self-hosted [Miniflux](htt
 ## Stack and runtime
 
 - Astro `7.4.13`, `output: 'static'`, no Astro adapter. `i18n` config lists `en` (default) and `ar` with `prefixDefaultLocale: false`. `redirects` sends `/` and `/ar/` to the default account.
-- Node.js `>=22.23.4`; `.nvmrc` pins `22.23.5`.
+- Node.js `26.14.0` LTS and pnpm `12.26.0`, both pinned in `mise.toml`; `engines` requires Node `>=26.14.0` and `packageManager` pins the pnpm version.
 - Strict TypeScript modules. No hand-written client router, no state library.
 - Playwright for end-to-end tests and `node --test` for pure helpers.
 - `sanitize-html` at build time for stored article HTML.
 - Wrangler `4.170.0` for Cloudflare deployment.
 - IBM Plex Mono is served locally from `src/assets/fonts/` through Astro's Fonts API.
-- The generated demo fixture has two accounts: `personal` (default, 39 demo blogs plus one shared blog) and `work` (two blogs, one shared with `personal`). `npm run seed` writes it; `npm run fetch` replaces it with real accounts.
+- The generated demo fixture has two accounts: `personal` (default, 39 demo blogs plus one shared blog) and `work` (two blogs, one shared with `personal`). `pnpm run seed` writes it; `pnpm run fetch` replaces it with real accounts.
 
 ## Commands
 
 ```sh
-npm ci                    # install
-npm run fetch             # refresh accounts snapshot and generated assets from Miniflux
-npm run seed              # write the small deterministic demo snapshot (no network)
-npm run dev               # Astro dev server
-npm run build             # fetch, then static build to dist/
-npm run build:cached      # build from the local snapshot (seeds the demo only if missing)
-npm run preview           # serve dist/
-npm run deploy            # fetch, build, wrangler deploy
-npm run test:unit         # node:test unit suite for src/lib helpers
-npm run test:e2e          # full Playwright suite (builds cached site + preview)
-npm run test:e2e:red      # only cases tagged @red (frozen migration cases; all pass)
-npm run test:e2e:parity   # every case not tagged @red
-npm run test:e2e:headed
-npm run test:e2e:ui
-npm run test:e2e:report
-npm run typecheck         # astro check; must report zero errors
-npm run format            # prettier --write .
-npm run format:check      # prettier --check .
-npm run lint              # eslint .
-npm run lint:fix          # eslint . --fix
+mise install                    # install Node and pnpm from mise.toml
+pnpm install --frozen-lockfile  # install dependencies
+pnpm run fetch                  # refresh accounts snapshot and generated assets from Miniflux
+pnpm run seed                   # write the small deterministic demo snapshot (no network)
+pnpm run dev                    # Astro dev server
+pnpm run build                  # fetch, then static build to dist/
+pnpm run build:cached           # build from the local snapshot (seeds the demo only if missing)
+pnpm run preview                # serve dist/
+pnpm run deploy                 # fetch, build, wrangler deploy
+pnpm run test:unit              # node:test unit suite for src/lib helpers
+pnpm run test:e2e               # full Playwright suite (builds cached site + preview)
+pnpm run test:e2e:red           # only cases tagged @red (frozen migration cases; all pass)
+pnpm run test:e2e:parity        # every case not tagged @red
+pnpm run test:e2e:headed
+pnpm run test:e2e:ui
+pnpm run test:e2e:report
+pnpm run typecheck              # astro check; must report zero errors
+pnpm run format                 # prettier --write .
+pnpm run format:check           # prettier --check .
+pnpm run lint                   # eslint .
+pnpm run lint:fix               # eslint . --fix
 ```
 
-Long migrations and large features use the local `phased-work` skill. Scaffold the plan and evidence with `node .opencode/skills/phased-work/scripts/scaffold.mjs`; that adds `PRD.md`, `audit/`, and the `audit:measure`, `audit:inventory`, `audit:shots`, and `audit:verify` scripts (run through `npm run`). The skill's retire script removes them again when the effort closes.
+Long migrations and large features use the local `phased-work` skill. Scaffold the plan and evidence with `node .opencode/skills/phased-work/scripts/scaffold.mjs`; that adds `PRD.md`, `audit/`, and the `audit:measure`, `audit:inventory`, `audit:shots`, and `audit:verify` scripts (run through `pnpm run`). The skill's retire script removes them again when the effort closes.
 
 Syntax-check remaining plain JS after changing browser modules:
 
@@ -72,14 +73,14 @@ Every authored product, build, and test module is TypeScript. The conventions be
   `node --test 'tests/unit/**/*.test.ts'` run without `tsx`/`ts-node`.
 - Shared snapshot, account, row, and page-model contracts live in `src/lib/types.ts`; narrow types
   stay next to their module. Astro components declare `interface Props`.
-- `npm run typecheck` is `astro check` and must report
+- `pnpm run typecheck` is `astro check` and must report
   zero errors. CI runs it before `build`.
 - Use only erasable syntax: no enums, namespaces, or parameter properties. No `any` in exported
   signatures; narrow boundary data with guards instead of casts.
 - Exceptions: the inline `applyBootState()` script in `BaseLayout.astro` stays `is:inline`
   JavaScript; `.opencode/skills/**` and an active `audit/tools/**` stay `.mjs` agent tooling outside
   the product type check (`tsconfig.json` excludes `audit/`).
-- `node --check` covers the remaining `.mjs` tooling; use `npm run typecheck` for `.ts` files.
+- `node --check` covers the remaining `.mjs` tooling; use `pnpm run typecheck` for `.ts` files.
 
 ## Formatting and linting
 
@@ -94,7 +95,7 @@ Every authored product, build, and test module is TypeScript. The conventions be
   `~/.config/nvim/init.lua` setup, replaces the global `oxfmt` formatter with this project's
   Prettier for web filetypes, and maps `eslint` onto the web filetypes in `nvim-lint`.
 - `.editorconfig` mirrors the core style for editors that do not run Prettier.
-- Run `npm run format` and `npm run lint` before committing; `format:check` and `lint` run in CI
+- Run `pnpm run format` and `pnpm run lint` before committing; `format:check` and `lint` run in CI
   alongside `typecheck`.
 
 ## Environment and secrets
@@ -144,7 +145,7 @@ view, and the hand-written browser router and feed loader are gone. Every intera
 re-arms them after each `ClientRouter` navigation.
 
 The strict TypeScript migration is complete: every authored product, build, and test module is
-`.ts`, `npm run typecheck` reports zero errors, and CI runs the check before `build`. The only plain
+`.ts`, `pnpm run typecheck` reports zero errors, and CI runs the check before `build`. The only plain
 JavaScript left is the inline `applyBootState()` script, the `.opencode/skills/**` tooling, and the
 local `audit/tools/**` `.mjs` scripts while a phased effort is active.
 
@@ -202,7 +203,7 @@ a language switch to the alternate locale and a collection switcher when two or 
 | `src/scripts/account.ts`                   | Adds Escape and light-dismiss close to the native `<details>` collection menu. Resolves the current switcher per event because `ClientRouter` replaces `<body>`.                                                                                                                                                                                                                                                                           |
 | `src/scripts/sidebar.ts`                   | Blog filter, compact popover drawer, inert background, reveal of the server-rendered selected link, close-on-swap, and blog-list scroll save/restore across swaps. Reads the locale from `<html lang>` for labels and counts.                                                                                                                                                                                                              |
 | `src/scripts/reader-sanitize.ts`           | Browser-only allowlist sanitizer and URL checks for stored article HTML.                                                                                                                                                                                                                                                                                                                                                                   |
-| `src/data/accounts.json`                   | Generated and gitignored multi-account snapshot; written by `npm run fetch` or `npm run seed`, read by every page and by `astro.config.ts`.                                                                                                                                                                                                                                                                                                |
+| `src/data/accounts.json`                   | Generated and gitignored multi-account snapshot; written by `pnpm run fetch` or `pnpm run seed`, read by every page and by `astro.config.ts`.                                                                                                                                                                                                                                                                                              |
 | `scripts/seed-accounts.ts`                 | Writes the deterministic demo snapshot (`personal`/`work`, 40/2 blogs) for offline development and tests; `--if-missing` leaves a fetched snapshot alone.                                                                                                                                                                                                                                                                                  |
 | `scripts/fetch-feeds.ts`                   | Multi-account Miniflux client, account parsing, site grouping, icon writing, article sanitizing, entry normalization, and output orchestration.                                                                                                                                                                                                                                                                                            |
 | `scripts/fetch-accounts.ts`                | Sequential account fetch policy and output tree writer: `src/data/accounts.json` plus `public/articles/<account>/`. No legacy snapshot or root article copies.                                                                                                                                                                                                                                                                             |
@@ -210,6 +211,9 @@ a language switch to the alternate locale and a collection switcher when two or 
 | `public/_headers`                          | Cloudflare cache policy copied into `dist/`.                                                                                                                                                                                                                                                                                                                                                                                               |
 | `wrangler.jsonc`                           | Worker name, compatibility date, static asset directory.                                                                                                                                                                                                                                                                                                                                                                                   |
 | `playwright.config.ts`                     | Builds cached site, starts preview on port `4399`, prefers system Chromium.                                                                                                                                                                                                                                                                                                                                                                |
+| `mise.toml`                                | Pins the developer and CI toolchain: Node `26.14.0` LTS and pnpm `12.26.0`.                                                                                                                                                                                                                                                                                                                                                                |
+| `pnpm-workspace.yaml`                      | pnpm settings; `allowBuilds` permits the `esbuild` and `workerd` install scripts.                                                                                                                                                                                                                                                                                                                                                          |
+| `pnpm-lock.yaml`                           | Committed pnpm lockfile; CI installs with `pnpm install --frozen-lockfile`.                                                                                                                                                                                                                                                                                                                                                                |
 | `.prettierrc.json`                         | Prettier style: 100 columns, 2-space indent, single quotes, semicolons, always-parenthesized arrow parameters, trailing commas, and `prettier-plugin-astro` for `.astro` files.                                                                                                                                                                                                                                                            |
 | `.prettierignore`                          | Build output, generated snapshots, article/icon assets, the lockfile, and vendored agent tooling excluded from formatting.                                                                                                                                                                                                                                                                                                                 |
 | `eslint.config.js`                         | Flat ESLint config: `@eslint/js`, typescript-eslint, and `eslint-plugin-astro` recommended rules with browser and Node globals.                                                                                                                                                                                                                                                                                                            |
@@ -217,12 +221,12 @@ a language switch to the alternate locale and a collection switcher when two or 
 | `.nvim.lua`                                | Project-local Neovim `exrc` override: project Prettier through conform and project ESLint through nvim-lint, layered on the global init.                                                                                                                                                                                                                                                                                                   |
 | `tests/unit/`                              | `node:test` cases for the pure `src/lib/` helpers, account config, fetch outputs, and snapshot guards.                                                                                                                                                                                                                                                                                                                                     |
 | `tests/e2e/`                               | Playwright smoke suite for the built static site, including account routes, isolation, switcher, and legacy redirects.                                                                                                                                                                                                                                                                                                                     |
-| `tests/types/contracts.ts`                 | Compile-time type assertions for the domain and component prop contracts; covered by `npm run typecheck`.                                                                                                                                                                                                                                                                                                                                  |
-| `.github/workflows/deploy.yml`             | Scheduled and push-triggered build and Cloudflare deploy; accepts `MINIFLUX_ACCOUNTS` or the single-token fallback.                                                                                                                                                                                                                                                                                                                        |
+| `tests/types/contracts.ts`                 | Compile-time type assertions for the domain and component prop contracts; covered by `pnpm run typecheck`.                                                                                                                                                                                                                                                                                                                                 |
+| `.github/workflows/deploy.yml`             | Scheduled and push-triggered pnpm build and Cloudflare deploy; accepts `MINIFLUX_ACCOUNTS` or the single-token fallback.                                                                                                                                                                                                                                                                                                                   |
 | `.opencode/skills/phased-work/`            | Local project skill for long migrations and features: `scaffold.mjs`/`retire.mjs`, PRD and audit templates, the `LOOP.md` prompt, and the audit tools copied into `audit/tools/`.                                                                                                                                                                                                                                                          |
 | `skills-lock.json`                         | Pins the vendored `modern-web-guidance` agent skill; the skill files under `.agents/` are gitignored.                                                                                                                                                                                                                                                                                                                                      |
 
-Generated and gitignored: `src/data/accounts.json`, `public/icons/`, `public/articles/`, `dist/`, `.astro/`, `.wrangler/`, test artifacts. No feed content is committed; `npm run fetch` or `npm run seed` creates the snapshot locally.
+Generated and gitignored: `src/data/accounts.json`, `public/icons/`, `public/articles/`, `dist/`, `.astro/`, `.wrangler/`, test artifacts. No feed content is committed; `pnpm run fetch` or `pnpm run seed` creates the snapshot locally.
 
 ## Architecture
 
@@ -459,16 +463,16 @@ The site currently guarantees:
 
 - `tests/unit/` uses `node --test` for pure helper behavior: account config parsing and path builders, sequential fetch policy and output writing, the accounts snapshot guard, the seeded demo snapshot contract, the trimmed `preparePosts` model, `prepareBlogItems`, `highlightParts`, `blogItemsFromData`, and the i18n helpers (`localeOf`, `dirOf`, `t`, `tn`, `formatNumber`, `localizePath`, `stripLocale`, `normalizePath`, localized dates).
 - `tests/e2e/` uses Playwright against the built site and covers account routes and isolation, the collection switcher, legacy redirects, account article namespaces, navigation, search, blog filter, drawer, reader, theme, no-JS, accessibility hooks, both locales, and RTL behavior.
-- `npm run test:unit` and every E2E entry point run `npm run seed` first; the E2E web server also seeds before `build:cached`, so suites never depend on a locally fetched snapshot.
-- The phase-1 and phase-6 cases keep their `@red` tag as frozen records. They all pass now; `npm run test:e2e:red` is a regression check, not a to-do list. Do not add a new `@red` tag without a current PRD row that owns it.
-- `npm run test:e2e:parity` runs every untagged characterization case. Together with the red-tagged cases it makes the full suite.
+- `pnpm run test:unit` and every E2E entry point run `pnpm run seed` first; the E2E web server also seeds before `build:cached`, so suites never depend on a locally fetched snapshot.
+- The phase-1 and phase-6 cases keep their `@red` tag as frozen records. They all pass now; `pnpm run test:e2e:red` is a regression check, not a to-do list. Do not add a new `@red` tag without a current PRD row that owns it.
+- `pnpm run test:e2e:parity` runs every untagged characterization case. Together with the red-tagged cases it makes the full suite.
 
 ### Test-first workflow
 
 Phased work uses the local `phased-work` skill, which scaffolds `PRD.md` and `audit/` and runs one sub-phase per session through `audit/LOOP.md`:
 
 1. Write the behavior test first and tag it `@red` until the owning phase lands.
-2. Run `npm run test:e2e:red`, confirm each failure is an assertion or a 404, and save the output to `audit/phase-<n>/red-run.txt`.
+2. Run `pnpm run test:e2e:red`, confirm each failure is an assertion or a 404, and save the output to `audit/phase-<n>/red-run.txt`.
 3. Only then implement. The same test must pass without being edited.
 4. Untagged tests are characterization tests and must pass at every phase boundary.
 
@@ -476,14 +480,14 @@ Phased work uses the local `phased-work` skill, which scaffolds `PRD.md` and `au
 test('opens an account blog at /a/<account>/blog/<id>/', { tag: '@red' }, async ({ page }) => { ... });
 ```
 
-- `npm run test:e2e:parity` must be green before and after every phase.
-- `npm run test:e2e:red` must be all-failing before implementation and all-passing after it.
+- `pnpm run test:e2e:parity` must be green before and after every phase.
+- `pnpm run test:e2e:red` must be all-failing before implementation and all-passing after it.
 - Never tag a test `@red` if it already passes; that is a characterization test.
 - A test changes only with a PRD note explaining the contract change. Never bend a test to match code.
-- Run `npm run test:unit`, `npm run test:e2e`, `npm run build:cached`, `node --check` on changed plain JS/`.mjs`, and `git diff --check` after behavior-affecting work.
+- Run `pnpm run test:unit`, `pnpm run test:e2e`, `pnpm run build:cached`, `node --check` on changed plain JS/`.mjs`, and `git diff --check` after behavior-affecting work.
 - Do not mark a phase complete while tests fail.
 - The E2E config seeds the demo snapshot, builds the cached site, starts `astro preview` on `4399` (override with `E2E_PORT`), and reuses an existing server outside CI.
-- It prefers `/usr/bin/chromium`, `/usr/bin/chromium-browser`, or `/usr/bin/google-chrome`; otherwise run `npx playwright install chromium` once.
+- It prefers `/usr/bin/chromium`, `/usr/bin/chromium-browser`, or `/usr/bin/google-chrome`; otherwise run `pnpm exec playwright install chromium` once.
 - Failures write artifacts to `test-results/` and `playwright-report/`, both gitignored.
 
 ## Documentation workflow
@@ -501,6 +505,7 @@ test('opens an account blog at /a/<account>/blog/<id>/', { tag: '@red' }, async 
 
 ## Conventions
 
+- Use pnpm only: `pnpm install --frozen-lockfile` for a clean install and `pnpm run <script>` for every task. Never run `npm`/`yarn`, and never commit `package-lock.json` or `yarn.lock`.
 - Preserve existing markup, URLs, styling, accessibility behavior, and client-side behavior unless a change is intentional and covered by tests.
 - Add the failing test before the implementation for any behavior change. Tag it `@red` only while a PRD phase owns it.
 - Move CSS rules verbatim when relocating them. Do not restyle while moving.
@@ -526,6 +531,7 @@ test('opens an account blog at /a/<account>/blog/<id>/', { tag: '@red' }, async 
 
 ## Gotchas
 
+- The scripts named `fetch` and `seed` must be invoked as `pnpm run fetch` / `pnpm run seed`. Bare `pnpm fetch` is a built-in pnpm command that fills the store from the lockfile, so it never runs the project script.
 - The Worker is named `indieshelf`, so a deploy publishes to `indieshelf.mashrafdev.workers.dev`. The previous `webring-daily` Worker is a separate deployment; keep it for redirects or delete it once no shared links point there.
 - To serve the brand domain, add it as a Cloudflare Custom Domain for the Worker, then update `site` in `astro.config.ts` and the E2E origin constants. The build does not read the domain from the environment.
 - The theme storage key moved to `indie-shelf-theme`. The inline boot script and `theme.ts` still read `webring-daily-theme`, and `theme.ts` migrates a valid legacy value on init.
@@ -535,8 +541,8 @@ test('opens an account blog at /a/<account>/blog/<id>/', { tag: '@red' }, async 
 - Astro rejects a configured dynamic redirect whose destination does not match an existing dynamic route. That is why the legacy `/blog/<id>/` redirects are generated `Astro.redirect(target, 301)` pages over the default account's blogs, not entries in `redirects`. They still emit meta-refresh pages with delay 0 and need no JavaScript.
 - Those generated redirect pages add one page per default-account blog in each locale, so `dist/blog/` and `dist/ar/blog/` contain redirect HTML only.
 - `astro.config.ts` reads `src/data/accounts.json` synchronously to resolve the default account ID. The file must exist and parse before any build; `predev`, `prebuild:cached`, and `pretypecheck` seed the demo only when it is missing.
-- `npm run fetch` rewrites `src/data/accounts.json` with the accounts in `.env`. `npm run seed` rewrites it with the deterministic `personal`/`work` demo. `npm run test:unit` and every E2E entry point seed before running, so tests are independent of a local fetch; run `npm run fetch` again to restore live data for development.
-- `npm run dev` and `npm run build:cached` leave an existing fetched snapshot alone; only `npm run seed` or the test pre-hooks overwrite it.
+- `pnpm run fetch` rewrites `src/data/accounts.json` with the accounts in `.env`. `pnpm run seed` rewrites it with the deterministic `personal`/`work` demo. `pnpm run test:unit` and every E2E entry point seed before running, so tests are independent of a local fetch; run `pnpm run fetch` again to restore live data for development.
+- `pnpm run dev` and `pnpm run build:cached` leave an existing fetched snapshot alone; only `pnpm run seed` or the test pre-hooks overwrite it.
 - `PRD.md` and `audit/` exist only during a phased effort. They are gitignored, scaffolded by `.opencode/skills/phased-work/`, and deleted at retirement. A missing workspace is normal, not a bug.
 - While an effort is active, audit scripts write under `audit/` only. `audit:shots` needs a running `astro preview`; `audit:verify --strict` expects the `/a/<id>/` account tree in both locales.
 - A fetched snapshot can reference icons that no longer exist in `public/icons/`; a couple of 404s in a cached build are pre-existing data staleness, not a regression.
@@ -556,7 +562,7 @@ test('opens an account blog at /a/<account>/blog/<id>/', { tag: '@red' }, async 
 - The reader uses `closedby="any"` where supported and a pointerdown/pointerup fallback elsewhere, so text selection dragged onto the backdrop does not dismiss it.
 - Inline `onerror="this.remove()"` is retained for now; CSP hardening is out of scope.
 - Cloudflare serves only static files; the fetch script runs during build and needs no runtime bindings.
-- The English catalog is the message-key source of truth. `ar.ts` uses `satisfies Record<MessageKey, string>`, so a new English key without an Arabic translation fails `npm run typecheck`.
+- The English catalog is the message-key source of truth. `ar.ts` uses `satisfies Record<MessageKey, string>`, so a new English key without an Arabic translation fails `pnpm run typecheck`.
 - English zero uses the `.other` variant to keep the existing `0 posts` copy; Arabic uses its own `.zero` (no numeral) and `.two` forms. `tn()` falls back to `.other` when a locale lacks a category.
 - This Node/ICU build resolves `ar` to Latin digits, so do not assert Arabic-Indic numerals in tests. Dates and numbers still use locale month names and grouping.
 - The Arabic font stack lives in `--font-ui` under `:root[lang='ar']` because IBM Plex Mono has no Arabic glyphs. Arabic also drops uppercase/letter-spacing on eyebrows and brand tags, since both break joining.

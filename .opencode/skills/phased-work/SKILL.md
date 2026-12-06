@@ -43,8 +43,8 @@ into `scripts/tools/` here.
 
 ## Start an effort
 
-1. Work from the repository root on a clean baseline commit. Run `npm run test:unit` and
-   `npm run test:e2e` once so the baseline is known.
+1. Work from the repository root on a clean baseline commit. Run `pnpm run test:unit` and
+   `pnpm run test:e2e` once so the baseline is known.
 2. Scaffold:
 
    ```sh
@@ -59,12 +59,12 @@ into `scripts/tools/` here.
 4. Capture the baseline:
 
    ```sh
-   npm run build:cached
-   npm run preview -- --host 127.0.0.1 --port 4399 --ignore-lock   # separate shell
-   npm run audit:measure -- --label baseline
-   npm run audit:inventory -- --label baseline
-   npm run audit:shots -- --label baseline
-   npm run audit:verify -- --label baseline
+   pnpm run build:cached
+   pnpm run preview --host 127.0.0.1 --port 4399 --ignore-lock   # separate shell
+   pnpm run audit:measure -- --label baseline
+   pnpm run audit:inventory -- --label baseline
+   pnpm run audit:shots -- --label baseline
+   pnpm run audit:verify -- --label baseline
    ```
 5. Run the loop in fresh sessions:
 
@@ -78,7 +78,7 @@ into `scripts/tools/` here.
 - Phase 0 is audit and harness. Phase 1 writes failing tests (`@red`) and freezes them. The red run
   must fail for the right reason. Implementation turns those exact tests green without editing an
   assertion.
-- `npm run test:e2e:parity` (everything not tagged `@red`) must stay green at every boundary.
+- `pnpm run test:e2e:parity` (everything not tagged `@red`) must stay green at every boundary.
 - Every row writes `audit/phase-N/evidence.md`, updates `audit/traceability.md`, and updates
   `AGENTS.md` when behavior, structure, or commands change.
 - A human review gate (usually `0F`) is never ticked by the agent.
@@ -89,16 +89,16 @@ into `scripts/tools/` here.
 ## Project commands used by the loop
 
 ```sh
-npm run build:cached
-npm run test:unit
-npm run test:e2e:parity
-npm run test:e2e:red
+pnpm run build:cached
+pnpm run test:unit
+pnpm run test:e2e:parity
+pnpm run test:e2e:red
 node --check <changed plain js>
 git diff --check
-npm run audit:measure -- --label phase-N
-npm run audit:inventory -- --label phase-N
-npm run audit:shots -- --label phase-N   # needs the preview server
-npm run audit:verify -- --label phase-N
+pnpm run audit:measure -- --label phase-N
+pnpm run audit:inventory -- --label phase-N
+pnpm run audit:shots -- --label phase-N   # needs the preview server
+pnpm run audit:verify -- --label phase-N
 ```
 
 ## Retire an effort

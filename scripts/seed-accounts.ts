@@ -2,7 +2,7 @@
 /**
  * Writes a small, deterministic demo snapshot to src/data/accounts.json.
  *
- * The real snapshot is fetched from Miniflux with `npm run fetch`. This demo
+ * The real snapshot is fetched from Miniflux with `pnpm run fetch`. This demo
  * keeps tests, offline development, and cached builds working without
  * committing any feed content. `--if-missing` leaves an existing snapshot
  * alone so a local fetch is not overwritten by predev or build:cached.

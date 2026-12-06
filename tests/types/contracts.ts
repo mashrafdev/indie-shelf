@@ -1,6 +1,6 @@
 /**
  * Compile-time contracts for the domain types. This file is included in
- * `npm run typecheck`; it has no runtime assertions.
+ * `pnpm run typecheck`; it has no runtime assertions.
  */
 import type {
   AccountSummary,

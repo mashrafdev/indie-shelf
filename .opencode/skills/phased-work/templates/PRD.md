@@ -11,7 +11,7 @@
 ## 1. Problem
 
 What is wrong today, with evidence. Include the measured baseline from
-`npm run audit:measure -- --label baseline` and describe the concrete harm.
+`pnpm run audit:measure -- --label baseline` and describe the concrete harm.
 
 ## 2. Goals
 
@@ -112,7 +112,7 @@ Cover the behavior that must not regress and the fallbacks without JavaScript.
 
 #### 1E — Red gate and freeze
 
-Run `npm run test:e2e:red`, confirm each failure is an assertion or a 404, and save the output to
+Run `pnpm run test:e2e:red`, confirm each failure is an assertion or a 404, and save the output to
 `audit/phase-1/red-run.txt`. Freeze the tests. From here on, implementation never edits an
 assertion.
 
@@ -137,7 +137,7 @@ Run the audit tools with the `final` label, compare against baseline, and update
 
 #### 3.4 — Full suite green and evidence sign-off
 
-Run `npm run test:unit`, `npm run test:e2e`, `npm run build:cached`, `node --check` on changed
+Run `pnpm run test:unit`, `pnpm run test:e2e`, `pnpm run build:cached`, `node --check` on changed
 plain JS, and `git diff --check`. Fill the final evidence file.
 
 ## Sub-phase status

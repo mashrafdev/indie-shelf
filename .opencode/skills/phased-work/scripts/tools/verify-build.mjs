@@ -17,7 +17,7 @@ const itemsByFeed = new Map(
 
 const dist = path.join(ROOT, 'dist');
 if (!existsSync(dist)) {
-  console.error('No dist/. Run: npm run build:cached');
+  console.error('No dist/. Run: pnpm run build:cached');
   process.exit(1);
 }
 

@@ -3,18 +3,19 @@
   "type": "module",
   "version": "1.0.0",
   "private": true,
+  "packageManager": "pnpm@12.26.0",
   "scripts": {
     "fetch": "node scripts/fetch-feeds.ts",
     "seed": "node scripts/seed-accounts.ts",
     "predev": "node scripts/seed-accounts.ts --if-missing",
     "dev": "astro dev",
-    "build": "npm run fetch && astro build",
+    "build": "pnpm run fetch && astro build",
     "prebuild:cached": "node scripts/seed-accounts.ts --if-missing",
     "build:cached": "astro build",
     "preview": "astro preview",
-    "deploy": "npm run build && wrangler deploy",
+    "deploy": "pnpm run build && wrangler deploy",
     "pretypecheck": "node scripts/seed-accounts.ts --if-missing",
-    "test": "npm run test:e2e",
+    "test": "pnpm run test:e2e",
     "pretest:unit": "node scripts/seed-accounts.ts",
     "test:unit": "node --test 'tests/unit/**/*.test.ts'",
     "pretest:e2e": "node scripts/seed-accounts.ts",
@@ -38,14 +39,14 @@
     "astro": "7.4.13"
   },
   "engines": {
-    "node": ">=22.23.4",
-    "npm": ">=9.6.5"
+    "node": ">=26.14.0",
+    "pnpm": ">=12.26.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.2",
-    "@types/node": "^22.20.7",
+    "@types/node": "^26.6.11",
     "@types/sanitize-html": "^2.16.2",
     "eslint": "^10.16.0",
     "eslint-plugin-astro": "^3.2.3",

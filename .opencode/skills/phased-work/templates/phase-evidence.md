@@ -21,9 +21,9 @@ What this phase was allowed to change, and what it explicitly did not touch.
 ## Commands and results
 
 ```sh
-npm run build:cached            # exit 0
-npm run test:e2e:parity         # N passed
-npm run test:e2e:red            # N failed (expected) | N passed
+pnpm run build:cached            # exit 0
+pnpm run test:e2e:parity         # N passed
+pnpm run test:e2e:red            # N failed (expected) | N passed
 for f in $(git diff --name-only -- 'src/**/*.js'); do node --check "$f"; done
 git diff --check
 ```

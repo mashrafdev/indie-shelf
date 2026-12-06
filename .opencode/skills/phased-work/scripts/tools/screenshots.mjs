@@ -21,7 +21,7 @@ const MOBILE = { width: 390, height: 844 };
 
 const probe = await fetch(BASE_URL, { redirect: 'manual' }).catch(() => null);
 if (!probe) {
-  console.error(`No preview server at ${BASE_URL}. Run: npm run build:cached && npm run preview`);
+  console.error(`No preview server at ${BASE_URL}. Run: pnpm run build:cached && pnpm run preview`);
   process.exit(1);
 }
 

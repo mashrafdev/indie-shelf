@@ -40,9 +40,9 @@ row per session.
   Do not implement.
 - Implementation rows change only what turns the named red cases green. Never edit an assertion.
 - The last row of a phase runs the gate and updates the docs; it does not change behavior.
-- `npm run test:e2e:parity` must stay green after every row. The `@red` suite may still fail until
+- `pnpm run test:e2e:parity` must stay green after every row. The `@red` suite may still fail until
   its owning row lands.
-- Run the gate after every row: `npm run build:cached`, `node --check` on changed plain JS, and
+- Run the gate after every row: `pnpm run build:cached`, `node --check` on changed plain JS, and
   `git diff --check`.
 - Do not commit or push unless the user asks.
 

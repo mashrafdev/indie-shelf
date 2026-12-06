@@ -48,18 +48,18 @@
   locale-prefixed links, the language switch across a `ClientRouter` navigation, Arabic plural counts,
   and the RTL drawer opening from the right edge.
 
-Tests read the generated `src/data/accounts.json` through `tests/e2e/support.ts`. `npm run test:unit`
-and every E2E entry point run `npm run seed` first, so expectations follow the deterministic demo
+Tests read the generated `src/data/accounts.json` through `tests/e2e/support.ts`. `pnpm run test:unit`
+and every E2E entry point run `pnpm run seed` first, so expectations follow the deterministic demo
 `personal`/`work` fixture rather than a locally fetched snapshot.
 
 ## Run
 
 ```sh
-npm run typecheck          # astro check
-npm run test:unit          # node:test unit suite
-npm run test:e2e           # full Playwright suite
-npm run test:e2e:parity    # every case not tagged @red
-npm run test:e2e:red       # only cases tagged @red
+pnpm run typecheck          # astro check
+pnpm run test:unit          # node:test unit suite
+pnpm run test:e2e           # full Playwright suite
+pnpm run test:e2e:parity    # every case not tagged @red
+pnpm run test:e2e:red       # only cases tagged @red
 ```
 
 The suites and the Playwright config are TypeScript. `tests/types/contracts.ts` holds compile-time
@@ -74,7 +74,7 @@ Long migrations and large features use the local `phased-work` skill. It scaffol
 `PRD.md` and `audit/` workspace, runs one sub-phase per session, and retires them after the final
 gate. See `.opencode/skills/phased-work/SKILL.md`.
 
-The Playwright config builds with `npm run build:cached`, starts the preview server on port `4399`,
+The Playwright config builds with `pnpm run build:cached`, starts the preview server on port `4399`,
 and reuses an existing server outside CI. Set `E2E_PORT` to use another port.
 
 ## Browser
@@ -83,7 +83,7 @@ The config prefers a system Chromium at `/usr/bin/chromium`, `/usr/bin/chromium-
 `/usr/bin/google-chrome`. If none exists, install the Playwright browser once:
 
 ```sh
-npx playwright install chromium
+pnpm exec playwright install chromium
 ```
 
 ## Artifacts

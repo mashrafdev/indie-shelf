@@ -43,13 +43,13 @@ audit/
 The preview server must be running for screenshots:
 
 ```sh
-npm run build:cached
-npm run preview -- --host 127.0.0.1 --port 4399 --ignore-lock
+pnpm run build:cached
+pnpm run preview --host 127.0.0.1 --port 4399 --ignore-lock
 
-npm run audit:measure -- --label baseline
-npm run audit:inventory -- --label baseline
-npm run audit:shots -- --label baseline
-npm run audit:verify -- --label baseline
+pnpm run audit:measure -- --label baseline
+pnpm run audit:inventory -- --label baseline
+pnpm run audit:shots -- --label baseline
+pnpm run audit:verify -- --label baseline
 ```
 
 `audit:measure` and `audit:inventory` do not need the server. All four accept `--label` so before
@@ -63,8 +63,8 @@ Every test that describes behavior that does not exist yet is tagged `@red`:
 test('opens a blog at /blog/<id>/', { tag: '@red' }, async ({ page }) => { ... });
 ```
 
-- `npm run test:e2e:red` must fail during the red-gate row and pass once the owning row is done.
-- `npm run test:e2e:parity` must pass at every phase boundary.
+- `pnpm run test:e2e:red` must fail during the red-gate row and pass once the owning row is done.
+- `pnpm run test:e2e:parity` must pass at every phase boundary.
 - A test loses its `@red` tag only when the phase that implements it is complete.
 - Untagged tests are characterization tests: current behavior that must not regress.
 - Frozen `@red` cases from an earlier finished effort are regression cases, not pending work. Do
@@ -77,12 +77,12 @@ a PRD note explaining why the behavior contract changed.
 
 A phase is complete only when all of these are recorded in `audit/phase-N/evidence.md`:
 
-1. `npm run build:cached` succeeds.
-2. `npm run test:e2e:parity` passes.
-3. `npm run test:e2e:red` is at the expected state (all fail before the owning row, all pass after).
+1. `pnpm run build:cached` succeeds.
+2. `pnpm run test:e2e:parity` passes.
+3. `pnpm run test:e2e:red` is at the expected state (all fail before the owning row, all pass after).
 4. `node --check` passes for every changed `src/**/*.js`.
 5. `git diff --check` is clean.
-6. `npm run audit:measure -- --label phase-N` and `npm run audit:shots -- --label phase-N` are
+6. `pnpm run audit:measure -- --label phase-N` and `pnpm run audit:shots -- --label phase-N` are
    captured.
 7. `audit/traceability.md` and the PRD progress table are updated.
 
