@@ -65,3 +65,7 @@ The site is deployed to Cloudflare Workers as static assets. GitHub Actions buil
 - `AGENTS.md` is the source of truth for architecture, behavior, conventions, and verification.
 - `.opencode/skills/phased-work/` is the local workflow for long migrations and features; it scaffolds the gitignored `PRD.md` and `audit/` and removes them at retirement.
 - `tests/README.md` describes the unit and end-to-end suites.
+
+## License
+
+Released under the [MIT License](LICENSE).

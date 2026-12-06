@@ -3,6 +3,7 @@
   "type": "module",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "packageManager": "pnpm@12.26.0",
   "scripts": {
     "fetch": "node scripts/fetch-feeds.ts",

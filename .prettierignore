@@ -10,6 +10,7 @@ coverage/
 .opencode/
 audit/
 pnpm-lock.yaml
+LICENSE
 src/data/accounts.json
 public/icons/
 public/articles/
