@@ -2,6 +2,8 @@
 
 A static reading room for independent blogs, backed by a self-hosted [Miniflux](https://miniflux.app/) instance. Any site with a feed can be collected — a webring, a blogroll, or a hand-picked list — and each collection lives under `/a/<account>/`. Feeds are grouped by site, the latest story from each blog is listed on the home page, and every blog has its own page. `/` redirects to the default collection. The interface is available in English and Arabic under each collection.
 
+> **Disclaimer:** This project is built entirely by LLMs (AI coding agents). No human wrote the code.
+
 ## Quick start
 
 Requires [mise](https://mise.jdx.dev/) with the versions in `mise.toml` (Node.js 26.14.0 LTS and pnpm 12.26.0). Create `.env` from `.env.example` with your Miniflux server and either one token or an accounts JSON array:
