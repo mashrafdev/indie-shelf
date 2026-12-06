@@ -1,4 +1,6 @@
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
@@ -11,12 +13,19 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-a { color: var(--link); text-underline-offset: 0.16em; }
+a {
+  color: var(--link);
+  text-underline-offset: 0.16em;
+}
 
 button,
-input { font: inherit; }
+input {
+  font: inherit;
+}
 
-button { color: inherit; }
+button {
+  color: inherit;
+}
 
 .visually-hidden:where(:not(:focus-within, :active)) {
   position: absolute !important;
@@ -44,7 +53,9 @@ button { color: inherit; }
   transform: translateY(-180%);
 }
 
-.skip-link:focus { transform: translateY(0); }
+.skip-link:focus {
+  transform: translateY(0);
+}
 
 :where(a, button, input, summary):focus-visible {
   outline: 2px solid var(--focus);
@@ -60,7 +71,9 @@ button { color: inherit; }
   text-transform: uppercase;
 }
 
-.eyebrow span { color: var(--faint); }
+.eyebrow span {
+  color: var(--faint);
+}
 
 /* Page shell -------------------------------------------------------- */
 
@@ -164,7 +177,9 @@ button { color: inherit; }
   border-radius: 0.55rem;
 }
 
-.search-field input[type='search']:hover { border-color: var(--link); }
+.search-field input[type='search']:hover {
+  border-color: var(--link);
+}
 
 .search-field input[type='search']::placeholder {
   color: var(--faint);
@@ -178,9 +193,13 @@ button { color: inherit; }
 }
 
 @media (max-width: 40em) {
-  .page { padding-inline: 0.85rem; }
+  .page {
+    padding-inline: 0.85rem;
+  }
 
-  .layout { padding-block-start: 1.25rem; }
+  .layout {
+    padding-block-start: 1.25rem;
+  }
 }
 
 @media (pointer: coarse) {
@@ -194,12 +213,16 @@ button { color: inherit; }
     padding-block: 0.5rem;
   }
 
-  .search-field-compact input[type='search'] { min-block-size: 2.75rem; }
+  .search-field-compact input[type='search'] {
+    min-block-size: 2.75rem;
+  }
 }
 
 @media (forced-colors: active) {
   :where(a, button, input):focus-visible,
-  .row:has(a.title:focus-visible) { outline-color: Highlight; }
+  .row:has(a.title:focus-visible) {
+    outline-color: Highlight;
+  }
 
   .brand-mark,
   .blog-icon-wrap,

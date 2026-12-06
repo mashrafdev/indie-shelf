@@ -5,9 +5,7 @@ import { blogUrl, firstWord, gotoBlog, gotoLatest, hostOf, toSearchKey } from '.
 const blogKeys = (page: Page): Promise<string[]> =>
   page
     .locator('#blog-list > li')
-    .evaluateAll<string[], HTMLElement>((items) =>
-      items.map((item) => item.dataset.blogKey || '')
-    );
+    .evaluateAll<string[], HTMLElement>((items) => items.map((item) => item.dataset.blogKey || ''));
 
 const expectedBlogMatches = (keys: string[], term: string): number => {
   const needle = toSearchKey(term);
@@ -26,9 +24,7 @@ test.describe('blog directory filter', () => {
 
     await page.locator('#blog-filter').fill(term);
 
-    await expect(page.locator('#blog-count')).toHaveText(
-      `${matches} of ${keys.length} blogs`
-    );
+    await expect(page.locator('#blog-count')).toHaveText(`${matches} of ${keys.length} blogs`);
     await expect(page.locator('#blog-list > li:not([hidden])')).toHaveCount(matches);
     await expect(page.locator('#blog-list-empty')).toBeHidden();
   });
@@ -45,9 +41,7 @@ test.describe('blog directory filter', () => {
     const matches = expectedBlogMatches(keys, term);
     await page.locator('#blog-filter').fill(term);
 
-    await expect(page.locator('#blog-count')).toHaveText(
-      `${matches} of ${keys.length} blogs`
-    );
+    await expect(page.locator('#blog-count')).toHaveText(`${matches} of ${keys.length} blogs`);
     await expect(page.locator('#blog-list > li:not([hidden])')).toHaveCount(matches);
   });
 
@@ -70,26 +64,22 @@ test.describe('blog directory filter', () => {
     await expect(page.locator('#blog-list-empty')).toBeHidden();
   });
 
-  test(
-    'does not change the selected blog while filtering',
-    { tag: '@red' },
-    async ({ page }) => {
-      await gotoLatest(page);
+  test('does not change the selected blog while filtering', { tag: '@red' }, async ({ page }) => {
+    await gotoLatest(page);
 
-      const firstLink = page.locator('#blog-list .blog-link').first();
-      const blogId = (await firstLink.getAttribute('data-blog-id')) ?? '';
-      const currentLink = page.locator(`#blog-list .blog-link[data-blog-id="${blogId}"]`);
+    const firstLink = page.locator('#blog-list .blog-link').first();
+    const blogId = (await firstLink.getAttribute('data-blog-id')) ?? '';
+    const currentLink = page.locator(`#blog-list .blog-link[data-blog-id="${blogId}"]`);
 
-      await gotoBlog(page, blogId);
-      await expect(currentLink).toHaveAttribute('aria-current', /^(true|page)$/);
+    await gotoBlog(page, blogId);
+    await expect(currentLink).toHaveAttribute('aria-current', /^(true|page)$/);
 
-      await page.locator('#blog-filter').fill('zzzz-no-such-blog-zzzz');
+    await page.locator('#blog-filter').fill('zzzz-no-such-blog-zzzz');
 
-      await expect(currentLink).toHaveAttribute('aria-current', /^(true|page)$/);
-      await expect(page.locator('#blog-list-empty')).toBeVisible();
-      await expect(page).toHaveURL(blogUrl(blogId));
-    }
-  );
+    await expect(currentLink).toHaveAttribute('aria-current', /^(true|page)$/);
+    await expect(page.locator('#blog-list-empty')).toBeVisible();
+    await expect(page).toHaveURL(blogUrl(blogId));
+  });
 
   test('the filter resets after navigation', { tag: '@red' }, async ({ page }) => {
     await gotoLatest(page);

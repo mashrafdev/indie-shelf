@@ -29,7 +29,9 @@ const { title, description } = buildBlogPageMeta(blog, rows.length, locale, acco
 ---
 
 <BaseLayout title={title} description={description} locale={locale} path={path}>
-  <a class="skip-link" href="#main-content">{t(locale, 'app.skip')}</a>
+  <a class="skip-link" href="#main-content">
+    {t(locale, 'app.skip')}
+  </a>
 
   <AppBar
     generatedLabel={generatedLabel}
@@ -41,12 +43,7 @@ const { title, description } = buildBlogPageMeta(blog, rows.length, locale, acco
 
   <div class="page">
     <div class="layout">
-      <BlogSidebar
-        blogs={blogs}
-        locale={locale}
-        selectedId={blog.id}
-        account={account}
-      />
+      <BlogSidebar blogs={blogs} locale={locale} selectedId={blog.id} account={account} />
 
       <main class="main-content" id="main-content" tabindex="-1">
         <BlogView blog={blog} rows={rows} locale={locale} account={account} />

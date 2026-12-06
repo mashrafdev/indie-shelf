@@ -6,7 +6,7 @@ import { localizePath, type Locale } from '../../src/lib/i18n.ts';
 import type { Blog, FeedItem, FeedSnapshot } from '../../src/lib/types.ts';
 
 const accountsFixture = readAccounts(
-  JSON.parse(readFileSync(new URL('../../src/data/accounts.json', import.meta.url), 'utf8'))
+  JSON.parse(readFileSync(new URL('../../src/data/accounts.json', import.meta.url), 'utf8')),
 );
 
 const defaultFixture =
@@ -45,7 +45,7 @@ export const hostOf = (value: string): string => {
 
 export const urlKey = (
   value: string,
-  base = process.env.E2E_BASE_URL || `http://127.0.0.1:${process.env.E2E_PORT || '4399'}/`
+  base = process.env.E2E_BASE_URL || `http://127.0.0.1:${process.env.E2E_PORT || '4399'}/`,
 ): string => {
   const url = new URL(value, base);
   url.hash = '';
@@ -66,7 +66,7 @@ export const escapeHtml = (value: unknown): string =>
 
 export const onePixelPng = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
-  'base64'
+  'base64',
 );
 
 /**
@@ -77,7 +77,7 @@ export async function mockImages(page: Page): Promise<void> {
   await page.route('**/*', (route) =>
     route.request().resourceType() === 'image'
       ? route.fulfill({ status: 200, contentType: 'image/png', body: onePixelPng })
-      : route.continue()
+      : route.continue(),
   );
 }
 
@@ -89,7 +89,7 @@ export async function gotoLatest(page: Page, path = latestUrl()): Promise<void> 
 export const blogUrl = (id: string, locale: Locale = 'en'): string =>
   localizePath(
     locale,
-    `/a/${encodeURIComponent(defaultAccountId)}/blog/${encodeURIComponent(id)}/`
+    `/a/${encodeURIComponent(defaultAccountId)}/blog/${encodeURIComponent(id)}/`,
   );
 
 export async function gotoBlog(page: Page, id: string, locale: Locale = 'en'): Promise<void> {
@@ -98,7 +98,10 @@ export async function gotoBlog(page: Page, id: string, locale: Locale = 'en'): P
 }
 
 const siteKey = (value: unknown): string =>
-  String(value || '').trim().replace(/\/+$/, '').toLowerCase();
+  String(value || '')
+    .trim()
+    .replace(/\/+$/, '')
+    .toLowerCase();
 
 export function sampleBlogWithItems(): Blog & { items: FeedItem[] } {
   const blogs = getBlogEntries(data);
@@ -120,16 +123,14 @@ export function sampleBlogWithItems(): Blog & { items: FeedItem[] } {
 }
 
 export function firstReaderRow(page: Page): Locator {
-  return page
-    .locator('#post-list .row[data-blog-id]:has(a.title[href^="http"])')
-    .first();
+  return page.locator('#post-list .row[data-blog-id]:has(a.title[href^="http"])').first();
 }
 
 export async function mockArticles(
   page: Page,
   blogId: string,
   items: Record<string, string>,
-  options: { status?: number } = {}
+  options: { status?: number } = {},
 ): Promise<void> {
   const { status = 200 } = options;
 
@@ -145,6 +146,6 @@ export async function mockArticles(
         contentType: 'application/json',
         body: JSON.stringify({ items }),
       });
-    }
+    },
   );
 }

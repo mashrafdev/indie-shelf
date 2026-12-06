@@ -18,7 +18,9 @@ const { locale, account } = Astro.props;
   <div class="reader-panel">
     <header class="reader-head">
       <div class="reader-heading">
-        <p class="eyebrow"><span aria-hidden="true">//</span> {t(locale, 'reader.eyebrow')}</p>
+        <p class="eyebrow">
+          <span aria-hidden="true">//</span> {t(locale, 'reader.eyebrow')}
+        </p>
         <h2 class="reader-title" id="reader-title" dir="auto"></h2>
         <p class="reader-meta" id="reader-meta"></p>
       </div>

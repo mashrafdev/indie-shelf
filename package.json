@@ -28,7 +28,11 @@
     "pretest:e2e:ui": "node scripts/seed-accounts.ts",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:report": "playwright show-report",
-    "typecheck": "astro check"
+    "typecheck": "astro check",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix"
   },
   "dependencies": {
     "astro": "7.4.13"
@@ -39,11 +43,18 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.2",
     "@types/node": "^22.20.7",
     "@types/sanitize-html": "^2.16.2",
+    "eslint": "^10.16.0",
+    "eslint-plugin-astro": "^3.2.3",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "prettier-plugin-astro": "^1.1.2",
     "sanitize-html": "^2.18.2",
     "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
     "wrangler": "4.170.0"
   }
 }

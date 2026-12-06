@@ -42,18 +42,14 @@ test('falls back to one default account', () => {
       MINIFLUX_TOKEN: 'legacy-token',
       MINIFLUX_ACCOUNT_NAME: '  Personal  ',
     }),
-    [{ id: 'default', name: 'Personal', token: 'legacy-token' }]
+    [{ id: 'default', name: 'Personal', token: 'legacy-token' }],
   );
 
-  assert.deepEqual(
-    parseAccountConfig({ MINIFLUX_ACCOUNTS: '', MINIFLUX_TOKEN: 'legacy-token' }),
-    [{ id: 'default', name: 'Indie Shelf', token: 'legacy-token' }]
-  );
+  assert.deepEqual(parseAccountConfig({ MINIFLUX_ACCOUNTS: '', MINIFLUX_TOKEN: 'legacy-token' }), [
+    { id: 'default', name: 'Indie Shelf', token: 'legacy-token' },
+  ]);
 
-  assert.throws(
-    () => parseAccountConfig({}),
-    /MINIFLUX_ACCOUNTS|MINIFLUX_TOKEN/
-  );
+  assert.throws(() => parseAccountConfig({}), /MINIFLUX_ACCOUNTS|MINIFLUX_TOKEN/);
 });
 
 test('rejects invalid account configuration', () => {
@@ -83,13 +79,10 @@ test('rejects invalid account configuration', () => {
       (error: unknown) => {
         assert.ok(error instanceof Error, `${label}: expected an Error`);
         assert.ok(error.message.length > 0, `${label}: expected a message`);
-        assert.ok(
-          !error.message.includes(token),
-          `${label}: error must not include a token`
-        );
+        assert.ok(!error.message.includes(token), `${label}: error must not include a token`);
         return true;
       },
-      label
+      label,
     );
   }
 });
@@ -149,7 +142,10 @@ test('finds accounts, picks the default, and summarizes in order', () => {
     { id: 'work', name: 'Work' },
   ]);
 
-  assert.equal(defaultAccount({ defaultId: 'missing', accounts: snapshot.accounts })?.id, 'personal');
+  assert.equal(
+    defaultAccount({ defaultId: 'missing', accounts: snapshot.accounts })?.id,
+    'personal',
+  );
   assert.equal(defaultAccount({ accounts: [] }), null);
   assert.deepEqual(accountSummaries({ accounts: [] }), []);
 });
@@ -213,7 +209,10 @@ test('narrows the combined accounts snapshot', () => {
 
   assert.equal(narrowed.generatedAt, '');
   assert.equal(narrowed.defaultId, 'personal');
-  assert.deepEqual(narrowed.accounts.map((account) => account.id), ['personal', 'work']);
+  assert.deepEqual(
+    narrowed.accounts.map((account) => account.id),
+    ['personal', 'work'],
+  );
   assert.equal(narrowed.accounts[0]!.name, 'personal');
   assert.deepEqual(narrowed.accounts[0]!.blogs, []);
   assert.deepEqual(narrowed.accounts[0]!.posts, []);
@@ -237,13 +236,13 @@ test('narrows the combined accounts snapshot', () => {
 
 test('seeded demo snapshot has a valid default and content', () => {
   const accounts = readAccounts(
-    JSON.parse(readFileSync(new URL('../../src/data/accounts.json', import.meta.url), 'utf8'))
+    JSON.parse(readFileSync(new URL('../../src/data/accounts.json', import.meta.url), 'utf8')),
   );
 
   assert.equal(accounts.defaultId, 'personal');
   assert.deepEqual(
     accounts.accounts.map((account) => account.id),
-    ['personal', 'work']
+    ['personal', 'work'],
   );
   assert.ok(Date.parse(accounts.generatedAt));
   assert.ok(accounts.accounts.every((account) => account.blogs.length > 0));

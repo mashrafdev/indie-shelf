@@ -16,7 +16,7 @@ export const DEFAULT_LOCALE: Locale = 'en';
 export const LOCALES: Locale[] = ['en', 'ar'];
 export const LOCALE_INFO: Record<Locale, LocaleInfo> = {
   en: { nativeName: 'English', dir: 'ltr', ogLocale: 'en_US' },
-  ar: { nativeName: 'العربية', dir: 'rtl', ogLocale: 'ar_AR' }
+  ar: { nativeName: 'العربية', dir: 'rtl', ogLocale: 'ar_AR' },
 };
 
 const catalogs: Record<Locale, Record<MessageKey, string>> = { en, ar };
@@ -54,7 +54,7 @@ export function formatNumber(locale: Locale, value: number): string {
 export function t(locale: Locale, key: MessageKey, values: Values = {}): string {
   const template = catalogs[locale][key] ?? catalogs[DEFAULT_LOCALE][key];
   return template.replace(/\{(\w+)\}/g, (match, name: string) =>
-    Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : match
+    Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : match,
   );
 }
 
@@ -71,18 +71,13 @@ function pluralRuleOf(locale: Locale, count: number): Intl.LDMLPluralRule {
  * Look up a CLDR plural variant (`key.zero`, `key.one`, `key.few`, and so on)
  * and format `count` for the locale. Missing variants fall back to `.other`.
  */
-export function tn(
-  locale: Locale,
-  key: string,
-  count: number,
-  values: Values = {}
-): string {
+export function tn(locale: Locale, key: string, count: number, values: Values = {}): string {
   const catalog = catalogs[locale] as Record<string, string>;
   const candidate = `${key}.${pluralRuleOf(locale, count)}`;
   const chosen = candidate in catalog ? candidate : `${key}.other`;
   return t(locale, chosen as MessageKey, {
     count: formatNumber(locale, count),
-    ...values
+    ...values,
   });
 }
 

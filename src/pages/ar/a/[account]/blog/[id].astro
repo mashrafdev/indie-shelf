@@ -11,11 +11,4 @@ export const getStaticPaths = () => accountBlogPaths(readAccounts(accountsData),
 const { account, accounts, data, blog, rows } = Astro.props;
 ---
 
-<BlogPage
-  locale="ar"
-  blog={blog}
-  rows={rows}
-  account={account}
-  accounts={accounts}
-  data={data}
-/>
+<BlogPage locale="ar" blog={blog} rows={rows} account={account} accounts={accounts} data={data} />

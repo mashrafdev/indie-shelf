@@ -3,15 +3,12 @@ import type { Page } from '@playwright/test';
 import { blogUrl, gotoLatest, sampleBlogWithItems } from './support.ts';
 
 const THEME_KEY = 'indie-shelf-theme';
-const storedTheme = (page: Page) =>
-  page.evaluate((key) => localStorage.getItem(key), THEME_KEY);
+const storedTheme = (page: Page) => page.evaluate((key) => localStorage.getItem(key), THEME_KEY);
 
 test.describe('theme with a light system preference', () => {
   test.use({ colorScheme: 'light' });
 
-  test('toggles through the system preference and persists the override', async ({
-    page,
-  }) => {
+  test('toggles through the system preference and persists the override', async ({ page }) => {
     await gotoLatest(page);
 
     const meta = page.locator('meta[name="color-scheme"]');
@@ -20,7 +17,7 @@ test.describe('theme with a light system preference', () => {
     await expect(meta).toHaveAttribute('content', 'light dark');
     await expect(toggle).toHaveAccessibleName('Use dark');
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe(
-      'light dark'
+      'light dark',
     );
 
     await toggle.click();
@@ -29,7 +26,7 @@ test.describe('theme with a light system preference', () => {
     expect(await storedTheme(page)).toBe('dark');
     await expect(toggle).toHaveAccessibleName('Use light');
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe(
-      'dark'
+      'dark',
     );
 
     await toggle.click();
@@ -52,10 +49,7 @@ test.describe('theme with a light system preference', () => {
     await gotoLatest(page);
 
     expect(await page.evaluate(() => window.__initialColorScheme)).toBe('dark');
-    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
-      'content',
-      'dark'
-    );
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
     expect(await storedTheme(page)).toBe('dark');
   });
 
@@ -66,14 +60,9 @@ test.describe('theme with a light system preference', () => {
 
     await gotoLatest(page);
 
-    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
-      'content',
-      'dark'
-    );
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
     expect(await storedTheme(page)).toBe('dark');
-    expect(
-      await page.evaluate(() => localStorage.getItem('webring-daily-theme'))
-    ).toBeNull();
+    expect(await page.evaluate(() => localStorage.getItem('webring-daily-theme'))).toBeNull();
   });
 
   test('ignores an invalid stored value', async ({ page }) => {
@@ -85,15 +74,12 @@ test.describe('theme with a light system preference', () => {
 
     await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
       'content',
-      'light dark'
+      'light dark',
     );
 
     await page.locator('#theme-toggle').click();
 
-    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
-      'content',
-      'dark'
-    );
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
     expect(await storedTheme(page)).toBe('dark');
   });
 });
@@ -131,17 +117,14 @@ test.describe('theme with a dark system preference', () => {
 
     await gotoLatest(page);
 
-    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
-      'content',
-      'light'
-    );
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'light');
     expect(await storedTheme(page)).toBe('light');
 
     await page.locator('#theme-toggle').click();
 
     await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
       'content',
-      'light dark'
+      'light dark',
     );
     expect(await storedTheme(page)).toBeNull();
   });
@@ -158,13 +141,10 @@ test.describe('theme sync events', () => {
         localStorage.setItem(key, 'dark');
         window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
       },
-      { key: THEME_KEY }
+      { key: THEME_KEY },
     );
 
-    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
-      'content',
-      'dark'
-    );
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
   });
 
   test('re-reads the theme on a storage event', async ({ page }) => {
@@ -175,42 +155,29 @@ test.describe('theme sync events', () => {
         localStorage.setItem(key, 'dark');
         window.dispatchEvent(new StorageEvent('storage', { key }));
       },
-      { key: THEME_KEY }
+      { key: THEME_KEY },
     );
 
-    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
-      'content',
-      'dark'
-    );
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
   });
 });
 
 test.describe('theme across navigation', () => {
   test.use({ colorScheme: 'light' });
 
-  test('an explicit theme survives a ClientRouter navigation', async ({
-    page,
-  }) => {
+  test('an explicit theme survives a ClientRouter navigation', async ({ page }) => {
     await page.addInitScript((key) => {
       localStorage.setItem(key, 'dark');
     }, THEME_KEY);
 
     await gotoLatest(page);
-    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
-      'content',
-      'dark'
-    );
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
 
     const blog = sampleBlogWithItems();
-    await page
-      .locator(`#blog-list .blog-link[data-blog-id="${blog.id}"]`)
-      .click();
+    await page.locator(`#blog-list .blog-link[data-blog-id="${blog.id}"]`).click();
     await expect(page.locator('#blog-title')).toHaveText(blog.title);
 
-    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
-      'content',
-      'dark'
-    );
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
   });
 
   test(
@@ -222,10 +189,7 @@ test.describe('theme across navigation', () => {
       }, THEME_KEY);
 
       await gotoLatest(page);
-      await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
-        'content',
-        'dark'
-      );
+      await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
 
       await page.evaluate(() => {
         window.__swapTheme = null;
@@ -236,41 +200,31 @@ test.describe('theme across navigation', () => {
               document.querySelector('meta[name="color-scheme"]') as HTMLMetaElement | null
             )?.content;
           },
-          { once: true }
+          { once: true },
         );
       });
 
       const blog = sampleBlogWithItems();
-      await page
-        .locator(`#blog-list .blog-link[data-blog-id="${blog.id}"]`)
-        .click();
+      await page.locator(`#blog-list .blog-link[data-blog-id="${blog.id}"]`).click();
       await expect(page.locator('#blog-title')).toHaveText(blog.title);
 
-      await expect
-        .poll(() => page.evaluate(() => window.__swapTheme))
-        .toBe('dark');
-    }
+      await expect.poll(() => page.evaluate(() => window.__swapTheme)).toBe('dark');
+    },
   );
 
-  test(
-    'a blog page does not flash the wrong theme',
-    { tag: '@red' },
-    async ({ page }) => {
-      await page.addInitScript((key) => {
-        localStorage.setItem(key, 'dark');
-        document.addEventListener('DOMContentLoaded', () => {
-          window.__blogInitialColorScheme = (
-            document.querySelector('meta[name="color-scheme"]') as HTMLMetaElement | null
-          )?.content;
-        });
-      }, THEME_KEY);
+  test('a blog page does not flash the wrong theme', { tag: '@red' }, async ({ page }) => {
+    await page.addInitScript((key) => {
+      localStorage.setItem(key, 'dark');
+      document.addEventListener('DOMContentLoaded', () => {
+        window.__blogInitialColorScheme = (
+          document.querySelector('meta[name="color-scheme"]') as HTMLMetaElement | null
+        )?.content;
+      });
+    }, THEME_KEY);
 
-      const blog = sampleBlogWithItems();
-      await page.goto(blogUrl(blog.id), { waitUntil: 'domcontentloaded' });
+    const blog = sampleBlogWithItems();
+    await page.goto(blogUrl(blog.id), { waitUntil: 'domcontentloaded' });
 
-      expect(await page.evaluate(() => window.__blogInitialColorScheme)).toBe(
-        'dark'
-      );
-    }
-  );
+    expect(await page.evaluate(() => window.__blogInitialColorScheme)).toBe('dark');
+  });
 });

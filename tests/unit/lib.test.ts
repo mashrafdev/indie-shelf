@@ -2,12 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBlogIndex, getBlogEntries } from '../../src/lib/blogs.ts';
 import { preparePosts } from '../../src/lib/posts.ts';
-import type {
-  Blog,
-  FeedItem,
-  FeedSnapshot,
-  SnapshotInput,
-} from '../../src/lib/types.ts';
+import type { Blog, FeedItem, FeedSnapshot, SnapshotInput } from '../../src/lib/types.ts';
 
 const blogSource: SnapshotInput = {
   blogs: [
@@ -75,11 +70,7 @@ test('preparePosts keeps the fields the latest row renders', () => {
 
 test('prepareBlogItems maps a feed entry to the row model', async () => {
   const { prepareBlogItems } = await import('../../src/lib/posts.ts');
-  assert.equal(
-    typeof prepareBlogItems,
-    'function',
-    'prepareBlogItems export is missing'
-  );
+  assert.equal(typeof prepareBlogItems, 'function', 'prepareBlogItems export is missing');
 
   const [row] = prepareBlogItems(
     [
@@ -91,7 +82,7 @@ test('prepareBlogItems maps a feed entry to the row model', async () => {
         image: '/images/hello.png',
       },
     ],
-    blog()
+    blog(),
   );
 
   assert.equal(row.blogId, 'example-com');
@@ -105,11 +96,7 @@ test('prepareBlogItems maps a feed entry to the row model', async () => {
 
 test('prepareBlogItems drops entries whose link is not a safe http(s) URL', async () => {
   const { prepareBlogItems } = await import('../../src/lib/posts.ts');
-  assert.equal(
-    typeof prepareBlogItems,
-    'function',
-    'prepareBlogItems export is missing'
-  );
+  assert.equal(typeof prepareBlogItems, 'function', 'prepareBlogItems export is missing');
 
   const rows = prepareBlogItems(
     [
@@ -122,7 +109,7 @@ test('prepareBlogItems drops entries whose link is not a safe http(s) URL', asyn
         image: null,
       },
     ],
-    blog()
+    blog(),
   );
 
   assert.equal(rows.length, 1);
@@ -132,11 +119,7 @@ test('prepareBlogItems drops entries whose link is not a safe http(s) URL', asyn
 
 test('prepareBlogItems marks the first image inside the first six items as LCP', async () => {
   const { prepareBlogItems } = await import('../../src/lib/posts.ts');
-  assert.equal(
-    typeof prepareBlogItems,
-    'function',
-    'prepareBlogItems export is missing'
-  );
+  assert.equal(typeof prepareBlogItems, 'function', 'prepareBlogItems export is missing');
 
   const items: FeedItem[] = Array.from({ length: 7 }, (_, index) => ({
     title: `Item ${index}`,
@@ -167,11 +150,7 @@ test('highlightParts splits case-insensitively and returns one text part when th
 
 test('blogItemsFromData returns one item list per blog and merges duplicate feeds', async () => {
   const { blogItemsFromData } = await import('../../src/lib/blogs.ts');
-  assert.equal(
-    typeof blogItemsFromData,
-    'function',
-    'blogItemsFromData export is missing'
-  );
+  assert.equal(typeof blogItemsFromData, 'function', 'blogItemsFromData export is missing');
 
   const entry = (title: string, link: string): FeedItem => ({
     title,
@@ -203,23 +182,16 @@ test('blogItemsFromData returns one item list per blog and merges duplicate feed
   const items = itemsByBlog.get('example-com');
   assert.ok(items, 'expected one item list for example-com');
   assert.equal(items.length, 3);
-  assert.deepEqual(
-    items.map((item) => item.link).sort(),
-    [
-      'https://example.com/first',
-      'https://example.com/second',
-      'https://example.com/shared',
-    ]
-  );
+  assert.deepEqual(items.map((item) => item.link).sort(), [
+    'https://example.com/first',
+    'https://example.com/second',
+    'https://example.com/shared',
+  ]);
 });
 
 test('prepareBlogItems returns an empty array for a blog with no items', async () => {
   const { prepareBlogItems } = await import('../../src/lib/posts.ts');
-  assert.equal(
-    typeof prepareBlogItems,
-    'function',
-    'prepareBlogItems export is missing'
-  );
+  assert.equal(typeof prepareBlogItems, 'function', 'prepareBlogItems export is missing');
 
   assert.deepEqual(prepareBlogItems([], blog()), []);
 });

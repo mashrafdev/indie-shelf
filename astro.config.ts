@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { defineConfig, fontProviders } from 'astro/config';
 
 const accounts = JSON.parse(
-  readFileSync(new URL('./src/data/accounts.json', import.meta.url), 'utf8')
+  readFileSync(new URL('./src/data/accounts.json', import.meta.url), 'utf8'),
 ) as { defaultId: string };
 const defaultAccount = encodeURIComponent(accounts.defaultId);
 

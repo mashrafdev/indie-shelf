@@ -16,7 +16,9 @@ footer.site-footer {
   gap: 0.6rem 2.5rem;
 }
 
-.footer-inner p { margin: 0; }
+.footer-inner p {
+  margin: 0;
+}
 
 .footer-brand {
   display: inline-flex;
@@ -50,7 +52,9 @@ footer.site-footer {
   text-align: end;
 }
 
-.footer-credit a { text-underline-offset: 0.16em; }
+.footer-credit a {
+  text-underline-offset: 0.16em;
+}
 
 @media (max-width: 40em) {
   .footer-credit {

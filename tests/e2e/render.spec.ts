@@ -18,10 +18,7 @@ test.describe('initial render', () => {
     await expect(firstRow.locator('a.title')).toHaveText(firstPost.title);
     await expect(firstRow.locator('a.title')).toHaveAttribute('href', firstPost.link);
     await expect(firstRow.locator('.row-source-name')).toHaveText(firstPost.site);
-    await expect(firstRow.locator('.meta time')).toHaveAttribute(
-      'datetime',
-      firstPost.date ?? ''
-    );
+    await expect(firstRow.locator('.meta time')).toHaveAttribute('datetime', firstPost.date ?? '');
 
     await expect(page.locator('#blog-list .blog-link')).toHaveCount(data.blogs.length);
     await expect(page.locator('#blog-count')).toHaveText(`${data.blogs.length} blogs`);
@@ -30,28 +27,26 @@ test.describe('initial render', () => {
     await expect(page.locator('html')).toHaveClass(/\bjs\b/);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       'href',
-      `https://indieshelf.mashrafdev.workers.dev${latestUrl()}`
+      `https://indieshelf.mashrafdev.workers.dev${latestUrl()}`,
     );
     await expect(page.locator('meta[name="description"]')).toHaveAttribute(
       'content',
-      new RegExp(`${data.blogs.length} personal blogs`)
+      new RegExp(`${data.blogs.length} personal blogs`),
     );
     await expect(page.locator('.app-status')).toContainText('Updated');
     await expect(page.locator('.footer-credit')).toContainText('Updated');
   });
 
-  test('promotes only the first nearby thumbnail and lazy-loads the rest', async ({
-    page,
-  }) => {
+  test('promotes only the first nearby thumbnail and lazy-loads the rest', async ({ page }) => {
     await mockImages(page);
     await gotoLatest(page);
 
     const firstImageIndex = data.posts.findIndex(
-      (post) => typeof post.image === 'string' && post.image.trim()
+      (post) => typeof post.image === 'string' && post.image.trim(),
     );
     const laterImageIndex = data.posts.findIndex(
       (post, index) =>
-        index > firstImageIndex && typeof post.image === 'string' && post.image.trim()
+        index > firstImageIndex && typeof post.image === 'string' && post.image.trim(),
     );
 
     if (firstImageIndex >= 0 && firstImageIndex < 6) {

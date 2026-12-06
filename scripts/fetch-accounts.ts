@@ -39,7 +39,7 @@ export interface WriteAccountResult {
 export async function fetchAccountsSequentially<T extends AccountFetchResult>(
   accounts: AccountConfig[],
   fetchAccount: (account: AccountConfig) => Promise<T>,
-  log: (message: string) => void = (message) => console.log(message)
+  log: (message: string) => void = (message) => console.log(message),
 ): Promise<T[]> {
   const [defaultConfig] = accounts;
   if (!defaultConfig) {
@@ -76,13 +76,11 @@ export async function fetchAccountsSequentially<T extends AccountFetchResult>(
  */
 export function writeAccountOutputs(
   results: AccountFetchResult[],
-  options: WriteAccountOptions
+  options: WriteAccountOptions,
 ): WriteAccountResult {
   const defaultRun = results.find((result) => result.id === options.defaultId);
   if (!defaultRun) {
-    throw new Error(
-      `Default account ${options.defaultId} is missing from the fetch results.`
-    );
+    throw new Error(`Default account ${options.defaultId} is missing from the fetch results.`);
   }
 
   const tmpDir = `${options.articlesDir}.tmp`;

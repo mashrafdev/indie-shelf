@@ -69,7 +69,16 @@ function resolveNodes(): ReaderNodes | null {
   if (!reader || !title || !meta || !body || !status || !original || !close) return null;
   if (typeof reader.showModal !== 'function') return null;
 
-  return { reader, account: reader.dataset.account ?? '', title, meta, body, status, original, close };
+  return {
+    reader,
+    account: reader.dataset.account ?? '',
+    title,
+    meta,
+    body,
+    status,
+    original,
+    close,
+  };
 }
 
 function paragraph(text: string): HTMLParagraphElement {
@@ -186,7 +195,12 @@ function loadArticles(account: string, blogId: string): Promise<Map<string, stri
   return promise;
 }
 
-function openReader(target: ReaderNodes, row: HTMLElement, link: HTMLAnchorElement, original: string): void {
+function openReader(
+  target: ReaderNodes,
+  row: HTMLElement,
+  link: HTMLAnchorElement,
+  original: string,
+): void {
   const locale = currentLocale();
   const blogId = row.dataset.blogId || '';
   const articleTitle = link.textContent?.trim() || t(locale, 'reader.article');
@@ -303,17 +317,14 @@ export function initReader(): void {
     (event) => {
       if (event.target instanceof HTMLImageElement) event.target.remove();
     },
-    true
+    true,
   );
 
   // `closedby="any"` is not supported everywhere yet. Require the press and
   // the release to happen outside the panel, so selecting text inside the
   // article and dragging onto the backdrop does not dismiss it. Browsers
   // with native support keep their own light dismiss.
-  if (
-    typeof HTMLDialogElement !== 'undefined' &&
-    !('closedBy' in HTMLDialogElement.prototype)
-  ) {
+  if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
     let pressedOutside = false;
 
     const pointInReader = (event: PointerEvent): boolean => {

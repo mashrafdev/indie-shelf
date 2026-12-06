@@ -12,7 +12,9 @@ const showSource = variant !== 'blog';
   <div class="row-inner">
     <div class="body">
       <h2>
-        <a class="title" href={post.postUrl} dir="auto">{post.title}</a>
+        <a class="title" href={post.postUrl} dir="auto">
+          {post.title}
+        </a>
       </h2>
       {showSource ? (
         <p class="meta">
@@ -32,7 +34,9 @@ const showSource = variant !== 'blog';
               )}
               <span class="row-avatar-initial">{post.sourceInitial}</span>
             </span>
-            <span class="row-source-name" dir="auto">{post.sourceName}</span>
+            <span class="row-source-name" dir="auto">
+              {post.sourceName}
+            </span>
           </a>
           {post.dateLabel && (
             <>
@@ -48,7 +52,11 @@ const showSource = variant !== 'blog';
           </p>
         )
       )}
-      {post.desc && <p class="desc" dir="auto">{post.desc}</p>}
+      {post.desc && (
+        <p class="desc" dir="auto">
+          {post.desc}
+        </p>
+      )}
     </div>
     {post.imageUrl && (
       <img

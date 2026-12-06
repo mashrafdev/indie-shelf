@@ -38,9 +38,7 @@ const currentTheme = (): Theme => themeOverride || systemTheme();
 
 function applyTheme(): void {
   // The router can replace the head meta, so resolve it on every apply.
-  const colorSchemeMeta = document.querySelector<HTMLMetaElement>(
-    'meta[name="color-scheme"]'
-  );
+  const colorSchemeMeta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
   if (colorSchemeMeta) colorSchemeMeta.content = themeOverride || 'light dark';
 }
 

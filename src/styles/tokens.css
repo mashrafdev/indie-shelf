@@ -38,8 +38,8 @@
 
 /* Arabic needs a joining-aware font; IBM Plex Mono has no Arabic glyphs. */
 :root[lang='ar'] {
-  --font-ui: 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Geeza Pro', 'Segoe UI',
-    Tahoma, system-ui, sans-serif;
+  --font-ui:
+    'Noto Naskh Arabic', 'Noto Sans Arabic', 'Geeza Pro', 'Segoe UI', Tahoma, system-ui, sans-serif;
 }
 
 /* Letter-spacing and uppercasing break Arabic joining and add no signal. */

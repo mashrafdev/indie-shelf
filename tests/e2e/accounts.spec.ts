@@ -34,24 +34,18 @@ test.describe('account collections', () => {
     expect(redirectTarget(await arabic.text())).toBe(accountHomePath(defaultAccount.id, 'ar'));
   });
 
-  test(
-    'serves an account home at its prefixed route',
-    { tag: '@red' },
-    async ({ page }) => {
-      for (const account of accounts) {
-        const response = await page.goto(accountHomePath(account.id), {
-          waitUntil: 'domcontentloaded',
-        });
+  test('serves an account home at its prefixed route', { tag: '@red' }, async ({ page }) => {
+    for (const account of accounts) {
+      const response = await page.goto(accountHomePath(account.id), {
+        waitUntil: 'domcontentloaded',
+      });
 
-        expect(response?.status()).toBe(200);
-        await expect(page.locator('#latest-view')).toBeVisible();
-        await expect(page.locator('#post-list .row')).toHaveCount(accountCounts(account).posts);
-        await expect(page.locator('#blog-list .blog-link')).toHaveCount(
-          accountCounts(account).blogs
-        );
-      }
+      expect(response?.status()).toBe(200);
+      await expect(page.locator('#latest-view')).toBeVisible();
+      await expect(page.locator('#post-list .row')).toHaveCount(accountCounts(account).posts);
+      await expect(page.locator('#blog-list .blog-link')).toHaveCount(accountCounts(account).blogs);
     }
-  );
+  });
 
   test('serves account blog pages', { tag: '@red' }, async ({ page }) => {
     for (const account of accounts) {
@@ -96,23 +90,23 @@ test.describe('account collections', () => {
       expect(await page.title()).toContain(account.name);
       await expect(page.locator('meta[name="description"]')).toHaveAttribute(
         'content',
-        new RegExp(account.name)
+        new RegExp(account.name),
       );
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
         'href',
-        `${PRODUCTION_ORIGIN}${homePath}`
+        `${PRODUCTION_ORIGIN}${homePath}`,
       );
       await expect(page.locator('link[rel="alternate"][hreflang="en"]')).toHaveAttribute(
         'href',
-        `${PRODUCTION_ORIGIN}${homePath}`
+        `${PRODUCTION_ORIGIN}${homePath}`,
       );
       await expect(page.locator('link[rel="alternate"][hreflang="ar"]')).toHaveAttribute(
         'href',
-        `${PRODUCTION_ORIGIN}${accountHomePath(account.id, 'ar')}`
+        `${PRODUCTION_ORIGIN}${accountHomePath(account.id, 'ar')}`,
       );
       await expect(page.locator('link[rel="alternate"][hreflang="x-default"]')).toHaveAttribute(
         'href',
-        `${PRODUCTION_ORIGIN}${homePath}`
+        `${PRODUCTION_ORIGIN}${homePath}`,
       );
 
       const blog = sampleAccountBlog(account);
@@ -125,41 +119,37 @@ test.describe('account collections', () => {
       expect(title).toContain(blog.title);
       await expect(page.locator('meta[name="description"]')).toHaveAttribute(
         'content',
-        new RegExp(blog.host.replace(/\./g, '\\.'))
+        new RegExp(blog.host.replace(/\./g, '\\.')),
       );
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
         'href',
-        `${PRODUCTION_ORIGIN}${blogPath}`
+        `${PRODUCTION_ORIGIN}${blogPath}`,
       );
       await expect(page.locator('link[rel="alternate"][hreflang="ar"]')).toHaveAttribute(
         'href',
-        `${PRODUCTION_ORIGIN}${accountBlogPath(account.id, blog.id, 'ar')}`
+        `${PRODUCTION_ORIGIN}${accountBlogPath(account.id, blog.id, 'ar')}`,
       );
       await expect(page.locator('link[rel="alternate"][hreflang="x-default"]')).toHaveAttribute(
         'href',
-        `${PRODUCTION_ORIGIN}${blogPath}`
+        `${PRODUCTION_ORIGIN}${blogPath}`,
       );
     }
   });
 
-  test(
-    'returns 404 for unknown account and blog ids',
-    { tag: '@red' },
-    async ({ request }) => {
-      const knownHome = await request.get(accountHomePath(defaultAccount.id));
-      expect(knownHome.status()).toBe(200);
+  test('returns 404 for unknown account and blog ids', { tag: '@red' }, async ({ request }) => {
+    const knownHome = await request.get(accountHomePath(defaultAccount.id));
+    expect(knownHome.status()).toBe(200);
 
-      const knownBlog = sampleAccountBlog(defaultAccount);
-      const knownBlogPage = await request.get(accountBlogPath(defaultAccount.id, knownBlog.id));
-      expect(knownBlogPage.status()).toBe(200);
+    const knownBlog = sampleAccountBlog(defaultAccount);
+    const knownBlogPage = await request.get(accountBlogPath(defaultAccount.id, knownBlog.id));
+    expect(knownBlogPage.status()).toBe(200);
 
-      expect((await request.get('/a/not-a-real-account/')).status()).toBe(404);
-      expect((await request.get('/ar/a/not-a-real-account/')).status()).toBe(404);
-      expect((await request.get(accountBlogPath(defaultAccount.id, 'not-a-real-blog'))).status()).toBe(
-        404
-      );
-    }
-  );
+    expect((await request.get('/a/not-a-real-account/')).status()).toBe(404);
+    expect((await request.get('/ar/a/not-a-real-account/')).status()).toBe(404);
+    expect(
+      (await request.get(accountBlogPath(defaultAccount.id, 'not-a-real-blog'))).status(),
+    ).toBe(404);
+  });
 
   test('lists collections and marks the current one', { tag: '@red' }, async ({ page }) => {
     for (const locale of ['en', 'ar'] as const) {
@@ -193,7 +183,7 @@ async function expectPage(page: Page, path: string): Promise<void> {
 
 async function firstReaderInfo(
   page: Page,
-  scope: '#post-list' | '#blog-items'
+  scope: '#post-list' | '#blog-items',
 ): Promise<{ blogId: string; href: string; title: string }> {
   return page
     .locator(`${scope} .row[data-blog-id]:has(a.title[href^="http"])`)
@@ -221,9 +211,8 @@ function personalOnlySearchTerm(): string {
     if (!needle) continue;
 
     const matchesIn = (account: typeof defaultAccount): number =>
-      account.posts.filter((post) =>
-        toSearchKey(`${post.title} ${post.site}`).includes(needle)
-      ).length;
+      account.posts.filter((post) => toSearchKey(`${post.title} ${post.site}`).includes(needle))
+        .length;
 
     if (matchesIn(work) === 0 && matchesIn(defaultAccount) > 0) return term;
   }
@@ -257,12 +246,12 @@ test.describe('account isolation and navigation', () => {
     await expect(page.locator('#post-list .row')).toHaveCount(accountCounts(work).posts);
 
     const personalOnlyBlog = blogsForAccount(defaultAccount).find(
-      (blog) => !blogsForAccount(work).some((entry) => entry.id === blog.id)
+      (blog) => !blogsForAccount(work).some((entry) => entry.id === blog.id),
     );
     if (!personalOnlyBlog) throw new Error('Fixture has no blog unique to the default account');
 
     const workKeys = blogsForAccount(work).map((blog) =>
-      toSearchKey(`${blog.title} ${hostOf(blog.siteUrl)}`)
+      toSearchKey(`${blog.title} ${hostOf(blog.siteUrl)}`),
     );
     const host = hostOf(personalOnlyBlog.siteUrl);
     const matches = workKeys.filter((key) => key.includes(toSearchKey(host))).length;
@@ -270,9 +259,7 @@ test.describe('account isolation and navigation', () => {
     await page.locator('#q').fill('');
     await page.locator('#blog-filter').fill(host);
 
-    await expect(page.locator('#blog-count')).toHaveText(
-      `${matches} of ${workKeys.length} blogs`
-    );
+    await expect(page.locator('#blog-count')).toHaveText(`${matches} of ${workKeys.length} blogs`);
     await expect(page.locator('#blog-list > li:not([hidden])')).toHaveCount(matches);
     await expect(page.locator('#blog-list-empty')).toBeVisible();
     await expect(page.locator('#post-list .row')).toHaveCount(accountCounts(work).posts);
@@ -294,12 +281,12 @@ test.describe('account isolation and navigation', () => {
     await expectPage(page, accountBlogPath(work.id, shared.id));
     await expect(page.locator('#blog-items .row')).toHaveCount(workItems.length);
     await expect(page.locator('#blog-items .row a.title').first()).toHaveText(
-      workItems[0].title.trim()
+      workItems[0].title.trim(),
     );
 
     const personalOnlyTitle = personalItems[workItems.length].title.trim();
     await expect(page.locator('#blog-items a.title', { hasText: personalOnlyTitle })).toHaveCount(
-      0
+      0,
     );
   });
 
@@ -366,7 +353,7 @@ test.describe('account isolation and navigation', () => {
   test('reads the account article namespace', { tag: '@red' }, async ({ page }) => {
     const work = accountById('work');
     const blog = blogsForAccount(work).find(
-      (entry) => blogItemsForAccount(work, entry.id).length > 0
+      (entry) => blogItemsForAccount(work, entry.id).length > 0,
     );
     if (!blog) throw new Error('Work account has no blog with stored items');
 
@@ -378,12 +365,9 @@ test.describe('account isolation and navigation', () => {
     });
 
     const request = page.waitForRequest((candidate) =>
-      new URL(candidate.url()).pathname.startsWith('/articles/')
+      new URL(candidate.url()).pathname.startsWith('/articles/'),
     );
-    await page
-      .locator(`#blog-items .row[data-blog-id="${blog.id}"] a.title`)
-      .first()
-      .click();
+    await page.locator(`#blog-items .row[data-blog-id="${blog.id}"] a.title`).first().click();
 
     const loaded = await request;
     expect(new URL(loaded.url()).pathname).toBe(accountArticlePath(work.id, blog.id));
@@ -411,47 +395,38 @@ test.describe('account isolation and navigation', () => {
       [urlKey(info.href)]: '<p>Personal account article.</p>',
     });
 
-    await page
-      .locator(`#blog-items .row[data-blog-id="${shared.id}"] a.title`)
-      .first()
-      .click();
+    await page.locator(`#blog-items .row[data-blog-id="${shared.id}"] a.title`).first().click();
 
     await expect(page.locator('#reader-body')).toContainText('Work account article.');
     await expect(page.locator('#reader-body')).not.toContainText('Personal account article.');
     expect(requested).not.toContain(accountArticlePath(personal.id, shared.id));
   });
 
-  test(
-    'keeps modifier-clicks and non-blog rows direct',
-    { tag: '@red' },
-    async ({ page }) => {
-      const work = accountById('work');
-      await expectPage(page, accountHomePath(work.id));
+  test('keeps modifier-clicks and non-blog rows direct', { tag: '@red' }, async ({ page }) => {
+    const work = accountById('work');
+    await expectPage(page, accountHomePath(work.id));
 
-      const row = page.locator('#post-list .row[data-blog-id]').first();
-      const href = await row.locator('a.title').getAttribute('href');
-      expect(href).toMatch(/^https?:/);
+    const row = page.locator('#post-list .row[data-blog-id]').first();
+    const href = await row.locator('a.title').getAttribute('href');
+    expect(href).toMatch(/^https?:/);
 
-      await row.locator('a.title').evaluate((link) => {
-        document.addEventListener('click', (event) => event.preventDefault(), { once: true });
-        link.dispatchEvent(
-          new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ctrlKey: true })
-        );
-      });
-      await expect(page.locator('#reader')).not.toHaveJSProperty('open', true);
+    await row.locator('a.title').evaluate((link) => {
+      document.addEventListener('click', (event) => event.preventDefault(), { once: true });
+      link.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ctrlKey: true }),
+      );
+    });
+    await expect(page.locator('#reader')).not.toHaveJSProperty('open', true);
 
-      await row.evaluate((element) => {
-        const link = element.querySelector('a.title');
-        if (!link) throw new Error('missing title link');
-        element.removeAttribute('data-blog-id');
-        document.addEventListener('click', (event) => event.preventDefault(), { once: true });
-        link.dispatchEvent(
-          new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
-        );
-      });
-      await expect(page.locator('#reader')).not.toHaveJSProperty('open', true);
-    }
-  );
+    await row.evaluate((element) => {
+      const link = element.querySelector('a.title');
+      if (!link) throw new Error('missing title link');
+      element.removeAttribute('data-blog-id');
+      document.addEventListener('click', (event) => event.preventDefault(), { once: true });
+      link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+    });
+    await expect(page.locator('#reader')).not.toHaveJSProperty('open', true);
+  });
 });
 
 test.describe('account switcher behavior', () => {
@@ -479,57 +454,47 @@ test.describe('account switcher behavior', () => {
     await expect(switcher).not.toHaveAttribute('open', '');
   });
 
-  test(
-    'switches with ClientRouter and no query state',
-    { tag: '@red' },
-    async ({ page }) => {
-      type MarkedWindow = Window & { __accountSwitchMarker?: string };
-      const work = accountById('work');
+  test('switches with ClientRouter and no query state', { tag: '@red' }, async ({ page }) => {
+    type MarkedWindow = Window & { __accountSwitchMarker?: string };
+    const work = accountById('work');
 
-      await expectPage(page, accountHomePath(defaultAccount.id));
-      await page.evaluate(() => {
-        (window as MarkedWindow).__accountSwitchMarker = 'kept';
-      });
+    await expectPage(page, accountHomePath(defaultAccount.id));
+    await page.evaluate(() => {
+      (window as MarkedWindow).__accountSwitchMarker = 'kept';
+    });
 
-      await page.locator('#account-switch summary').click();
-      await page.locator(`.account-link[data-account-id="${work.id}"]`).click();
+    await page.locator('#account-switch summary').click();
+    await page.locator(`.account-link[data-account-id="${work.id}"]`).click();
 
-      await expect(page).toHaveURL(accountHomePath(work.id));
-      await expect(page.locator('#post-list .row')).toHaveCount(accountCounts(work).posts);
+    await expect(page).toHaveURL(accountHomePath(work.id));
+    await expect(page.locator('#post-list .row')).toHaveCount(accountCounts(work).posts);
 
-      const url = new URL(page.url());
-      expect(url.search).toBe('');
-      expect(url.searchParams.has('account')).toBe(false);
-      expect(await page.evaluate(() => (window as MarkedWindow).__accountSwitchMarker)).toBe(
-        'kept'
-      );
-    }
-  );
+    const url = new URL(page.url());
+    expect(url.search).toBe('');
+    expect(url.searchParams.has('account')).toBe(false);
+    expect(await page.evaluate(() => (window as MarkedWindow).__accountSwitchMarker)).toBe('kept');
+  });
 });
 
 test.describe('account switcher in Arabic', () => {
-  test(
-    'opens the account menu on the RTL inline edge',
-    { tag: '@red' },
-    async ({ page }) => {
-      await expectPage(page, accountHomePath(defaultAccount.id, 'ar'));
-      await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  test('opens the account menu on the RTL inline edge', { tag: '@red' }, async ({ page }) => {
+    await expectPage(page, accountHomePath(defaultAccount.id, 'ar'));
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 
-      await page.locator('#account-switch summary').click();
-      const menu = page.locator('#account-menu');
-      await expect(menu).toBeVisible();
+    await page.locator('#account-switch summary').click();
+    const menu = page.locator('#account-menu');
+    await expect(menu).toBeVisible();
 
-      const triggerBox = await page.locator('#account-switch').boundingBox();
-      const menuBox = await menu.boundingBox();
-      const viewport = page.viewportSize();
-      if (!triggerBox || !menuBox || !viewport) throw new Error('missing menu geometry');
+    const triggerBox = await page.locator('#account-switch').boundingBox();
+    const menuBox = await menu.boundingBox();
+    const viewport = page.viewportSize();
+    if (!triggerBox || !menuBox || !viewport) throw new Error('missing menu geometry');
 
-      expect(menuBox.x).toBeGreaterThanOrEqual(0);
-      expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(viewport.width);
-      expect(menuBox.x).toBeLessThan(triggerBox.x + triggerBox.width);
-      expect(menuBox.x + menuBox.width).toBeGreaterThan(triggerBox.x);
-    }
-  );
+    expect(menuBox.x).toBeGreaterThanOrEqual(0);
+    expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(viewport.width);
+    expect(menuBox.x).toBeLessThan(triggerBox.x + triggerBox.width);
+    expect(menuBox.x + menuBox.width).toBeGreaterThan(triggerBox.x);
+  });
 });
 
 test.describe('account theme continuity', () => {
@@ -559,31 +524,27 @@ test.describe('account theme continuity', () => {
 });
 
 test.describe('legacy account redirects', () => {
-  test(
-    'removes unprefixed account pages',
-    { tag: '@red' },
-    async ({ request }) => {
-      const blog = sampleAccountBlog(defaultAccount);
+  test('removes unprefixed account pages', { tag: '@red' }, async ({ request }) => {
+    const blog = sampleAccountBlog(defaultAccount);
 
-      const home = await request.get('/', { maxRedirects: 0 });
-      expect(home.status()).toBe(200);
-      expect(await home.text()).not.toContain('id="latest-view"');
+    const home = await request.get('/', { maxRedirects: 0 });
+    expect(home.status()).toBe(200);
+    expect(await home.text()).not.toContain('id="latest-view"');
 
-      const arabicHome = await request.get('/ar/', { maxRedirects: 0 });
-      expect(arabicHome.status()).toBe(200);
-      expect(await arabicHome.text()).not.toContain('id="latest-view"');
+    const arabicHome = await request.get('/ar/', { maxRedirects: 0 });
+    expect(arabicHome.status()).toBe(200);
+    expect(await arabicHome.text()).not.toContain('id="latest-view"');
 
-      const blogPage = await request.get(`/blog/${blog.id}/`, { maxRedirects: 0 });
-      expect(blogPage.status()).toBe(200);
-      expect(await blogPage.text()).not.toContain('id="blog-items"');
+    const blogPage = await request.get(`/blog/${blog.id}/`, { maxRedirects: 0 });
+    expect(blogPage.status()).toBe(200);
+    expect(await blogPage.text()).not.toContain('id="blog-items"');
 
-      const arabicBlogPage = await request.get(`/ar/blog/${blog.id}/`, {
-        maxRedirects: 0,
-      });
-      expect(arabicBlogPage.status()).toBe(200);
-      expect(await arabicBlogPage.text()).not.toContain('id="blog-items"');
-    }
-  );
+    const arabicBlogPage = await request.get(`/ar/blog/${blog.id}/`, {
+      maxRedirects: 0,
+    });
+    expect(arabicBlogPage.status()).toBe(200);
+    expect(await arabicBlogPage.text()).not.toContain('id="blog-items"');
+  });
 
   test(
     'redirects legacy blog links to the default account',
@@ -594,14 +555,14 @@ test.describe('legacy account redirects', () => {
       const english = await request.get(`/blog/${blog.id}/`, { maxRedirects: 0 });
       expect(english.status()).toBe(200);
       expect(redirectTarget(await english.text())).toBe(
-        accountBlogPath(defaultAccount.id, blog.id)
+        accountBlogPath(defaultAccount.id, blog.id),
       );
 
       const arabic = await request.get(`/ar/blog/${blog.id}/`, { maxRedirects: 0 });
       expect(arabic.status()).toBe(200);
       expect(redirectTarget(await arabic.text())).toBe(
-        accountBlogPath(defaultAccount.id, blog.id, 'ar')
+        accountBlogPath(defaultAccount.id, blog.id, 'ar'),
       );
-    }
+    },
   );
 });

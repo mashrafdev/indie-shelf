@@ -1,24 +1,16 @@
 import { test, expect } from './fixtures.ts';
 import type { Page } from '@playwright/test';
-import {
-  data,
-  firstWord,
-  gotoLatest,
-  sampleBlogWithItems,
-  toSearchKey,
-} from './support.ts';
+import { data, firstWord, gotoLatest, sampleBlogWithItems, toSearchKey } from './support.ts';
 
 const blog = sampleBlogWithItems();
 
 const expectedMatches = (term: string): number => {
   const needle = toSearchKey(term);
-  return data.posts.filter((post) =>
-    toSearchKey(`${post.title} ${post.site}`).includes(needle)
-  ).length;
+  return data.posts.filter((post) => toSearchKey(`${post.title} ${post.site}`).includes(needle))
+    .length;
 };
 
-const countLabel = (matches: number): string =>
-  `${matches} ${matches === 1 ? 'post' : 'posts'}`;
+const countLabel = (matches: number): string => `${matches} ${matches === 1 ? 'post' : 'posts'}`;
 
 const visibleRows = (page: Page) => page.locator('#post-list .row:not([hidden])');
 
@@ -31,9 +23,7 @@ async function visitBlogAndReturn(page: Page) {
 }
 
 test.describe('latest-post search', () => {
-  test('filters by title, updates the count, and clears with the button', async ({
-    page,
-  }) => {
+  test('filters by title, updates the count, and clears with the button', async ({ page }) => {
     await gotoLatest(page);
 
     const input = page.locator('#q');
@@ -71,7 +61,7 @@ test.describe('latest-post search', () => {
     await page.locator('#q').fill(term);
 
     await expect(page.locator('#count')).toHaveText(
-      `${matches} ${matches === 1 ? 'post' : 'posts'}`
+      `${matches} ${matches === 1 ? 'post' : 'posts'}`,
     );
     await expect(page.locator('#post-list .row:not([hidden])')).toHaveCount(matches);
   });
@@ -97,9 +87,7 @@ test.describe('latest-post search', () => {
     await input.press('Escape');
 
     await expect(input).toHaveValue('');
-    await expect(page.locator('#post-list .row:not([hidden])')).toHaveCount(
-      data.posts.length
-    );
+    await expect(page.locator('#post-list .row:not([hidden])')).toHaveCount(data.posts.length);
     await expect(page.locator('#clear-search')).toBeHidden();
   });
 
@@ -115,9 +103,7 @@ test.describe('latest-post search', () => {
     });
 
     await expect(page.locator('#q')).toHaveValue('');
-    await expect(page.locator('#post-list .row:not([hidden])')).toHaveCount(
-      data.posts.length
-    );
+    await expect(page.locator('#post-list .row:not([hidden])')).toHaveCount(data.posts.length);
   });
 
   test('removes a row image that fails to load', async ({ page }) => {
@@ -136,12 +122,8 @@ test.describe('latest-post search', () => {
     await expect(page.locator('#injected-thumb')).toHaveCount(0);
   });
 
-  test('keeps non-matching rows mounted with hidden="until-found"', async ({
-    page,
-  }) => {
-    const supported = await page.evaluate(
-      () => 'onbeforematch' in HTMLElement.prototype
-    );
+  test('keeps non-matching rows mounted with hidden="until-found"', async ({ page }) => {
+    const supported = await page.evaluate(() => 'onbeforematch' in HTMLElement.prototype);
     test.skip(!supported, 'hidden="until-found" is not supported in this browser');
 
     await gotoLatest(page);
@@ -168,22 +150,18 @@ test.describe('latest-post search', () => {
     }
   });
 
-  test(
-    'removes <mark> elements when the query is cleared',
-    { tag: '@red' },
-    async ({ page }) => {
-      await gotoLatest(page);
+  test('removes <mark> elements when the query is cleared', { tag: '@red' }, async ({ page }) => {
+    await gotoLatest(page);
 
-      const term = firstWord(data.posts[0].title);
-      await page.locator('#q').fill(term);
-      await expect(page.locator('#post-list mark').first()).toBeVisible();
+    const term = firstWord(data.posts[0].title);
+    await page.locator('#q').fill(term);
+    await expect(page.locator('#post-list mark').first()).toBeVisible();
 
-      await page.locator('#clear-search').click();
+    await page.locator('#clear-search').click();
 
-      await expect(page.locator('#q')).toHaveValue('');
-      await expect(page.locator('#post-list mark')).toHaveCount(0);
-    }
-  );
+    await expect(page.locator('#q')).toHaveValue('');
+    await expect(page.locator('#post-list mark')).toHaveCount(0);
+  });
 
   test('search works after returning from a blog page', async ({ page }) => {
     await gotoLatest(page);

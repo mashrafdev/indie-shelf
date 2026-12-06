@@ -7,10 +7,7 @@ export const test = base.extend({
 
     await use(page);
 
-    expect(
-      pageErrors,
-      `Uncaught page errors while running "${testInfo.title}"`
-    ).toEqual([]);
+    expect(pageErrors, `Uncaught page errors while running "${testInfo.title}"`).toEqual([]);
   },
 });
 

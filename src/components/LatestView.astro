@@ -14,8 +14,12 @@ const countLabel = tn(locale, 'home.count', posts.length);
 <section class="latest-view" id="latest-view" aria-labelledby="latest-heading">
   <header class="stream-head">
     <div>
-      <p class="eyebrow"><span aria-hidden="true">//</span> {t(locale, 'home.eyebrow')}</p>
-      <h1 id="latest-heading" tabindex="-1">{t(locale, 'home.heading')}</h1>
+      <p class="eyebrow">
+        <span aria-hidden="true">//</span> {t(locale, 'home.eyebrow')}
+      </p>
+      <h1 id="latest-heading" tabindex="-1">
+        {t(locale, 'home.heading')}
+      </h1>
       <p class="stream-sub">{t(locale, 'home.sub')}</p>
     </div>
   </header>
@@ -29,7 +33,9 @@ const countLabel = tn(locale, 'home.count', posts.length);
         placeholder={t(locale, 'home.searchPlaceholder')}
         controls="post-list"
       />
-      <span class="count" id="count" role="status" aria-atomic="true">{countLabel}</span>
+      <span class="count" id="count" role="status" aria-atomic="true">
+        {countLabel}
+      </span>
       <button
         class="button clear-search"
         id="clear-search"
@@ -44,7 +50,11 @@ const countLabel = tn(locale, 'home.count', posts.length);
   </search>
 
   <ul class="list" id="post-list" role="list" aria-label={t(locale, 'home.listLabel')}>
-    {posts.map((post) => <PostRow post={post} />)}
+    {posts.map((post) => (
+      <PostRow post={post} />
+    ))}
   </ul>
-  <p class="empty-state" id="empty-state" hidden>{t(locale, 'home.empty')}</p>
+  <p class="empty-state" id="empty-state" hidden>
+    {t(locale, 'home.empty')}
+  </p>
 </section>

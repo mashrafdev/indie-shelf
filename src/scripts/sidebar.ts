@@ -18,9 +18,7 @@ let savedNavScrollTop = 0;
 // Selection comes from the server-rendered aria-current, so this only has to
 // keep the selected blog visible when the drawer opens.
 function revealSelectedBlog(): void {
-  const selected = sidebar?.querySelector<HTMLElement>(
-    '.blog-link[aria-current="true"]'
-  );
+  const selected = sidebar?.querySelector<HTMLElement>('.blog-link[aria-current="true"]');
   const nav = selected?.closest<HTMLElement>('.blog-nav');
   if (!nav || !selected) return;
 
@@ -28,8 +26,7 @@ function revealSelectedBlog(): void {
   const selectedRect = selected.getBoundingClientRect();
   if (selectedRect.top >= navRect.top && selectedRect.bottom <= navRect.bottom) return;
 
-  nav.scrollTop +=
-    selectedRect.top - navRect.top - (nav.clientHeight - selected.offsetHeight) / 2;
+  nav.scrollTop += selectedRect.top - navRect.top - (nav.clientHeight - selected.offsetHeight) / 2;
 }
 
 // A real scroll position wins over centering the selected blog. Zero keeps the
@@ -126,9 +123,7 @@ function setSidebar(open: boolean, { returnFocus = false } = {}): void {
   }
 
   sidebarToggle.setAttribute('aria-expanded', String(open));
-  setToggleLabel(
-    t(currentLocale(), open ? 'app.blogsToggleHide' : 'app.blogsToggle')
-  );
+  setToggleLabel(t(currentLocale(), open ? 'app.blogsToggleHide' : 'app.blogsToggle'));
   if (!open && returnFocus) sidebarToggle.focus();
 }
 
@@ -203,7 +198,7 @@ export function initSidebar(): void {
       () => {
         savedNavScrollTop = navEl.scrollTop;
       },
-      { passive: true }
+      { passive: true },
     );
   }
 

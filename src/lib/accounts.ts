@@ -70,8 +70,7 @@ export function parseAccountConfig(env: AccountEnv): AccountConfig[] {
       throw new Error(`MINIFLUX_ACCOUNTS[${index}] (${id}) needs a non-empty token.`);
     }
 
-    const name =
-      typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim() : id;
+    const name = typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim() : id;
 
     return { id, name, token };
   });
@@ -125,7 +124,7 @@ function assertBlogId(id: string): void {
 
 export function getAccount<T extends NamedAccount>(
   snapshot: { accounts: T[] },
-  id: string
+  id: string,
 ): T | null {
   return snapshot.accounts.find((account) => account.id === id) ?? null;
 }

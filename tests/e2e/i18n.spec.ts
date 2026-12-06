@@ -10,7 +10,9 @@ import {
 } from './support.ts';
 
 test.describe('locales and direction', () => {
-  test('English stays the default at the default account home with an LTR document', async ({ page }) => {
+  test('English stays the default at the default account home with an LTR document', async ({
+    page,
+  }) => {
     await gotoLatest(page);
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
@@ -19,9 +21,7 @@ test.describe('locales and direction', () => {
     await expect(page.locator('#lang-switch')).toHaveAttribute('href', latestUrl('ar'));
   });
 
-  test('serves an Arabic home page with translated copy and RTL direction', async ({
-    page,
-  }) => {
+  test('serves an Arabic home page with translated copy and RTL direction', async ({ page }) => {
     const response = await page.goto(latestUrl('ar'), { waitUntil: 'domcontentloaded' });
     expect(response?.status()).toBe(200);
 
@@ -32,10 +32,7 @@ test.describe('locales and direction', () => {
     await expect(page.locator('#lang-switch')).toHaveAttribute('href', latestUrl());
     await expect(page.getByLabel('ابحث في المقالات بالعنوان أو اسم المدونة')).toBeVisible();
 
-    const href = await page
-      .locator('#blog-list .blog-link')
-      .first()
-      .getAttribute('href');
+    const href = await page.locator('#blog-list .blog-link').first().getAttribute('href');
     expect(href).toMatch(/^\/ar\/a\/[^/]+\/blog\/[^/]+\/$/);
   });
 
@@ -47,16 +44,11 @@ test.describe('locales and direction', () => {
 
     await expect(page.locator('#blog-title')).toHaveText(blog.title);
     await expect(page.locator('#back-to-latest')).toHaveAttribute('href', latestUrl('ar'));
-    await expect(page.locator('#lang-switch')).toHaveAttribute(
-      'href',
-      blogUrl(blog.id)
-    );
+    await expect(page.locator('#lang-switch')).toHaveAttribute('href', blogUrl(blog.id));
     await expect(page.locator('#blog-status-text')).toContainText('في هذه الخلاصة');
   });
 
-  test('the language switch keeps the route and survives a client navigation', async ({
-    page,
-  }) => {
+  test('the language switch keeps the route and survives a client navigation', async ({ page }) => {
     await gotoLatest(page);
     await page.evaluate(() => {
       window.__i18nMarker = 'kept';
@@ -85,9 +77,7 @@ test.describe('locales and direction', () => {
     await page.locator('#q').fill('zzzz-no-such-post-zzzz');
 
     await expect(page.locator('#count')).toHaveText('لا مقالات');
-    await expect(page.locator('#empty-state')).toHaveText(
-      'لا توجد مقالات تطابق هذه المرشحات.'
-    );
+    await expect(page.locator('#empty-state')).toHaveText('لا توجد مقالات تطابق هذه المرشحات.');
   });
 
   test('the Arabic reader uses localized chrome', async ({ page }) => {
@@ -111,10 +101,7 @@ test.describe('locales and direction', () => {
 
     await expect(page.locator('#reader')).toHaveJSProperty('open', true);
     await expect(page.locator('#reader-body')).toContainText('نص المقالة المخزنة.');
-    await expect(page.locator('#reader-close')).toHaveAttribute(
-      'aria-label',
-      'إغلاق المقالة'
-    );
+    await expect(page.locator('#reader-close')).toHaveAttribute('aria-label', 'إغلاق المقالة');
     await expect(page.locator('#reader-original')).toContainText('فتح المقالة الأصلية');
   });
 });
@@ -123,9 +110,7 @@ test.describe('RTL drawer', () => {
   // Position assertions are about the final drawer, not the slide animation.
   test.use({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
 
-  test('opens the compact drawer from the inline-start (right) edge', async ({
-    page,
-  }) => {
+  test('opens the compact drawer from the inline-start (right) edge', async ({ page }) => {
     await page.goto(latestUrl('ar'), { waitUntil: 'domcontentloaded' });
 
     const sidebar = page.locator('#blog-sidebar');
@@ -142,7 +127,7 @@ test.describe('RTL drawer', () => {
         sidebar.evaluate((element) => {
           const rect = element.getBoundingClientRect();
           return rect.left + rect.width;
-        })
+        }),
       )
       .toBeGreaterThan(clientWidth - 20);
     const box = await sidebar.boundingBox();
@@ -153,9 +138,6 @@ test.describe('RTL drawer', () => {
     // so it must not sit flush with the left edge like the LTR drawer.
     expect(box.x).toBeGreaterThan(0);
     expect(box.x + box.width).toBeGreaterThan(clientWidth - 20);
-    await expect(page.locator('#sidebar-close')).toHaveAttribute(
-      'aria-label',
-      'إغلاق المدونات'
-    );
+    await expect(page.locator('#sidebar-close')).toHaveAttribute('aria-label', 'إغلاق المدونات');
   });
 });

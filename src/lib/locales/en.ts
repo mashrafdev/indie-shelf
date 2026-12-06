@@ -78,8 +78,7 @@ export const en = {
   'blog.siteFallbackHost': 'this site',
 
   'account.blog.title': '{blog} · {account} · Indie Shelf',
-  'account.blog.description.zero':
-    'No posts from {host} in {account}, collected by Indie Shelf.',
+  'account.blog.description.zero': 'No posts from {host} in {account}, collected by Indie Shelf.',
   'account.blog.description.one':
     '{count} post from {host} in {account}, collected by Indie Shelf.',
   'account.blog.description.two':
@@ -112,7 +111,7 @@ export const en = {
   'reader.missingReason':
     'Miniflux did not store the article body for this post, or it has not been fetched yet. Open the original to keep reading.',
   'reader.footNote': 'Reading stored feed content',
-  'reader.openOriginal': 'Open original article'
+  'reader.openOriginal': 'Open original article',
 } as const;
 
 export type MessageKey = keyof typeof en;

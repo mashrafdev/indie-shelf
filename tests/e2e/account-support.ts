@@ -20,7 +20,7 @@ export interface AccountsFixture {
 }
 
 export const accountsFixture = JSON.parse(
-  readFileSync(new URL('../../src/data/accounts.json', import.meta.url), 'utf8')
+  readFileSync(new URL('../../src/data/accounts.json', import.meta.url), 'utf8'),
 ) as AccountsFixture;
 
 export const accounts = accountsFixture.accounts;
@@ -40,11 +40,8 @@ export const accountSummaries = accounts.map(({ id, name }) => ({ id, name }));
 export const accountHomePath = (id: string, locale: Locale = 'en'): string =>
   localizePath(locale, `/a/${encodeURIComponent(id)}/`);
 
-export const accountBlogPath = (
-  id: string,
-  blogId: string,
-  locale: Locale = 'en'
-): string => localizePath(locale, `/a/${encodeURIComponent(id)}/blog/${encodeURIComponent(blogId)}/`);
+export const accountBlogPath = (id: string, blogId: string, locale: Locale = 'en'): string =>
+  localizePath(locale, `/a/${encodeURIComponent(id)}/blog/${encodeURIComponent(blogId)}/`);
 
 export const accountArticlePath = (id: string, blogId: string): string =>
   `/articles/${encodeURIComponent(id)}/${encodeURIComponent(blogId)}.json`;
@@ -100,7 +97,7 @@ export function sharedBlog(): Blog {
   if (!other) throw new Error('Fixture needs a secondary account');
 
   const shared = blogsForAccount(defaultAccount).find((blog) =>
-    blogsForAccount(other).some((entry) => entry.id === blog.id)
+    blogsForAccount(other).some((entry) => entry.id === blog.id),
   );
   if (!shared) throw new Error('Fixture needs a blog shared by two accounts');
   return shared;
@@ -109,7 +106,7 @@ export function sharedBlog(): Blog {
 export async function gotoAccountHome(
   page: Page,
   id: string,
-  locale: Locale = 'en'
+  locale: Locale = 'en',
 ): Promise<void> {
   await page.goto(accountHomePath(id, locale), { waitUntil: 'domcontentloaded' });
   await page.locator('#post-list .row').first().waitFor({ state: 'attached' });
@@ -119,7 +116,7 @@ export async function gotoAccountBlog(
   page: Page,
   id: string,
   blogId: string,
-  locale: Locale = 'en'
+  locale: Locale = 'en',
 ): Promise<void> {
   await page.goto(accountBlogPath(id, blogId, locale), { waitUntil: 'domcontentloaded' });
   await page.locator('#blog-items .row').first().waitFor({ state: 'attached' });
@@ -130,7 +127,7 @@ export async function mockAccountArticles(
   accountId: string,
   blogId: string,
   items: Record<string, string>,
-  options: { status?: number } = {}
+  options: { status?: number } = {},
 ): Promise<void> {
   const { status = 200 } = options;
 

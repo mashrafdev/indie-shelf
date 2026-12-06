@@ -48,10 +48,7 @@ export function formatPostDate(iso: unknown, locale: Locale = 'en'): string {
   return postDateFormatter(locale).format(date);
 }
 
-export function formatGeneratedDate(
-  iso: string | null | undefined,
-  locale: Locale = 'en'
-): string {
+export function formatGeneratedDate(iso: string | null | undefined, locale: Locale = 'en'): string {
   if (typeof iso !== 'string') return '';
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? '' : generatedFormatter(locale).format(date);

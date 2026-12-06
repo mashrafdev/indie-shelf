@@ -54,9 +54,7 @@ function readItem(value: unknown): FeedItem | null {
 
 function readFeed(value: unknown): FeedSnapshot | null {
   if (!isRecord(value)) return null;
-  const items = Array.isArray(value.items)
-    ? compact(value.items.map(readItem))
-    : [];
+  const items = Array.isArray(value.items) ? compact(value.items.map(readItem)) : [];
   return {
     site: stringOr(value.site),
     siteUrl: stringOr(value.siteUrl),
@@ -98,12 +96,8 @@ export function readAccounts(value: unknown): AccountsSnapshot {
       accounts.push({
         id: candidate.id,
         name: stringOr(candidate.name) || candidate.id,
-        blogs: Array.isArray(candidate.blogs)
-          ? compact(candidate.blogs.map(readBlog))
-          : [],
-        posts: Array.isArray(candidate.posts)
-          ? compact(candidate.posts.map(readFeed))
-          : [],
+        blogs: Array.isArray(candidate.blogs) ? compact(candidate.blogs.map(readBlog)) : [],
+        posts: Array.isArray(candidate.posts) ? compact(candidate.posts.map(readFeed)) : [],
       });
     }
   }
@@ -120,7 +114,9 @@ export function readAccounts(value: unknown): AccountsSnapshot {
   };
 }
 
-/** Read `/articles/<id>.json`; non-string bodies are dropped, not rendered. */export function readArticleItems(value: unknown): Map<string, string> {
+/** Read `/articles/<id>.json`; non-string bodies are dropped, not rendered. */ export function readArticleItems(
+  value: unknown,
+): Map<string, string> {
   const record = isRecord(value) && isRecord(value.items) ? value.items : {};
   const items = new Map<string, string>();
   for (const [key, entry] of Object.entries(record)) {

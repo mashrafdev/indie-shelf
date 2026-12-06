@@ -55,8 +55,7 @@ export const ar = {
   'home.count.other': '{count} مقالة',
 
   'account.home.title': '{account} · Indie Shelf',
-  'account.home.description':
-    'أحدث القصص من {count} مدونة شخصية في {account}، تُحدَّث مرتين يوميًا.',
+  'account.home.description': 'أحدث القصص من {count} مدونة شخصية في {account}، تُحدَّث مرتين يوميًا.',
   'account.switchLabel': 'تبديل المجموعة. الحالية: {account}',
   'account.switchEyebrow': 'المجموعة',
   'account.menuLabel': 'اختر مجموعة',
@@ -77,21 +76,15 @@ export const ar = {
   'blog.siteFallbackHost': 'هذا الموقع',
 
   'account.blog.title': '{blog} · {account} · Indie Shelf',
-  'account.blog.description.zero':
-    'لا مقالات من {host} في {account}، جُمعت بواسطة Indie Shelf.',
-  'account.blog.description.one':
-    'مقالة واحدة من {host} في {account}، جُمعت بواسطة Indie Shelf.',
-  'account.blog.description.two':
-    'مقالتان من {host} في {account}، جُمعتا بواسطة Indie Shelf.',
-  'account.blog.description.few':
-    '{count} مقالات من {host} في {account}، جُمعت بواسطة Indie Shelf.',
-  'account.blog.description.many':
-    '{count} مقالة من {host} في {account}، جُمعت بواسطة Indie Shelf.',
+  'account.blog.description.zero': 'لا مقالات من {host} في {account}، جُمعت بواسطة Indie Shelf.',
+  'account.blog.description.one': 'مقالة واحدة من {host} في {account}، جُمعت بواسطة Indie Shelf.',
+  'account.blog.description.two': 'مقالتان من {host} في {account}، جُمعتا بواسطة Indie Shelf.',
+  'account.blog.description.few': '{count} مقالات من {host} في {account}، جُمعت بواسطة Indie Shelf.',
+  'account.blog.description.many': '{count} مقالة من {host} في {account}، جُمعت بواسطة Indie Shelf.',
   'account.blog.description.other':
     '{count} مقالة من {host} في {account}، جُمعت بواسطة Indie Shelf.',
 
-  'footer.note':
-    'غرفة قراءة يومية للويب المستقل. تُحفظ المقالات بواسطة قارئ Miniflux مستضاف ذاتيًا.',
+  'footer.note': 'غرفة قراءة يومية للويب المستقل. تُحفظ المقالات بواسطة قارئ Miniflux مستضاف ذاتيًا.',
   'footer.updated': 'آخر تحديث {date}.',
   'footer.fontBefore': 'مضبوط بخط ',
   'footer.fontAfter': '، رخصة SIL OFL 1.1.',
@@ -110,5 +103,5 @@ export const ar = {
   'reader.missingReason':
     'لم يحفظ Miniflux نص هذه المقالة، أو لم يُجلب بعد. افتح الأصل لمتابعة القراءة.',
   'reader.footNote': 'قراءة محتوى خلاصة محفوظ',
-  'reader.openOriginal': 'فتح المقالة الأصلية'
+  'reader.openOriginal': 'فتح المقالة الأصلية',
 } satisfies Record<MessageKey, string>;

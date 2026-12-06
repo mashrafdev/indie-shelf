@@ -148,10 +148,7 @@ export function sanitizeReaderHtml(html: unknown, base: string): DocumentFragmen
           continue;
         }
         if (
-          (name === 'width' ||
-            name === 'height' ||
-            name === 'colspan' ||
-            name === 'rowspan') &&
+          (name === 'width' || name === 'height' || name === 'colspan' || name === 'rowspan') &&
           !/^\d{1,5}$/.test(attribute.value)
         ) {
           node.removeAttribute(attribute.name);

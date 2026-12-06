@@ -28,11 +28,7 @@ export interface AccountBlogProps {
   rows: BlogRow[];
 }
 
-function prepareRows(
-  items: FeedItem[],
-  blog: Blog,
-  locale: Locale
-): BlogRow[] {
+function prepareRows(items: FeedItem[], blog: Blog, locale: Locale): BlogRow[] {
   const siteUrl = safeHttpUrl(blog.siteUrl);
 
   return prepareBlogItems(items, blog, locale).map((row) => ({
@@ -51,7 +47,7 @@ function summaryOf(account: { id: string; name: string }): AccountSummary {
 /** One `/a/<id>/` route per account, in configuration order. */
 export function accountHomePaths(
   snapshot: AccountsSnapshot,
-  locale: Locale
+  _locale: Locale,
 ): Array<{ params: { account: string }; props: AccountHomeProps }> {
   const accounts = snapshot.accounts.map(summaryOf);
 
@@ -72,7 +68,7 @@ export function accountHomePaths(
 /** One `/a/<id>/blog/<blog-id>/` route per account blog. */
 export function accountBlogPaths(
   snapshot: AccountsSnapshot,
-  locale: Locale
+  locale: Locale,
 ): Array<{ params: { account: string; id: string }; props: AccountBlogProps }> {
   const accounts = snapshot.accounts.map(summaryOf);
 

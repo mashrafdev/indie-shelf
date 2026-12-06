@@ -117,13 +117,11 @@ const newestFirst = (a: FeedItem, b: FeedItem): number => {
  * Group every stored entry under its blog ID. Feeds for one site are merged
  * and entries sharing a URL are kept once, mirroring the fetch-time merge.
  */
-export function blogItemsFromData(
-  data: SnapshotInput | null | undefined
-): Map<string, FeedItem[]> {
+export function blogItemsFromData(data: SnapshotInput | null | undefined): Map<string, FeedItem[]> {
   const blogs = getBlogEntries(data);
   const blogIndex = createBlogIndex(blogs);
   const itemsByBlog = new Map<string, FeedItem[]>(
-    blogs.map((blog): [string, FeedItem[]] => [blog.id, []])
+    blogs.map((blog): [string, FeedItem[]] => [blog.id, []]),
   );
   const seenByBlog = new Map<string, Set<string>>();
 
@@ -157,7 +155,7 @@ export function blogItemsFromData(
 
 export function createBlogIndex(blogs: Blog[]): BlogIndex {
   const byId = new Map<string, Blog>(
-    (Array.isArray(blogs) ? blogs : []).map((blog): [string, Blog] => [blog.id, blog])
+    (Array.isArray(blogs) ? blogs : []).map((blog): [string, Blog] => [blog.id, blog]),
   );
   const idByKey = new Map<string, string>();
 
@@ -172,11 +170,7 @@ export function createBlogIndex(blogs: Blog[]): BlogIndex {
     byId,
     idForPost(post) {
       if (!post) return '';
-      return (
-        idByKey.get(siteKeyOf(post.siteUrl)) ||
-        idByKey.get(siteKeyOf(post.feedUrl)) ||
-        ''
-      );
+      return idByKey.get(siteKeyOf(post.siteUrl)) || idByKey.get(siteKeyOf(post.feedUrl)) || '';
     },
   };
 }

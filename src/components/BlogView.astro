@@ -25,16 +25,24 @@ const countLabel = tn(locale, 'blog.itemCount', itemCount);
   </div>
 
   <header class="blog-detail-header">
-    <p class="eyebrow"><span aria-hidden="true">//</span> {t(locale, 'blog.eyebrow')}</p>
-    <h1 id="blog-title" tabindex="-1" dir="auto">{blog.title}</h1>
+    <p class="eyebrow">
+      <span aria-hidden="true">//</span> {t(locale, 'blog.eyebrow')}
+    </p>
+    <h1 id="blog-title" tabindex="-1" dir="auto">
+      {blog.title}
+    </h1>
     <p class="blog-detail-meta">
       <span>
         {t(locale, 'blog.siteLabel')}
-        <a id="blog-site-link" href={siteUrl}>{hostOf(siteUrl) || t(locale, 'blog.siteFallback')}</a>
+        <a id="blog-site-link" href={siteUrl}>
+          {hostOf(siteUrl) || t(locale, 'blog.siteFallback')}
+        </a>
       </span>
       <span>
         {t(locale, 'blog.feedLabel')}
-        <a class="blog-feed-url" id="blog-feed-link" href={feedUrl} dir="ltr">{feedUrl}</a>
+        <a class="blog-feed-url" id="blog-feed-link" href={feedUrl} dir="ltr">
+          {feedUrl}
+        </a>
       </span>
     </p>
   </header>
@@ -46,9 +54,9 @@ const countLabel = tn(locale, 'blog.itemCount', itemCount);
   </div>
 
   <ul class="list" id="blog-items" role="list" aria-label={t(locale, 'blog.listLabel')}>
-    {rows.map((post) => <PostRow post={post} variant="blog" />)}
+    {rows.map((post) => (
+      <PostRow post={post} variant="blog" />
+    ))}
   </ul>
-  {itemCount === 0 && (
-    <p class="empty-state">{t(locale, 'blog.empty')}</p>
-  )}
+  {itemCount === 0 && <p class="empty-state">{t(locale, 'blog.empty')}</p>}
 </section>

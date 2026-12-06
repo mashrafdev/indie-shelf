@@ -9,7 +9,10 @@ export function safeHttpUrl(value: unknown, base = ''): string {
 }
 
 export function siteKeyOf(value: unknown): string {
-  return String(value || '').trim().replace(/\/+$/, '').toLowerCase();
+  return String(value || '')
+    .trim()
+    .replace(/\/+$/, '')
+    .toLowerCase();
 }
 
 export function hostOf(value: unknown): string {

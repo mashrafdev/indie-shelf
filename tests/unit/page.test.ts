@@ -8,12 +8,9 @@ import { buildBlogPageMeta, buildPageModel } from '../../src/lib/page.ts';
 import type { Blog } from '../../src/lib/types.ts';
 
 const accounts = readAccounts(
-  JSON.parse(
-    readFileSync(new URL('../../src/data/accounts.json', import.meta.url), 'utf8')
-  )
+  JSON.parse(readFileSync(new URL('../../src/data/accounts.json', import.meta.url), 'utf8')),
 );
 const [defaultSnapshot, secondarySnapshot] = accounts.accounts;
-const defaultSummary = { id: defaultSnapshot!.id, name: defaultSnapshot!.name };
 const secondarySummary = { id: secondarySnapshot!.id, name: secondarySnapshot!.name };
 
 const guestSnapshot = {
@@ -54,17 +51,15 @@ test('account home paths cover every account in both locales', () => {
 
   assert.deepEqual(
     english.map((entry) => entry.params.account),
-    accounts.accounts.map((account) => account.id)
+    accounts.accounts.map((account) => account.id),
   );
   assert.deepEqual(
     arabic.map((entry) => entry.params.account),
-    accounts.accounts.map((account) => account.id)
+    accounts.accounts.map((account) => account.id),
   );
 
   for (const entry of english) {
-    const snapshot = accounts.accounts.find(
-      (account) => account.id === entry.params.account
-    );
+    const snapshot = accounts.accounts.find((account) => account.id === entry.params.account);
     assert.ok(snapshot);
     assert.deepEqual(entry.props.account, {
       id: snapshot.id,
@@ -82,7 +77,7 @@ test('account blog paths stay inside each account in both locales', () => {
 
   assert.deepEqual(
     arabic.map((entry) => entry.params),
-    english.map((entry) => entry.params)
+    english.map((entry) => entry.params),
   );
 
   for (const snapshot of accounts.accounts) {
@@ -94,17 +89,15 @@ test('account blog paths stay inside each account in both locales', () => {
   }
 
   const shared = getBlogEntries(defaultSnapshot!).find((blog) =>
-    getBlogEntries(secondarySnapshot!).some((entry) => entry.id === blog.id)
+    getBlogEntries(secondarySnapshot!).some((entry) => entry.id === blog.id),
   );
   assert.ok(shared, 'fixture needs a shared blog');
 
   const personal = english.find(
-    (entry) =>
-      entry.params.account === defaultSnapshot!.id && entry.params.id === shared.id
+    (entry) => entry.params.account === defaultSnapshot!.id && entry.params.id === shared.id,
   );
   const work = english.find(
-    (entry) =>
-      entry.params.account === secondarySnapshot!.id && entry.params.id === shared.id
+    (entry) => entry.params.account === secondarySnapshot!.id && entry.params.id === shared.id,
   );
   assert.ok(personal && work);
   assert.ok(personal.props.rows.length > work.props.rows.length);

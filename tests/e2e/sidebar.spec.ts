@@ -132,10 +132,7 @@ test.describe('compact drawer', () => {
     expect(viewport).not.toBeNull();
     if (!box || !viewport) throw new Error('missing box or viewport');
 
-    await page.mouse.click(
-      Math.min(viewport.width - 5, box.x + box.width + 10),
-      box.y + 120
-    );
+    await page.mouse.click(Math.min(viewport.width - 5, box.x + box.width + 10), box.y + 120);
 
     await expect.poll(() => isPopoverOpen(sidebar)).toBe(false);
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -161,7 +158,7 @@ test.describe('compact drawer', () => {
       await expect(page).toHaveURL(blogUrl(blogId));
       await expect(page.locator('#blog-items .row').first()).toBeAttached();
       await expect(page.locator('#blog-title')).toBeFocused();
-    }
+    },
   );
 
   test(
@@ -181,28 +178,24 @@ test.describe('compact drawer', () => {
       await expect(page).toHaveURL(blogUrl(blogId));
 
       await expectCompactDrawerBooted(page);
-    }
+    },
   );
 
-  test(
-    'restores the compact drawer after browser Back',
-    { tag: '@red' },
-    async ({ page }) => {
-      await gotoLatest(page);
+  test('restores the compact drawer after browser Back', { tag: '@red' }, async ({ page }) => {
+    await gotoLatest(page);
 
-      const firstLink = page.locator('#blog-list .blog-link').first();
-      await page.locator('#sidebar-toggle').click();
-      await expect.poll(() => isPopoverOpen(page.locator('#blog-sidebar'))).toBe(true);
+    const firstLink = page.locator('#blog-list .blog-link').first();
+    await page.locator('#sidebar-toggle').click();
+    await expect.poll(() => isPopoverOpen(page.locator('#blog-sidebar'))).toBe(true);
 
-      await firstLink.click();
-      await expect(page.locator('#blog-title')).toBeFocused();
+    await firstLink.click();
+    await expect(page.locator('#blog-title')).toBeFocused();
 
-      await page.goBack();
-      await page.locator('#post-list .row').first().waitFor({ state: 'attached' });
+    await page.goBack();
+    await page.locator('#post-list .row').first().waitFor({ state: 'attached' });
 
-      await expectCompactDrawerBooted(page);
-    }
-  );
+    await expectCompactDrawerBooted(page);
+  });
 
   test(
     'keeps the sidebar scroll position on compact screens',
@@ -210,7 +203,6 @@ test.describe('compact drawer', () => {
     async ({ page }) => {
       await gotoLatest(page);
 
-      const sidebar = page.locator('#blog-sidebar');
       const toggle = page.locator('#sidebar-toggle');
       const nav = page.locator('.blog-nav');
 
@@ -231,7 +223,7 @@ test.describe('compact drawer', () => {
       await expect
         .poll(() => page.locator('.blog-nav').evaluate((element) => element.scrollTop))
         .toBe(saved);
-    }
+    },
   );
 
   test('leaving the compact layout removes the popover mode', async ({ page }) => {
@@ -245,12 +237,12 @@ test.describe('compact drawer', () => {
 
     await page.setViewportSize({ width: 1200, height: 900 });
 
-    await expect.poll(() => sidebar.evaluate((element) => element.hasAttribute('popover'))).toBe(
-      false
-    );
-    await expect.poll(() => sidebar.evaluate((element) => element.hasAttribute('role'))).toBe(
-      false
-    );
+    await expect
+      .poll(() => sidebar.evaluate((element) => element.hasAttribute('popover')))
+      .toBe(false);
+    await expect
+      .poll(() => sidebar.evaluate((element) => element.hasAttribute('role')))
+      .toBe(false);
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(toggle).toBeHidden();
     await expect(page.locator('#main-content')).toHaveJSProperty('inert', false);
@@ -270,27 +262,23 @@ test.describe('wide layout', () => {
     await expect(page.locator('#main-content')).toHaveJSProperty('inert', false);
   });
 
-  test(
-    'keeps the sidebar scroll position on wide screens',
-    { tag: '@red' },
-    async ({ page }) => {
-      await gotoLatest(page);
+  test('keeps the sidebar scroll position on wide screens', { tag: '@red' }, async ({ page }) => {
+    await gotoLatest(page);
 
-      const nav = page.locator('.blog-nav');
-      const saved = await nav.evaluate((element) => {
-        element.scrollTop = 400;
-        return element.scrollTop;
-      });
-      expect(saved).toBeGreaterThan(0);
+    const nav = page.locator('.blog-nav');
+    const saved = await nav.evaluate((element) => {
+      element.scrollTop = 400;
+      return element.scrollTop;
+    });
+    expect(saved).toBeGreaterThan(0);
 
-      await clickVisibleSidebarLink(page);
-      await page.locator('#blog-title').waitFor();
+    await clickVisibleSidebarLink(page);
+    await page.locator('#blog-title').waitFor();
 
-      await expect
-        .poll(() => page.locator('.blog-nav').evaluate((element) => element.scrollTop))
-        .toBe(saved);
-    }
-  );
+    await expect
+      .poll(() => page.locator('.blog-nav').evaluate((element) => element.scrollTop))
+      .toBe(saved);
+  });
 });
 
 test.describe('sidebar selection without JavaScript', () => {
@@ -304,11 +292,11 @@ test.describe('sidebar selection without JavaScript', () => {
       await gotoBlog(page, blog.id);
 
       const current = page.locator(
-        '#blog-list .blog-link[aria-current]:not([aria-current="false"])'
+        '#blog-list .blog-link[aria-current]:not([aria-current="false"])',
       );
 
       await expect(current).toHaveCount(1);
       await expect(current).toHaveAttribute('data-blog-id', blog.id);
-    }
+    },
   );
 });

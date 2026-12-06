@@ -18,16 +18,14 @@ interface Props {
 }
 
 const { locale, data, account, accounts } = Astro.props;
-const { title, posts, blogs, description, generatedLabel } = buildPageModel(
-  data,
-  locale,
-  account
-);
+const { title, posts, blogs, description, generatedLabel } = buildPageModel(data, locale, account);
 const path = accountPath(account.id);
 ---
 
 <BaseLayout title={title} description={description} locale={locale} path={path}>
-  <a class="skip-link" href="#main-content">{t(locale, 'app.skip')}</a>
+  <a class="skip-link" href="#main-content">
+    {t(locale, 'app.skip')}
+  </a>
 
   <AppBar
     generatedLabel={generatedLabel}

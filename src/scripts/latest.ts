@@ -121,7 +121,7 @@ export function initLatest(): void {
     (event) => {
       if (event.target instanceof HTMLImageElement) event.target.remove();
     },
-    true
+    true,
   );
 
   // A bfcache restore keeps the rows but can drop the marks, so re-apply.

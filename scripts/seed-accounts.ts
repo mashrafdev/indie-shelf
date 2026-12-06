@@ -23,7 +23,7 @@ const DATA_FILE = join(
   '..',
   'src',
   'data',
-  'accounts.json'
+  'accounts.json',
 );
 const GENERATED_AT = '2026-12-05T00:00:00.000Z';
 const DAY_MS = 86_400_000;
@@ -41,19 +41,13 @@ const blog = (title: string, host: string): BlogDirectoryEntry => ({
   icon: '',
 });
 
-const items = (
-  title: string,
-  host: string,
-  count: number,
-  startOffset: number
-): FeedItem[] =>
+const items = (title: string, host: string, count: number, startOffset: number): FeedItem[] =>
   Array.from({ length: count }, (_, index) => ({
     title: `${title} #${index + 1}`,
     link: `https://${host}/posts/${index + 1}`,
     date: isoDay(startOffset + index),
     desc: `A short field note from ${title}.`,
-    image:
-      index < 2 ? `https://images.example/${host}-${index + 1}.jpg` : null,
+    image: index < 2 ? `https://images.example/${host}-${index + 1}.jpg` : null,
   }));
 
 const post = (entry: BlogDirectoryEntry, entryItems: FeedItem[]): FeedSnapshot => {
@@ -81,10 +75,7 @@ const sharedBlog = blog('Shared Journal', 'shared.example');
 const workNotesBlog = blog('Work Notes', 'work-notes.example');
 
 const fieldNotePosts = fieldNotes.map((entry, index) =>
-  post(
-    entry,
-    items(entry.title, `notes${String(index + 1).padStart(2, '0')}.example`, 2, index)
-  )
+  post(entry, items(entry.title, `notes${String(index + 1).padStart(2, '0')}.example`, 2, index)),
 );
 const sharedItems = items(sharedBlog.title, 'shared.example', 4, 1);
 const workSharedItems = sharedItems.slice(0, 2);
@@ -101,9 +92,7 @@ const work: AccountSnapshot = {
   id: 'work',
   name: 'Work',
   blogs: [sharedBlog, workNotesBlog],
-  posts: [post(sharedBlog, workSharedItems), post(workNotesBlog, workNoteItems)].sort(
-    byNewest
-  ),
+  posts: [post(sharedBlog, workSharedItems), post(workNotesBlog, workNoteItems)].sort(byNewest),
 };
 
 const snapshot: AccountsSnapshot = {

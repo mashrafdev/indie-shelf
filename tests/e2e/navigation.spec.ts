@@ -21,10 +21,7 @@ test.describe('navigation', () => {
   test('sidebar links point at /a/<account>/blog/<id>/', { tag: '@red' }, async ({ page }) => {
     await gotoLatest(page);
 
-    const href = await page
-      .locator('#blog-list .blog-link')
-      .first()
-      .getAttribute('href');
+    const href = await page.locator('#blog-list .blog-link').first().getAttribute('href');
 
     expect(href).toMatch(/^\/a\/[^/]+\/blog\/[^/]+\/$/);
   });
@@ -36,12 +33,12 @@ test.describe('navigation', () => {
       await gotoBlog(page, blog.id);
 
       const current = page.locator(
-        '#blog-list .blog-link[aria-current]:not([aria-current="false"])'
+        '#blog-list .blog-link[aria-current]:not([aria-current="false"])',
       );
 
       await expect(current).toHaveCount(1);
       await expect(current).toHaveAttribute('data-blog-id', blog.id);
-    }
+    },
   );
 
   test('navigating from home does not reload the document', async ({ page }) => {
@@ -55,20 +52,14 @@ test.describe('navigation', () => {
     expect(await page.evaluate(() => window.__auditMarker)).toBe('kept');
   });
 
-  test(
-    'navigation updates the document title and canonical',
-    { tag: '@red' },
-    async ({ page }) => {
-      await openBlogFromHome(page);
+  test('navigation updates the document title and canonical', { tag: '@red' }, async ({ page }) => {
+    await openBlogFromHome(page);
 
-      expect(await page.title()).toContain(blog.title);
+    expect(await page.title()).toContain(blog.title);
 
-      const canonical = await page
-        .locator('link[rel="canonical"]')
-        .getAttribute('href');
-      expect(canonical?.endsWith(blogUrl(blog.id))).toBe(true);
-    }
-  );
+    const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
+    expect(canonical?.endsWith(blogUrl(blog.id))).toBe(true);
+  });
 
   test('browser Back returns to the latest list', async ({ page }) => {
     await openBlogFromHome(page);

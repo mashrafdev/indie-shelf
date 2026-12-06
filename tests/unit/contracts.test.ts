@@ -7,9 +7,7 @@ const accountsFixture: {
   generatedAt: string;
   defaultId: string;
   accounts: Array<{ id: string; blogs: unknown; posts: unknown }>;
-} = JSON.parse(
-  readFileSync(new URL('../../src/data/accounts.json', import.meta.url), 'utf8')
-);
+} = JSON.parse(readFileSync(new URL('../../src/data/accounts.json', import.meta.url), 'utf8'));
 
 const defaultAccount =
   accountsFixture.accounts.find((account) => account.id === accountsFixture.defaultId) ??
@@ -52,10 +50,7 @@ test('the default account snapshot satisfies the domain contract', () => {
   const root = recordAt(snapshot, 'snapshot');
 
   const generatedAt = stringAt(root.generatedAt, 'snapshot.generatedAt');
-  assert.ok(
-    !Number.isNaN(Date.parse(generatedAt)),
-    'snapshot.generatedAt must be a valid date'
-  );
+  assert.ok(!Number.isNaN(Date.parse(generatedAt)), 'snapshot.generatedAt must be a valid date');
 
   const blogs = arrayAt(root.blogs, 'snapshot.blogs');
   assert.ok(blogs.length > 0, 'snapshot.blogs must not be empty');
@@ -108,9 +103,7 @@ test('article guard keeps only string bodies', () => {
     },
   });
 
-  assert.deepEqual([...items.entries()], [
-    ['https://example.com/a', '<p>Stored body</p>'],
-  ]);
+  assert.deepEqual([...items.entries()], [['https://example.com/a', '<p>Stored body</p>']]);
   assert.equal(readArticleItems(null).size, 0);
   assert.equal(readArticleItems({ items: 'not-an-object' }).size, 0);
 });

@@ -36,10 +36,7 @@ test('paths localize under /ar and strip back to a neutral path', () => {
 
 test('message interpolation works in both locales', () => {
   assert.equal(t('en', 'app.updated', { date: 'Dec 5, 2026' }), 'Updated Dec 5, 2026');
-  assert.equal(
-    t('ar', 'app.updated', { date: '٥ ديسمبر ٢٠٢٦' }),
-    'آخر تحديث ٥ ديسمبر ٢٠٢٦'
-  );
+  assert.equal(t('ar', 'app.updated', { date: '٥ ديسمبر ٢٠٢٦' }), 'آخر تحديث ٥ ديسمبر ٢٠٢٦');
   assert.equal(t('en', 'home.count.other', { count: 4 }), '4 posts');
 });
 
@@ -69,19 +66,13 @@ test('page descriptions are localized and name the account', () => {
   const account = { id: 'personal', name: 'Personal' };
 
   assert.equal(
-    buildPageModel(
-      { generatedAt: '2026-12-05T00:00:00.000Z', blogs: [], posts: [] },
-      'en',
-      account
-    ).description,
-    'The latest stories from 0 personal blogs in Personal, refreshed twice a day.'
+    buildPageModel({ generatedAt: '2026-12-05T00:00:00.000Z', blogs: [], posts: [] }, 'en', account)
+      .description,
+    'The latest stories from 0 personal blogs in Personal, refreshed twice a day.',
   );
   assert.match(
-    buildPageModel(
-      { generatedAt: '2026-12-05T00:00:00.000Z', blogs: [], posts: [] },
-      'ar',
-      account
-    ).description,
-    /أحدث القصص/
+    buildPageModel({ generatedAt: '2026-12-05T00:00:00.000Z', blogs: [], posts: [] }, 'ar', account)
+      .description,
+    /أحدث القصص/,
   );
 });

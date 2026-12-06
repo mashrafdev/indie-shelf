@@ -194,9 +194,7 @@ type SnapshotIsInput = Assert<IsAssignable<Snapshot, SnapshotInput>>;
 type BlogViewAcceptsRows = Assert<
   IsAssignable<BlogViewProps, { blog: Blog; rows: BlogRow[]; account: AccountSummary }>
 >;
-type LatestViewAcceptsPosts = Assert<
-  IsAssignable<LatestViewProps, { posts: PreparedPost[] }>
->;
+type LatestViewAcceptsPosts = Assert<IsAssignable<LatestViewProps, { posts: PreparedPost[] }>>;
 
 // @ts-expect-error a feed snapshot must carry its items array
 const snapshotWithoutItems: FeedSnapshot = {

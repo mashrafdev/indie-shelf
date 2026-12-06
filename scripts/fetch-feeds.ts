@@ -13,13 +13,7 @@
  * RSS/Atom/JSON feeds and comment feeds therefore do not create duplicate
  * rows, and entries are deduplicated by URL.
  */
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sanitizeHtml from 'sanitize-html';
@@ -153,7 +147,7 @@ function redactToken(value: string, secret: string): string {
 
 function loadEnvFile(file: string): void {
   if (!existsSync(file)) return;
-  let text = '';
+  let text: string;
   try {
     text = readFileSync(file, 'utf8');
   } catch {
@@ -198,8 +192,7 @@ function normalizeServer(value: string | undefined): string {
   return url.href.replace(/\/+$/, '');
 }
 
-const sleep = (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 function retryDelay(error: unknown, attempt: number): number {
   const retryAfter = isHttpError(error) ? error.retryAfter : null;
@@ -216,7 +209,7 @@ async function minifluxGet(
   serverUrl: string,
   authToken: string,
   path: string,
-  { timeout = TIMEOUT_MS }: { timeout?: number } = {}
+  { timeout = TIMEOUT_MS }: { timeout?: number } = {},
 ): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
@@ -233,12 +226,12 @@ async function minifluxGet(
       const body = await response.text().catch(() => '');
       const error: HttpError = Object.assign(
         new Error(
-          `HTTP ${response.status}${body ? `: ${body.replace(/\s+/g, ' ').slice(0, 160)}` : ''}`
+          `HTTP ${response.status}${body ? `: ${body.replace(/\s+/g, ' ').slice(0, 160)}` : ''}`,
         ),
         {
           status: response.status,
           retryAfter: response.headers.get('retry-after'),
-        }
+        },
       );
       throw error;
     }
@@ -283,23 +276,19 @@ const decodeCodePoint = (codepoint: number, fallback: string): string => {
 
 const decodeEntities = (value: unknown): string =>
   String(value ?? '')
-    .replace(/&#(\d+);/g, (match, number) =>
-      decodeCodePoint(Number.parseInt(number, 10), match)
-    )
+    .replace(/&#(\d+);/g, (match, number) => decodeCodePoint(Number.parseInt(number, 10), match))
     .replace(/&#x([0-9a-f]+);/gi, (match, number) =>
-      decodeCodePoint(Number.parseInt(number, 16), match)
+      decodeCodePoint(Number.parseInt(number, 16), match),
     )
     .replace(/&([a-zA-Z][a-zA-Z0-9]+);/g, (match, name) =>
-      Object.hasOwn(NAMED_ENTITIES, name) ? NAMED_ENTITIES[name] : match
+      Object.hasOwn(NAMED_ENTITIES, name) ? NAMED_ENTITIES[name] : match,
     );
 
 const stripMarkup = (value: unknown): string => {
   let out = typeof value === 'string' ? value : '';
   for (let i = 0; i < 3; i++) {
     out = decodeEntities(
-      out
-        .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
-        .replace(/<[^>]*>/g, ' ')
+      out.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' '),
     );
   }
   return out.replace(/\s+/g, ' ').trim();
@@ -469,7 +458,7 @@ const ARTICLE_ATTRS: Record<string, string[]> = {
 const articleUrl = (
   value: unknown,
   base: string,
-  { mailto = false }: { mailto?: boolean } = {}
+  { mailto = false }: { mailto?: boolean } = {},
 ): string => {
   if (typeof value !== 'string' || !value.trim()) return '';
   try {
@@ -523,10 +512,7 @@ const parseDate = (value: unknown): string | null => {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 };
 
-const byNewest = (
-  a: { date?: string | null },
-  b: { date?: string | null }
-): number => {
+const byNewest = (a: { date?: string | null }, b: { date?: string | null }): number => {
   const aDate = a.date || '';
   const bDate = b.date || '';
   if (aDate === bDate) return 0;
@@ -618,13 +604,13 @@ function writeIconFile(feed: MinifluxFeed, buffer: Buffer, extension: string): s
 async function fetchIcon(
   serverUrl: string,
   authToken: string,
-  feed: MinifluxFeed
+  feed: MinifluxFeed,
 ): Promise<string> {
   if (!feed?.id) return '';
 
   try {
     const payload = await withRetry(() =>
-      minifluxGet(serverUrl, authToken, `/v1/feeds/${encodeURIComponent(feed.id)}/icon`)
+      minifluxGet(serverUrl, authToken, `/v1/feeds/${encodeURIComponent(feed.id)}/icon`),
     );
     const data = iconDataFromPayload(payload);
     const buffer = decodeIconData(data);
@@ -640,7 +626,7 @@ async function fetchIcon(
         'ICON FAIL:',
         String(feed.title || feed.feed_url || feed.id).slice(0, 50),
         '|',
-        redactToken(describeError(error), authToken)
+        redactToken(describeError(error), authToken),
       );
     }
     return '';
@@ -660,7 +646,10 @@ function urlKey(value: string): string {
 }
 
 const siteKeyOf = (value: unknown): string =>
-  String(value || '').trim().replace(/\/+$/, '').toLowerCase();
+  String(value || '')
+    .trim()
+    .replace(/\/+$/, '')
+    .toLowerCase();
 
 function isCommentsFeed(feed: MinifluxFeed | null | undefined): boolean {
   const url = httpUrl(feed?.feed_url);
@@ -699,7 +688,7 @@ function describeError(error: unknown): string {
 async function pool<T, R>(
   list: T[],
   size: number,
-  fn: (item: T, index: number) => Promise<R>
+  fn: (item: T, index: number) => Promise<R>,
 ): Promise<R[]> {
   const out = new Array<R>(list.length);
   let index = 0;
@@ -710,7 +699,7 @@ async function pool<T, R>(
         const current = index++;
         out[current] = await fn(list[current], current);
       }
-    })
+    }),
   );
   return out;
 }
@@ -748,10 +737,7 @@ function mergeEntry(group: FeedGroup, entry: NormalizedEntry): void {
 
 function isMinifluxFeed(value: unknown): value is MinifluxFeed {
   return (
-    typeof value === 'object' &&
-    value !== null &&
-    'id' in value &&
-    typeof value.id === 'number'
+    typeof value === 'object' && value !== null && 'id' in value && typeof value.id === 'number'
   );
 }
 
@@ -786,13 +772,8 @@ interface AccountRun extends AccountFetchResult {
   stats: AccountRunStats;
 }
 
-async function fetchAccount(
-  config: AccountConfig,
-  serverUrl: string
-): Promise<AccountRun> {
-  const payload = await withRetry(() =>
-    minifluxGet(serverUrl, config.token, '/v1/feeds')
-  );
+async function fetchAccount(config: AccountConfig, serverUrl: string): Promise<AccountRun> {
+  const payload = await withRetry(() => minifluxGet(serverUrl, config.token, '/v1/feeds'));
   const feeds = Array.isArray(payload) ? payload.filter(isMinifluxFeed) : [];
   if (!feeds.length) {
     throw new Error(`Account ${config.id} returned no feeds`);
@@ -826,8 +807,8 @@ async function fetchAccount(
         minifluxGet(
           serverUrl,
           config.token,
-          `/v1/feeds/${encodeURIComponent(feed.id)}/entries?limit=${ENTRIES_PER_FEED}&order=published_at&direction=desc`
-        )
+          `/v1/feeds/${encodeURIComponent(feed.id)}/entries?limit=${ENTRIES_PER_FEED}&order=published_at&direction=desc`,
+        ),
       );
       const entries = entriesFromPayload(entriesPayload)
         .map(normalizeEntry)
@@ -839,7 +820,7 @@ async function fetchAccount(
         config.id,
         String(feed.title || feed.feed_url || feed.id).slice(0, 50),
         '|',
-        redactToken(describeError(error), config.token)
+        redactToken(describeError(error), config.token),
       );
       return { site, feed, entries: [], ok: false };
     }
@@ -862,7 +843,7 @@ async function fetchAccount(
       count: result.entries.length,
       latest: result.entries.reduce(
         (latest, entry) => (entry.date && entry.date > latest ? entry.date : latest),
-        ''
+        '',
       ),
     });
     for (const entry of result.entries) mergeEntry(group, entry);
@@ -915,7 +896,7 @@ async function fetchAccount(
     feed,
   }));
   blogRecords.sort((a, b) =>
-    a.blog.title.localeCompare(b.blog.title, 'en', { sensitivity: 'base' })
+    a.blog.title.localeCompare(b.blog.title, 'en', { sensitivity: 'base' }),
   );
   const blogs = blogRecords.map(({ blog }) => blog);
   const iconFeeds = blogRecords.map(({ feed }) => feed);
@@ -941,8 +922,7 @@ async function fetchAccount(
 
   for (const record of records) {
     const id =
-      blogIdByKey.get(siteKeyOf(record.siteUrl)) ||
-      blogIdByKey.get(siteKeyOf(record.feedUrl));
+      blogIdByKey.get(siteKeyOf(record.siteUrl)) || blogIdByKey.get(siteKeyOf(record.feedUrl));
     if (!id) continue;
 
     const items: Record<string, string> = {};
@@ -987,9 +967,7 @@ async function main(): Promise<void> {
     throw new Error('No accounts are configured.');
   }
 
-  const runs = await fetchAccountsSequentially(accounts, (config) =>
-    fetchAccount(config, server)
-  );
+  const runs = await fetchAccountsSequentially(accounts, (config) => fetchAccount(config, server));
 
   // Icons are shared because feed IDs are unique on one server. Wipe only
   // after every account fetched, so a failed run keeps the previous icons.
@@ -1024,15 +1002,15 @@ async function main(): Promise<void> {
   for (const run of runs) {
     const iconCount = run.blogs.filter((blog) => blog.icon).length;
     console.log(
-      `account ${run.id}: blogs ${run.blogs.length}  posts ${run.posts.length}  icons ${iconCount}  failed feeds ${run.stats.failedFeeds}  empty sites ${run.stats.emptySites}  with image ${run.stats.withImage}`
+      `account ${run.id}: blogs ${run.blogs.length}  posts ${run.posts.length}  icons ${iconCount}  failed feeds ${run.stats.failedFeeds}  empty sites ${run.stats.emptySites}  with image ${run.stats.withImage}`,
     );
     console.log(
-      `account ${run.id}: articles ${run.stats.articleCount}  html ${(run.stats.articleBytes / 1048576).toFixed(1)} MB`
+      `account ${run.id}: articles ${run.stats.articleCount}  html ${(run.stats.articleBytes / 1048576).toFixed(1)} MB`,
     );
   }
 
   console.log(
-    `accounts: ${runs.length}/${accounts.length}  article files: ${written.articleFiles}`
+    `accounts: ${runs.length}/${accounts.length}  article files: ${written.articleFiles}`,
   );
   console.log('wrote', ACCOUNTS_OUT);
   console.log('wrote', ARTICLES_DIR);

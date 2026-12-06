@@ -6,8 +6,7 @@ import { getBlogEntries } from '../../lib/blogs.ts';
 export const getStaticPaths = () => {
   const snapshot = readAccounts(accountsData);
   const account =
-    snapshot.accounts.find((entry) => entry.id === snapshot.defaultId) ??
-    snapshot.accounts[0];
+    snapshot.accounts.find((entry) => entry.id === snapshot.defaultId) ?? snapshot.accounts[0];
   if (!account) return [];
 
   return getBlogEntries(account).map((blog) => ({

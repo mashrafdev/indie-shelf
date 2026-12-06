@@ -1,10 +1,16 @@
 /* Blog detail ------------------------------------------------------- */
 
-.detail-toolbar { margin-block-end: 1rem; }
+.detail-toolbar {
+  margin-block-end: 1rem;
+}
 
-.back-button { gap: 0.5rem; }
+.back-button {
+  gap: 0.5rem;
+}
 
-:root[dir='rtl'] .back-button svg { scale: -1 1; }
+:root[dir='rtl'] .back-button svg {
+  scale: -1 1;
+}
 
 .blog-detail-header {
   padding-block-end: 1rem;
@@ -51,7 +57,9 @@
   text-underline-offset: 0.16em;
 }
 
-.blog-feed-url { overflow-wrap: anywhere; }
+.blog-feed-url {
+  overflow-wrap: anywhere;
+}
 
 .blog-status-row {
   display: flex;

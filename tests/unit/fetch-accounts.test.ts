@@ -61,7 +61,7 @@ test('fetches accounts sequentially in configuration order', async () => {
   assert.equal(maxActive, 1);
   assert.deepEqual(
     results.map((result) => result.id),
-    ['personal', 'work']
+    ['personal', 'work'],
   );
 });
 
@@ -75,7 +75,7 @@ test('fails the run when the default account fails', async () => {
         if (account.id === 'personal') throw new Error('offline');
         return fakeResult(account.id, account.name, ['blog']);
       }),
-    /Default account personal failed: offline/
+    /Default account personal failed: offline/,
   );
 
   assert.deepEqual(calls, ['personal']);
@@ -90,12 +90,12 @@ test('logs and omits a failed secondary account', async () => {
       if (account.id === 'work') throw new Error('secondary offline');
       return fakeResult(account.id, account.name, ['blog']);
     },
-    (message) => logs.push(message)
+    (message) => logs.push(message),
   );
 
   assert.deepEqual(
     results.map((result) => result.id),
-    ['personal']
+    ['personal'],
   );
   assert.deepEqual(logs, ['ACCOUNT FAIL: work | secondary offline']);
 });
@@ -103,11 +103,10 @@ test('logs and omits a failed secondary account', async () => {
 test('rejects an empty account result', async () => {
   await assert.rejects(
     () =>
-      fetchAccountsSequentially(
-        [accounts[1]!],
-        async (account) => fakeResult(account.id, account.name, [])
+      fetchAccountsSequentially([accounts[1]!], async (account) =>
+        fakeResult(account.id, account.name, []),
       ),
-    /Default account work failed: no entries found/
+    /Default account work failed: no entries found/,
   );
 });
 
@@ -146,20 +145,16 @@ test('writes namespaced articles and the accounts snapshot', () => {
       'work-only.json',
     ]);
 
-    const article = JSON.parse(
-      readFileSync(join(articlesDir, 'work', 'shared-blog.json'), 'utf8')
-    );
+    const article = JSON.parse(readFileSync(join(articlesDir, 'work', 'shared-blog.json'), 'utf8'));
     assert.deepEqual(article, {
       items: { 'https://shared-blog.example/post': '<p>shared-blog</p>' },
     });
 
-    const accountsSnapshot = JSON.parse(
-      readFileSync(join(dataDir, 'accounts.json'), 'utf8')
-    );
+    const accountsSnapshot = JSON.parse(readFileSync(join(dataDir, 'accounts.json'), 'utf8'));
     assert.equal(accountsSnapshot.defaultId, 'personal');
     assert.deepEqual(
       accountsSnapshot.accounts.map((account: { id: string }) => account.id),
-      ['personal', 'work']
+      ['personal', 'work'],
     );
     assert.equal(JSON.stringify(accountsSnapshot).includes('token'), false);
 
@@ -181,7 +176,7 @@ test('requires the default account in the output results', () => {
           dataDir: join(root, 'data'),
           articlesDir: join(root, 'articles'),
         }),
-      /Default account personal is missing/
+      /Default account personal is missing/,
     );
   } finally {
     rmSync(root, { recursive: true, force: true });

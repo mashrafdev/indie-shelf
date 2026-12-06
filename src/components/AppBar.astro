@@ -41,7 +41,9 @@ const alternateName = LOCALE_INFO[alternateLocale].nativeName;
             <Icon name="layers" class="account-switch-icon" />
             <span class="account-switch-copy">
               <span class="account-switch-eyebrow">{t(locale, 'account.switchEyebrow')}</span>
-              <span class="account-switch-name" dir="auto">{account.name}</span>
+              <span class="account-switch-name" dir="auto">
+                {account.name}
+              </span>
             </span>
             <Icon name="chevron" class="account-switch-chevron" />
           </summary>
@@ -54,7 +56,9 @@ const alternateName = LOCALE_INFO[alternateLocale].nativeName;
                   data-account-id={entry.id}
                   aria-current={entry.id === account.id ? 'true' : undefined}
                 >
-                  <span class="account-link-name" dir="auto">{entry.name}</span>
+                  <span class="account-link-name" dir="auto">
+                    {entry.name}
+                  </span>
                 </a>
               </li>
             ))}
@@ -69,7 +73,9 @@ const alternateName = LOCALE_INFO[alternateLocale].nativeName;
         aria-label={t(locale, 'app.switchTo', { language: alternateName })}
       >
         <Icon name="globe" />
-        <span class="lang-switch-text" lang={alternateLocale} aria-hidden="true">{alternateName}</span>
+        <span class="lang-switch-text" lang={alternateLocale} aria-hidden="true">
+          {alternateName}
+        </span>
       </a>
       <button
         class="button sidebar-toggle"

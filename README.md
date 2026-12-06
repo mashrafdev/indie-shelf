@@ -28,20 +28,22 @@ Miniflux `.env`, `npm run seed` writes a small demo snapshot so the site and tes
 
 ## Scripts
 
-| Command | What it does |
-|---|---|
-| `npm run fetch` | Refresh the generated `src/data/accounts.json` and articles/icons from Miniflux. |
-| `npm run seed` | Write a small offline demo snapshot to `src/data/accounts.json` (no network). |
-| `npm run dev` | Start the Astro dev server. |
-| `npm run build` | Fetch fresh content, then build the static site to `dist/`. |
+| Command                | What it does                                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------------------ |
+| `npm run fetch`        | Refresh the generated `src/data/accounts.json` and articles/icons from Miniflux.                 |
+| `npm run seed`         | Write a small offline demo snapshot to `src/data/accounts.json` (no network).                    |
+| `npm run dev`          | Start the Astro dev server.                                                                      |
+| `npm run build`        | Fetch fresh content, then build the static site to `dist/`.                                      |
 | `npm run build:cached` | Build the local snapshot without contacting Miniflux; seeds the demo only if no snapshot exists. |
-| `npm run preview` | Serve the built site locally. |
-| `npm run deploy` | Build and deploy to Cloudflare with Wrangler. |
-| `npm run test:unit` | Run the `node:test` unit suite for the pure helpers. |
-| `npm run test:e2e` | Run the Playwright end-to-end suite. |
-| `npm run typecheck` | Run `astro check`; must report zero errors. |
+| `npm run preview`      | Serve the built site locally.                                                                    |
+| `npm run deploy`       | Build and deploy to Cloudflare with Wrangler.                                                    |
+| `npm run test:unit`    | Run the `node:test` unit suite for the pure helpers.                                             |
+| `npm run test:e2e`     | Run the Playwright end-to-end suite.                                                             |
+| `npm run typecheck`    | Run `astro check`; must report zero errors.                                                      |
+| `npm run format`       | Format the repository with Prettier.                                                             |
+| `npm run lint`         | Lint the repository with ESLint.                                                                 |
 
-Useful test variants: `npm run test:e2e:parity`, `npm run test:e2e:red`, `npm run test:e2e:headed`, `npm run test:e2e:ui`, and `npm run test:e2e:report`.
+Useful test variants: `npm run test:e2e:parity`, `npm run test:e2e:red`, `npm run test:e2e:headed`, `npm run test:e2e:ui`, and `npm run test:e2e:report`. Use `npm run format:check` and `npm run lint:fix` to verify formatting or apply safe lint fixes.
 
 ## Accounts
 

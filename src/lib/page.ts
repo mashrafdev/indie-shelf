@@ -1,12 +1,4 @@
-import type {
-  AccountSummary,
-  AccountsSnapshot,
-  Blog,
-  BlogRow,
-  FeedSnapshot,
-  PageModel,
-  SnapshotInput,
-} from './types.ts';
+import type { AccountSummary, Blog, FeedSnapshot, PageModel, SnapshotInput } from './types.ts';
 import { createBlogIndex, getBlogEntries } from './blogs.ts';
 import { formatGeneratedDate } from './dates.ts';
 import { formatNumber, t, tn, type Locale } from './i18n.ts';
@@ -21,7 +13,7 @@ export interface BlogPageMeta {
 export function buildPageModel(
   data: SnapshotInput | null | undefined,
   locale: Locale,
-  account: AccountSummary
+  account: AccountSummary,
 ): PageModel {
   const blogs = getBlogEntries(data);
   const blogIndex = createBlogIndex(blogs);
@@ -47,7 +39,7 @@ export function buildBlogPageMeta(
   blog: Pick<Blog, 'title' | 'host'>,
   count: number,
   locale: Locale,
-  account: AccountSummary
+  account: AccountSummary,
 ): BlogPageMeta {
   const host = blog.host || t(locale, 'blog.siteFallbackHost');
   const accountName = account.name.trim();

@@ -43,10 +43,15 @@
   border-radius: 0.55rem;
   color: var(--bg);
   background: var(--text);
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
 }
 
-.brand-mark svg { inline-size: 1.15rem; block-size: 1.15rem; }
+.brand-mark svg {
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+}
 
 .brand:hover .brand-mark {
   color: var(--on-accent);
@@ -99,9 +104,14 @@
   box-shadow: 0 0 0 0.18rem color-mix(in srgb, var(--link) 18%, transparent);
 }
 
-.lang-switch { gap: 0.38rem; padding-inline: 0.62rem; }
+.lang-switch {
+  gap: 0.38rem;
+  padding-inline: 0.62rem;
+}
 
-.account-switch { position: relative; }
+.account-switch {
+  position: relative;
+}
 
 .account-switch-trigger {
   gap: 0.5rem;
@@ -109,9 +119,14 @@
   list-style: none;
 }
 
-.account-switch-trigger::-webkit-details-marker { display: none; }
+.account-switch-trigger::-webkit-details-marker {
+  display: none;
+}
 
-.account-switch-icon { inline-size: 0.95rem; block-size: 0.95rem; }
+.account-switch-icon {
+  inline-size: 0.95rem;
+  block-size: 0.95rem;
+}
 
 .account-switch-copy {
   display: flex;
@@ -144,7 +159,9 @@
   transition: transform 140ms ease;
 }
 
-.account-switch[open] .account-switch-chevron { transform: rotate(180deg); }
+.account-switch[open] .account-switch-chevron {
+  transform: rotate(180deg);
+}
 
 .account-menu {
   position: absolute;
@@ -202,15 +219,23 @@
   gap: 0.42rem;
 }
 
-.theme-toggle .label-dark { display: inline-flex; }
+.theme-toggle .label-dark {
+  display: inline-flex;
+}
 
 @media (prefers-color-scheme: dark) {
-  .theme-toggle .label-light { display: inline-flex; }
-  .theme-toggle .label-dark { display: none; }
+  .theme-toggle .label-light {
+    display: inline-flex;
+  }
+  .theme-toggle .label-dark {
+    display: none;
+  }
 }
 
 @media (max-width: 56em) {
-  .app-status { display: none; }
+  .app-status {
+    display: none;
+  }
 }
 
 @media (max-width: 40em) {
@@ -219,7 +244,9 @@
     padding-block: 0.5rem;
   }
 
-  .brand-tag { display: none; }
+  .brand-tag {
+    display: none;
+  }
 
   .theme-toggle .label-text {
     position: absolute;
@@ -230,15 +257,25 @@
     white-space: nowrap;
   }
 
-  .theme-toggle { padding-inline: 0.65rem; }
+  .theme-toggle {
+    padding-inline: 0.65rem;
+  }
 
-  .lang-switch { padding-inline: 0.55rem; }
+  .lang-switch {
+    padding-inline: 0.55rem;
+  }
 
-  .lang-switch .lang-switch-text { display: none; }
+  .lang-switch .lang-switch-text {
+    display: none;
+  }
 
-  .account-switch-copy { display: none; }
+  .account-switch-copy {
+    display: none;
+  }
 
-  .account-switch-trigger { padding-inline: 0.65rem; }
+  .account-switch-trigger {
+    padding-inline: 0.65rem;
+  }
 
   .account-menu {
     position: fixed;

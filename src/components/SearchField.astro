@@ -11,7 +11,9 @@ const classes = ['search-field', compact && 'search-field-compact', className]
   .join(' ');
 ---
 
-<label class="visually-hidden" for={id}>{label}</label>
+<label class="visually-hidden" for={id}>
+  {label}
+</label>
 <div class={classes}>
   <Icon name="search" />
   <input
