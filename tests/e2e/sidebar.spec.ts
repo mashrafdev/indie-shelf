@@ -5,6 +5,44 @@ import { blogUrl, gotoBlog, gotoLatest, sampleBlogWithItems } from './support.ts
 const isPopoverOpen = (sidebar: Locator) =>
   sidebar.evaluate((element) => element.matches(':popover-open'));
 
+type FocusState = {
+  key: string;
+  insideSidebar: boolean;
+  isBody: boolean;
+};
+
+async function focusState(page: Page): Promise<FocusState> {
+  return page.evaluate(() => {
+    const active = document.activeElement as HTMLElement | null;
+    const sidebar = document.querySelector('#blog-sidebar');
+    return {
+      key: active?.id || active?.dataset?.blogId || '',
+      insideSidebar: Boolean(active && sidebar?.contains(active)),
+      isBody: active === document.body,
+    };
+  });
+}
+
+async function sidebarFocusables(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const sidebar = document.querySelector('#blog-sidebar');
+    if (!sidebar) return [];
+    const selector =
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    return [...sidebar.querySelectorAll<HTMLElement>(selector)]
+      .filter((element) => {
+        if (element.tabIndex < 0) return false;
+        const style = getComputedStyle(element);
+        return (
+          style.display !== 'none' &&
+          style.visibility !== 'hidden' &&
+          element.getClientRects().length > 0
+        );
+      })
+      .map((element) => element.id || element.dataset.blogId || element.tagName);
+  });
+}
+
 async function clickVisibleSidebarLink(page: Page) {
   const target = await page.locator('.blog-nav').evaluate((nav) => {
     const bounds = nav.getBoundingClientRect();
@@ -139,6 +177,63 @@ test.describe('compact drawer', () => {
     await expect(toggle).toBeFocused();
   });
 
+  test('traps Tab focus inside the open drawer', async ({ page }) => {
+    // A full keyboard cycle over every blog link is many round-trips.
+    test.setTimeout(60_000);
+    await gotoLatest(page);
+
+    const sidebar = page.locator('#blog-sidebar');
+    await page.locator('#sidebar-toggle').click();
+    await expect.poll(() => isPopoverOpen(sidebar)).toBe(true);
+    await expect(page.locator('#blog-filter')).toBeFocused();
+
+    const focusables = await sidebarFocusables(page);
+    expect(focusables.length).toBeGreaterThan(2);
+    const firstKey = focusables[0];
+    const lastKey = focusables[focusables.length - 1];
+    // DOM/tab order: close button, then the filter, then the blog links.
+    expect(firstKey).toBe('sidebar-close');
+    expect(focusables[1]).toBe('blog-filter');
+
+    // Tab from the last focusable wraps to the first instead of leaking
+    // focus to <body> or the browser chrome.
+    await page.locator('#blog-list .blog-link').last().focus();
+    await expect.poll(async () => (await focusState(page)).key).toBe(lastKey);
+    await page.keyboard.press('Tab');
+    await expect.poll(async () => (await focusState(page)).key).toBe(firstKey);
+    expect((await focusState(page)).insideSidebar).toBe(true);
+
+    // Shift+Tab from the first focusable wraps to the last.
+    await page.keyboard.press('Shift+Tab');
+    await expect.poll(async () => (await focusState(page)).key).toBe(lastKey);
+    expect((await focusState(page)).insideSidebar).toBe(true);
+
+    // A full Tab cycle visits every focusable, never lands on <body> or
+    // outside the drawer, and returns to the first element.
+    await page.locator('#sidebar-close').focus();
+    for (let step = 0; step < focusables.length; step += 1) {
+      await page.keyboard.press('Tab');
+      const state = await focusState(page);
+      expect(state.isBody).toBe(false);
+      expect(state.insideSidebar).toBe(true);
+    }
+    expect((await focusState(page)).key).toBe(firstKey);
+
+    // Focus lost to <body> is pulled back to the filter on the next Tab,
+    // matching the focus target used when the drawer opens.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    expect((await focusState(page)).isBody).toBe(true);
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#blog-filter')).toBeFocused();
+
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    expect((await focusState(page)).isBody).toBe(true);
+    await page.keyboard.press('Shift+Tab');
+    const recovered = await focusState(page);
+    expect(recovered.isBody).toBe(false);
+    expect(recovered.insideSidebar).toBe(true);
+  });
+
   test(
     'choosing a blog closes the drawer and focuses the blog heading',
     { tag: '@red' },
@@ -247,6 +342,89 @@ test.describe('compact drawer', () => {
     await expect(toggle).toBeHidden();
     await expect(page.locator('#main-content')).toHaveJSProperty('inert', false);
     await expect(page.locator('html')).not.toHaveClass(/\bdrawer-open\b/);
+  });
+});
+
+test.describe('breakpoint resize focus', () => {
+  test.use({ reducedMotion: 'reduce' });
+
+  test('preserves focus when resizing across the drawer breakpoint', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await gotoLatest(page);
+
+    const sidebar = page.locator('#blog-sidebar');
+    const toggle = page.locator('#sidebar-toggle');
+    const firstLink = page.locator('#blog-list .blog-link').first();
+    const firstBlogId = (await firstLink.getAttribute('data-blog-id')) ?? '';
+
+    // Wide → compact: focus inside the static sidebar moves to the toggle
+    // instead of dropping to <body> when the sidebar hides.
+    await firstLink.focus();
+    await expect(firstLink).toBeFocused();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(async () => (await focusState(page)).key).toBe('sidebar-toggle');
+    expect((await focusState(page)).isBody).toBe(false);
+    await expect(sidebar).toBeHidden();
+
+    // Compact → wide with the drawer open: focus returns to the same
+    // element instead of dropping to <body> when the popover hides.
+    await toggle.click();
+    await expect.poll(() => isPopoverOpen(sidebar)).toBe(true);
+    await expect(page.locator('#blog-filter')).toBeFocused();
+    await firstLink.focus();
+    await expect(firstLink).toBeFocused();
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await expect.poll(async () => (await focusState(page)).key).toBe(firstBlogId);
+    expect((await focusState(page)).insideSidebar).toBe(true);
+    expect((await focusState(page)).isBody).toBe(false);
+
+    // Focus outside the sidebar is left alone by a resize.
+    await page.locator('#q').focus();
+    await expect(page.locator('#q')).toBeFocused();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect
+      .poll(() => sidebar.evaluate((element) => element.hasAttribute('popover')))
+      .toBe(true);
+    await expect(page.locator('#q')).toBeFocused();
+  });
+
+  test('restores the filter focus when the open drawer widens', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await gotoLatest(page);
+
+    const sidebar = page.locator('#blog-sidebar');
+    await page.locator('#sidebar-toggle').click();
+    await expect.poll(() => isPopoverOpen(sidebar)).toBe(true);
+    await expect(page.locator('#blog-filter')).toBeFocused();
+
+    await page.setViewportSize({ width: 1440, height: 1000 });
+
+    await expect(page.locator('#blog-filter')).toBeFocused();
+    expect((await focusState(page)).isBody).toBe(false);
+
+    // The close button only exists in the drawer; widening with it focused
+    // falls back to the filter instead of dropping focus to <body>.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('#sidebar-toggle').click();
+    await expect.poll(() => isPopoverOpen(sidebar)).toBe(true);
+    await page.locator('#sidebar-close').focus();
+    await expect(page.locator('#sidebar-close')).toBeFocused();
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await expect(page.locator('#blog-filter')).toBeFocused();
+    expect((await focusState(page)).isBody).toBe(false);
+  });
+
+  test('moves toggle focus into the sidebar when widening', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await gotoLatest(page);
+
+    await page.locator('#sidebar-toggle').focus();
+    await expect(page.locator('#sidebar-toggle')).toBeFocused();
+
+    await page.setViewportSize({ width: 1440, height: 1000 });
+
+    await expect(page.locator('#blog-filter')).toBeFocused();
+    expect((await focusState(page)).isBody).toBe(false);
   });
 });
 

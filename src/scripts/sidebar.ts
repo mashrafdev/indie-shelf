@@ -14,6 +14,11 @@ let blogListEmpty: HTMLElement | null = null;
 let sidebarOpen = false;
 let listening = false;
 let savedNavScrollTop = 0;
+// Crossing the compact breakpoint can drop focus to <body> before the
+// matchMedia change listener runs (CSS hides the focused element first),
+// so remember where focus last was inside the sidebar or on the toggle.
+let lastSidebarFocus: HTMLElement | null = null;
+let lastToggleFocus = false;
 
 // Selection comes from the server-rendered aria-current, so this only has to
 // keep the selected blog visible when the drawer opens.
@@ -76,17 +81,68 @@ function setPageInert(inert: boolean): void {
   }
 }
 
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+// Tabbable elements inside the sidebar in sequential-focus order: visible,
+// enabled, and reachable by Tab. Filtered-out blog links (display: none)
+// and the wide-layout close button drop out through the visibility check.
+function sidebarFocusables(): HTMLElement[] {
+  if (!sidebar) return [];
+  const visible = [...sidebar.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)].filter(
+    (element) => {
+      if (element.tabIndex < 0) return false;
+      const style = getComputedStyle(element);
+      return (
+        style.display !== 'none' &&
+        style.visibility !== 'hidden' &&
+        element.getClientRects().length > 0
+      );
+    },
+  );
+  // Positive tabindex values come first in ascending order; the stable
+  // sort keeps DOM order for the rest, matching native Tab order.
+  const rank = (element: HTMLElement) =>
+    element.tabIndex > 0 ? element.tabIndex : Number.MAX_SAFE_INTEGER;
+  return visible.sort((a, b) => rank(a) - rank(b));
+}
+
+function restoreSidebarFocus(target: HTMLElement | null): void {
+  const focusables = sidebarFocusables();
+  if (target && focusables.includes(target)) {
+    target.focus();
+    return;
+  }
+  focusables[0]?.focus();
+}
+
 // The same <aside> is a static sidebar on wide screens. Only make it a
 // popover dialog while the compact layout is active, and hand its role
 // back to the surrounding landmark when it is no longer a drawer.
 function syncDrawerMode(): void {
   if (!sidebar || !sidebarToggle) return;
 
+  const active = document.activeElement;
+  const activeInSidebar = active instanceof HTMLElement && sidebar.contains(active) ? active : null;
+  const trackedInSidebar =
+    lastSidebarFocus && sidebar.contains(lastSidebarFocus) ? lastSidebarFocus : null;
+  const focusInSidebar = activeInSidebar ?? (active === document.body ? trackedInSidebar : null);
+  const focusOnToggle = active === sidebarToggle || (active === document.body && lastToggleFocus);
+
   if (compactQuery.matches) {
     if (!sidebar.hasAttribute('popover')) {
       sidebar.setAttribute('popover', 'manual');
       sidebar.setAttribute('role', 'dialog');
     }
+    // The static sidebar just became a hidden drawer; keep keyboard users
+    // on the toggle that reopens it instead of dropping focus to <body>.
+    if (focusInSidebar) sidebarToggle.focus();
     return;
   }
 
@@ -99,6 +155,12 @@ function syncDrawerMode(): void {
   setToggleLabel(t(currentLocale(), 'app.blogsToggle'));
   setPageInert(false);
   document.documentElement.classList.remove('drawer-open');
+
+  // Hiding the popover (or the toggle) drops focus to <body>; put it back
+  // on the element that had it, falling back to the first visible control
+  // when that element only exists in the drawer (the close button).
+  if (focusInSidebar) restoreSidebarFocus(focusInSidebar);
+  else if (focusOnToggle) restoreSidebarFocus(blogFilter);
 }
 
 function setToggleLabel(label: string): void {
@@ -127,10 +189,64 @@ function setSidebar(open: boolean, { returnFocus = false } = {}): void {
   if (!open && returnFocus) sidebarToggle.focus();
 }
 
+// Inert keeps the page behind the drawer out of the tab order, but
+// sequential navigation does not wrap: Tab past the last control (or
+// Shift+Tab before the first) would leak focus to <body> and the browser
+// chrome while the modal drawer is still open. Wrap both ends, and pull
+// focus that already escaped back to the filter, matching drawer open.
+function trapTab(event: KeyboardEvent): void {
+  const focusables = sidebarFocusables();
+  if (!focusables.length) {
+    event.preventDefault();
+    return;
+  }
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const active = document.activeElement;
+  const activeIndex = active instanceof HTMLElement ? focusables.indexOf(active) : -1;
+
+  if (activeIndex === -1) {
+    event.preventDefault();
+    restoreSidebarFocus(blogFilter);
+    return;
+  }
+  if (!event.shiftKey && activeIndex === focusables.length - 1) {
+    event.preventDefault();
+    first.focus();
+  } else if (event.shiftKey && activeIndex === 0) {
+    event.preventDefault();
+    last.focus();
+  }
+  // Mid-cycle Tab needs no help: the inert page cannot take focus, so the
+  // native order already stays inside the drawer.
+}
+
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || !sidebarOpen) return;
+  if (!sidebarOpen) return;
+  if (event.key === 'Tab') {
+    trapTab(event);
+    return;
+  }
+  if (event.key !== 'Escape') return;
   event.stopPropagation();
   setSidebar(false, { returnFocus: true });
+}
+
+function onFocusIn(event: FocusEvent): void {
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) return;
+  if (sidebar?.contains(target)) {
+    lastSidebarFocus = target;
+    lastToggleFocus = false;
+  } else if (sidebarToggle && (target === sidebarToggle || sidebarToggle.contains(target))) {
+    lastSidebarFocus = null;
+    lastToggleFocus = true;
+  } else if (target !== document.body) {
+    lastSidebarFocus = null;
+    lastToggleFocus = false;
+  }
+  // Focus landing on <body> keeps the tracked target: that is exactly the
+  // state a breakpoint crossing leaves behind for syncDrawerMode to repair.
 }
 
 function onDocumentClick(event: MouseEvent): void {
@@ -153,6 +269,7 @@ function listen(): void {
 
   document.addEventListener('keydown', onKeydown);
   document.addEventListener('click', onDocumentClick);
+  document.addEventListener('focusin', onFocusIn);
   compactQuery.addEventListener('change', syncDrawerMode);
 }
 
@@ -175,6 +292,10 @@ export function initSidebar(): void {
   blogFilter = filterEl;
   blogCount = countEl;
   blogListEmpty = listEmptyEl;
+  // A swapped-in body means the tracked focus target belonged to the old
+  // page; the initial sync must not resurrect it on the new one.
+  lastSidebarFocus = null;
+  lastToggleFocus = false;
 
   toggleEl.addEventListener('click', () => {
     setSidebar(!sidebarOpen);
