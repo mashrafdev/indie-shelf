@@ -44,7 +44,7 @@ test.describe('lazy blog directory (#66)', () => {
     expect(html).not.toContain('data-host=');
     expect(html).not.toContain('data-blog-key=');
     // Post rows keep their own data-blog-id; the sidebar shell must not.
-    const aside = html.slice(html.indexOf('id="blog-sidebar"'), html.indexOf('</aside>'));
+    const aside = html.slice(html.indexOf('id="blog-sidebar"'), html.indexOf('id="main-content"'));
     expect(aside).not.toContain('data-blog-id=');
 
     const fragmentResponse = await page.request.get(fragmentPath);
