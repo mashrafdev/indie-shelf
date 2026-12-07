@@ -214,10 +214,9 @@ button {
     min-inline-size: 2.75rem;
   }
 
-  .blog-link {
-    min-block-size: 2.75rem;
-    padding-block: 0.5rem;
-  }
+  /* The .blog-link enlargement lives in sidebar.css after the base
+     .blog-link rule; from here it lost the cascade to that later
+     sheet and directory links stayed at 36px on touch (#57). */
 
   .search-field-compact input[type='search'] {
     min-block-size: 2.75rem;

@@ -136,6 +136,22 @@
   background: var(--link);
 }
 
+/* Touch targets: directory links take the same 44px enlargement as
+   buttons. This rule must stay in this sheet after the base
+   .blog-link rule — from base.css it lost the cascade to the later
+   import and links stayed at 36px under coarse pointers (#57). The
+   intrinsic size for offscreen entries tracks the taller link. */
+@media (pointer: coarse) {
+  .blog-link {
+    min-block-size: 2.75rem;
+    padding-block: 0.5rem;
+  }
+
+  .blog-list > li {
+    contain-intrinsic-block-size: auto 2.75rem;
+  }
+}
+
 .blog-icon-wrap {
   position: relative;
   display: grid;
