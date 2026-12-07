@@ -4,8 +4,9 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
-const SCRIPT = new URL('../../scripts/seed-accounts.ts', import.meta.url).pathname;
+const SCRIPT = fileURLToPath(new URL('../../scripts/seed-accounts.ts', import.meta.url));
 
 const fetchedSnapshot = JSON.stringify({
   generatedAt: '2026-12-07T08:00:00.000Z',

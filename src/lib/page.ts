@@ -116,7 +116,7 @@ export interface BlogJsonLdInput {
 /**
  * Blog JSON-LD for a blog page (issue #42): the blog itself plus its
  * latest posts as BlogPosting entries, capped so the block stays small
- * on 200-item feeds.
+ * on feeds with many stored posts.
  */
 export function buildBlogJsonLd({
   blog,
