@@ -58,9 +58,7 @@ export async function fetchAccountsSequentially<T extends AccountFetchResult>(
     } catch (error) {
       const message = redactTokens(describeError(error), accounts);
       if (account.id === defaultConfig.id) {
-        throw new Error(`Default account ${account.id} failed: ${message}`, {
-          cause: error,
-        });
+        throw new Error(`Default account ${account.id} failed: ${message}`);
       }
       log(`ACCOUNT FAIL: ${account.id} | ${message}`);
     }
@@ -126,8 +124,27 @@ function writeJsonAtomic(file: string, value: unknown): void {
 }
 
 function describeError(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
-  return message.replace(/\s+/g, ' ').slice(0, 160);
+  const parts: string[] = [];
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+
+  for (let depth = 0; depth < 5 && current && !seen.has(current); depth++) {
+    seen.add(current);
+    if (current instanceof Error) {
+      parts.push(current.message);
+      const code =
+        current.cause && typeof current.cause === 'object' && 'code' in current.cause
+          ? current.cause.code
+          : undefined;
+      if (typeof code === 'string' && code) parts.push(code);
+      current = current.cause;
+    } else {
+      parts.push(String(current));
+      break;
+    }
+  }
+
+  return parts.filter(Boolean).join(' caused by: ').replace(/\s+/g, ' ').slice(0, 320);
 }
 
 function redactTokens(message: string, accounts: AccountConfig[]): string {
@@ -135,6 +152,7 @@ function redactTokens(message: string, accounts: AccountConfig[]): string {
   for (const account of accounts) {
     if (account.token) {
       redacted = redacted.split(account.token).join('[redacted]');
+      redacted = redacted.split(encodeURIComponent(account.token)).join('[redacted]');
     }
   }
   return redacted;

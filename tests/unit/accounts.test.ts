@@ -62,6 +62,11 @@ test('rejects invalid account configuration', () => {
     ['missing token', accountEnv([{ id: 'work', name: 'Work' }])],
     ['blank token', accountEnv([{ id: 'work', name: 'Work', token: '   ' }])],
     ['non-string token', accountEnv([{ id: 'work', name: 'Work', token: 42 }])],
+    ['token with whitespace', accountEnv([{ id: 'work', name: 'Work', token: `${token} next` }])],
+    [
+      'token with control character',
+      accountEnv([{ id: 'work', name: 'Work', token: `${token}\nnext` }]),
+    ],
     ['invalid id', accountEnv([{ id: 'Work', name: 'Work', token }])],
     ['long id', accountEnv([{ id: 'a'.repeat(33), name: 'Long', token }])],
     [

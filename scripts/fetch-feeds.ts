@@ -14,7 +14,7 @@
  * rows, and entries are deduplicated by URL.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sanitizeHtml from 'sanitize-html';
 import { parseAccountConfig } from '../src/lib/accounts.ts';
@@ -141,8 +141,21 @@ function isHttpError(error: unknown): error is HttpError {
   return error instanceof Error;
 }
 
+let knownTokens: string[] = [];
+
 function redactToken(value: string, secret: string): string {
-  return secret ? value.split(secret).join('[redacted]') : value;
+  if (!secret) return value;
+  return value
+    .split(secret)
+    .join('[redacted]')
+    .split(encodeURIComponent(secret))
+    .join('[redacted]');
+}
+
+function redactKnownTokens(value: string): string {
+  let redacted = value;
+  for (const token of knownTokens) redacted = redactToken(redacted, token);
+  return redacted;
 }
 
 function loadEnvFile(file: string): void {
@@ -173,17 +186,39 @@ function loadEnvFile(file: string): void {
   }
 }
 
-function normalizeServer(value: string | undefined): string {
+function isLoopbackHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  return (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host === '::1' ||
+    /^127(?:\.\d{1,3}){3}$/.test(host)
+  );
+}
+
+export function normalizeServer(value: string | undefined): string {
   const raw = (value || '').trim();
   if (!raw) {
     throw new Error('MINIFLUX_SERVER is not set. Add it to .env or the environment.');
   }
 
+  const scheme = raw.match(/^([a-z][a-z0-9+.-]*):\/\//i)?.[1]?.toLowerCase();
+  if (scheme && scheme !== 'http' && scheme !== 'https') {
+    throw new Error('MINIFLUX_SERVER must use https (http is only allowed for loopback hosts).');
+  }
+
   let url: URL;
   try {
-    url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+    url = new URL(scheme ? raw : `https://${raw}`);
   } catch {
-    throw new Error(`MINIFLUX_SERVER is not a valid URL: ${raw}`);
+    throw new Error('MINIFLUX_SERVER is not a valid URL.');
+  }
+
+  if (url.username || url.password) {
+    throw new Error('MINIFLUX_SERVER must not contain credentials in the URL.');
+  }
+  if (url.protocol === 'http:' && !isLoopbackHost(url.hostname)) {
+    throw new Error('MINIFLUX_SERVER must use https (http is only allowed for loopback hosts).');
   }
 
   url.pathname = url.pathname.replace(/\/+$/, '').replace(/\/v1$/i, '');
@@ -205,25 +240,58 @@ function retryDelay(error: unknown, attempt: number): number {
   return Math.min(500 * 2 ** attempt + Math.random() * 250, 5000);
 }
 
-async function minifluxGet(
+export async function minifluxGet(
   serverUrl: string,
   authToken: string,
   path: string,
   { timeout = TIMEOUT_MS }: { timeout?: number } = {},
 ): Promise<unknown> {
+  if (/[\s\u0000-\u001f\u007f]/.test(authToken)) {
+    throw Object.assign(new Error('Miniflux token contains whitespace or control characters.'), {
+      status: 400,
+    }) as HttpError;
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
   try {
-    const response = await fetch(`${serverUrl}${path}`, {
-      signal: controller.signal,
-      headers: {
-        'X-Auth-Token': authToken,
-        accept: 'application/json',
-      },
-    });
+    const serverOrigin = new URL(serverUrl).origin;
+    let current = `${serverUrl}${path}`;
+    let response: Response | undefined;
+
+    for (let redirects = 0; redirects <= 3; redirects++) {
+      response = await fetch(current, {
+        signal: controller.signal,
+        redirect: 'manual',
+        headers: {
+          'X-Auth-Token': authToken,
+          accept: 'application/json',
+        },
+      });
+
+      if (response.status < 300 || response.status >= 400) break;
+
+      const location = response.headers.get('location');
+      if (!location || redirects === 3) break;
+
+      const next = new URL(location, current);
+      const downgrade = current.startsWith('https:') && next.protocol === 'http:';
+      if (next.origin !== serverOrigin || downgrade) {
+        await response.body?.cancel().catch(() => undefined);
+        throw Object.assign(
+          new Error(`Refused redirect from Miniflux API (HTTP ${response.status})`),
+          { status: response.status },
+        ) as HttpError;
+      }
+
+      await response.body?.cancel().catch(() => undefined);
+      current = next.href;
+    }
+
+    if (!response) throw new Error('Miniflux request did not return a response.');
 
     if (!response.ok) {
-      const body = await response.text().catch(() => '');
+      const body = redactToken(await response.text().catch(() => ''), authToken);
       const error: HttpError = Object.assign(
         new Error(
           `HTTP ${response.status}${body ? `: ${body.replace(/\s+/g, ' ').slice(0, 160)}` : ''}`,
@@ -671,18 +739,31 @@ function describeError(error: unknown): string {
   if (!error) return 'unknown error';
   if (error instanceof Error && error.name === 'AbortError') return 'timeout';
   const status = isHttpError(error) ? error.status : undefined;
-  const message = error instanceof Error ? error.message : String(error);
-  let cause = '';
-  if (error instanceof Error && error.cause && typeof error.cause === 'object') {
-    if ('code' in error.cause && typeof error.cause.code === 'string') {
-      cause = error.cause.code;
-    } else if ('message' in error.cause && typeof error.cause.message === 'string') {
-      cause = error.cause.message;
+  const parts: string[] = [];
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+
+  for (let depth = 0; depth < 5 && current && !seen.has(current); depth++) {
+    seen.add(current);
+    if (current instanceof Error) {
+      parts.push(current.message);
+      const code =
+        current.cause && typeof current.cause === 'object' && 'code' in current.cause
+          ? current.cause.code
+          : undefined;
+      if (typeof code === 'string' && code) parts.push(code);
+      current = current.cause;
+    } else {
+      parts.push(String(current));
+      break;
     }
   }
-  const base = status ? `HTTP ${status}` : message;
-  const text = cause && !base.includes(cause) ? `${base} (${cause})` : base;
-  return text.replace(/\s+/g, ' ').slice(0, 160);
+
+  const base =
+    status && parts[0]?.startsWith(`HTTP ${status}`)
+      ? parts.join(' caused by: ')
+      : parts.join(' caused by: ');
+  return redactKnownTokens(base.replace(/\s+/g, ' ').slice(0, 320));
 }
 
 async function pool<T, R>(
@@ -961,6 +1042,7 @@ async function main(): Promise<void> {
   loadEnvFile(ENV_FILE);
 
   const accounts = parseAccountConfig(process.env);
+  knownTokens = accounts.map((account) => account.token);
   const server = normalizeServer(process.env.MINIFLUX_SERVER);
   const defaultId = accounts[0]?.id;
   if (!defaultId) {
@@ -1016,7 +1098,9 @@ async function main(): Promise<void> {
   console.log('wrote', ARTICLES_DIR);
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    console.error(describeError(error));
+    process.exitCode = 1;
+  });
+}

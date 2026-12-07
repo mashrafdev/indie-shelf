@@ -81,6 +81,23 @@ test('fails the run when the default account fails', async () => {
   assert.deepEqual(calls, ['personal']);
 });
 
+test('default failure does not expose a token through the message or cause', async () => {
+  let caught: unknown;
+  try {
+    await fetchAccountsSequentially(accounts, async () => {
+      throw new Error('bad token token-personal', {
+        cause: new Error('cause token-personal'),
+      });
+    });
+  } catch (error) {
+    caught = error;
+  }
+
+  assert.ok(caught instanceof Error);
+  assert.ok(!caught.message.includes('token-personal'));
+  assert.ok(!String(caught.cause ?? '').includes('token-personal'));
+});
+
 test('logs and omits a failed secondary account', async () => {
   const logs: string[] = [];
 

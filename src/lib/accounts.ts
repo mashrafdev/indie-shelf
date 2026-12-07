@@ -69,6 +69,11 @@ export function parseAccountConfig(env: AccountEnv): AccountConfig[] {
     if (!token) {
       throw new Error(`MINIFLUX_ACCOUNTS[${index}] (${id}) needs a non-empty token.`);
     }
+    if (hasUnsafeTokenCharacters(token)) {
+      throw new Error(
+        `MINIFLUX_ACCOUNTS[${index}] (${id}) has a token with whitespace or control characters.`,
+      );
+    }
 
     const name = typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim() : id;
 
@@ -81,9 +86,16 @@ function singleAccount(env: AccountEnv): AccountConfig {
   if (!token) {
     throw new Error('Set MINIFLUX_ACCOUNTS or MINIFLUX_TOKEN.');
   }
+  if (hasUnsafeTokenCharacters(token)) {
+    throw new Error('MINIFLUX_TOKEN contains whitespace or control characters.');
+  }
 
   const name = env.MINIFLUX_ACCOUNT_NAME?.trim() || DEFAULT_ACCOUNT_NAME;
   return { id: DEFAULT_ACCOUNT_ID, name, token };
+}
+
+function hasUnsafeTokenCharacters(token: string): boolean {
+  return /[\s\u0000-\u001f\u007f]/.test(token);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
