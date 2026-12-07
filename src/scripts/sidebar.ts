@@ -34,8 +34,11 @@ let lastSidebarFocus: HTMLElement | null = null;
 let lastToggleFocus = false;
 
 // Selection is derived from the URL after the directory is inserted
-// (applyAriaCurrent), so this only has to keep the selected blog visible
-// when the drawer opens.
+// (applyAriaCurrent), so this only has to keep the selected blog visible:
+// when the compact drawer opens, and on wide screens after insert when
+// no saved scroll position exists (#39). The scroll is an instant
+// scrollTop adjustment of the nav container only, so it neither moves
+// the page nor animates under reduced motion.
 function revealSelectedBlog(): void {
   const selected = sidebar?.querySelector<HTMLElement>('.blog-link[aria-current="true"]');
   const nav = selected?.closest<HTMLElement>('.blog-nav');
@@ -127,6 +130,14 @@ function insertDirectory(node: HTMLElement): void {
   // the filter on navigation exactly as a server-rendered list did.
   applyBlogFilter();
   restoreSavedNavScroll();
+  // Wide screens show the directory immediately: reveal the selected
+  // blog when no saved scroll position exists (#39). A saved position
+  // (restored above) still wins.
+  if (!compactQuery.matches && !savedNavScrollTop) {
+    requestAnimationFrame(() => {
+      if (!compactQuery.matches && !savedNavScrollTop) revealSelectedBlog();
+    });
+  }
   if (sidebarOpen) {
     requestAnimationFrame(() => {
       revealSelectedBlog();
@@ -528,6 +539,11 @@ export function initSidebar(): void {
     applyAriaCurrent();
     applyBlogFilter();
     restoreSavedNavScroll();
+    if (!compactQuery.matches && !savedNavScrollTop) {
+      requestAnimationFrame(() => {
+        if (!compactQuery.matches && !savedNavScrollTop) revealSelectedBlog();
+      });
+    }
   } else if (!compactQuery.matches) {
     // Wide screens show the sidebar immediately, so fetch on load. The
     // cached-node path inside ensureDirectory makes ClientRouter swaps

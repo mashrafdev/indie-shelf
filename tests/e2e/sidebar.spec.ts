@@ -1,8 +1,11 @@
 import { test, expect } from './fixtures.ts';
 import type { Locator, Page } from '@playwright/test';
+import { getBlogEntries } from '../../src/lib/blogs.ts';
 import {
   blogIdFromHref,
   blogUrl,
+  data,
+  gotoBlog,
   gotoLatest,
   latestUrl,
   sampleBlogWithItems,
@@ -471,6 +474,34 @@ test.describe('wide layout', () => {
     await expect(sidebar).not.toHaveAttribute('popover', /.*/);
     await expect(page.locator('#sidebar-toggle')).toBeHidden();
     await expect(page.locator('#main-content')).toHaveJSProperty('inert', false);
+  });
+
+  test('reveals the selected blog in the directory on a fresh wide load (#39)', async ({
+    page,
+  }) => {
+    const blogs = getBlogEntries(data);
+    const deepBlog = blogs[30] ?? blogs[blogs.length - 1];
+    if (!deepBlog) throw new Error('no blogs in fixture');
+
+    await gotoBlog(page, deepBlog.id);
+
+    const selected = page.locator(`#blog-list .blog-link[href="${blogUrl(deepBlog.id)}"]`);
+    await expect(selected).toHaveAttribute('aria-current', 'true');
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const nav = document.querySelector('.blog-nav');
+          const current = document.querySelector('.blog-link[aria-current="true"]');
+          if (!nav || !current) return false;
+          const navRect = nav.getBoundingClientRect();
+          const rect = current.getBoundingClientRect();
+          return rect.top >= navRect.top - 1 && rect.bottom <= navRect.bottom + 1;
+        }),
+      )
+      .toBe(true);
+    expect(
+      await page.locator('.blog-nav').evaluate((element) => element.scrollTop),
+    ).toBeGreaterThan(0);
   });
 
   test('keeps the sidebar scroll position on wide screens', { tag: '@red' }, async ({ page }) => {
