@@ -279,6 +279,27 @@ test('future-dated posts do not outrank past-dated posts in ordering', async () 
   assert.equal(entries[1]?.title, 'Future Blog');
 });
 
+test('toSearchKey folds Arabic diacritics and letter variants', async () => {
+  const { toSearchKey } = await import('../../src/lib/search.ts');
+
+  const pairs: Array<[string, string]> = [
+    ['احمد', 'أحمد'],
+    ['إبراهيم', 'ابراهيم'],
+    ['آمنة', 'امنه'],
+    ['جسد الكلمة', 'جَسَدُ الْكَلِمَةِ'],
+    ['المدرسة', 'المدرسه'],
+    ['موسى', 'موسي'],
+    ['كتــاب', 'كتاب'],
+    ['رؤوف', 'رووف'],
+    ['سئل', 'سيل'],
+    ['Café', 'cafe'],
+  ];
+
+  for (const [query, text] of pairs) {
+    assert.equal(toSearchKey(query), toSearchKey(text), `${query} should match ${text}`);
+  }
+});
+
 test('prepareBlogItems returns an empty array for a blog with no items', async () => {
   const { prepareBlogItems } = await import('../../src/lib/posts.ts');
   assert.equal(typeof prepareBlogItems, 'function', 'prepareBlogItems export is missing');
