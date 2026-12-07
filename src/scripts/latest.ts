@@ -1,6 +1,6 @@
 import { highlightParts } from '../lib/highlight.ts';
 import { localeOf, tn } from '../lib/i18n.ts';
-import { toSearchKey } from '../lib/search.ts';
+import { matchesSearchKey, toSearchKey } from '../lib/search.ts';
 
 // `hidden="until-found"` is only meaningful in browsers that fire beforematch.
 const supportsUntilFound = 'onbeforematch' in HTMLElement.prototype;
@@ -82,7 +82,7 @@ export function initLatest(): void {
     let shown = 0;
 
     for (const entry of rows) {
-      if (!query || entry.key.includes(query)) {
+      if (matchesSearchKey(entry.key, query)) {
         if (entry.row.hasAttribute('hidden')) entry.row.removeAttribute('hidden');
         shown += 1;
         continue;

@@ -1,5 +1,5 @@
 import { formatNumber, localeOf, t, tn } from '../lib/i18n.ts';
-import { toSearchKey } from '../lib/search.ts';
+import { matchesSearchKey, toSearchKey } from '../lib/search.ts';
 
 const compactQuery = window.matchMedia('(max-width: 64em)');
 
@@ -337,7 +337,7 @@ export function initSidebar(): void {
     let shown = 0;
 
     for (const entry of blogEntries) {
-      const match = !query || entry.key.includes(query);
+      const match = matchesSearchKey(entry.key, query);
       entry.item.hidden = !match;
       if (match) shown += 1;
     }

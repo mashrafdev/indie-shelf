@@ -306,3 +306,171 @@ test('prepareBlogItems returns an empty array for a blog with no items', async (
 
   assert.deepEqual(prepareBlogItems([], blog()), []);
 });
+
+test('highlightParts highlights matches that exist only after normalization (#23)', async () => {
+  const { highlightParts } = await import('../../src/lib/highlight.ts');
+  const marked = (text: string, needle: string): string[] =>
+    highlightParts(text, needle)
+      .filter((part) => part.match)
+      .map((part) => part.text);
+
+  assert.deepEqual(marked('Café Über notes', 'cafe'), ['Café']);
+  assert.deepEqual(marked('Café Über notes', 'uber'), ['Über']);
+  assert.deepEqual(marked('Café Über notes', 'CAFÉ'), ['Café']);
+  assert.deepEqual(marked('Field Notes', 'Field   Notes'), ['Field Notes']);
+  assert.deepEqual(marked('أحمد يكتب', 'احمد'), ['أحمد']);
+  assert.deepEqual(marked('جَسَدُ الْكَلِمَةِ', 'جسد'), ['جَسَدُ']);
+  assert.deepEqual(marked('Hello world', 'needle'), []);
+});
+
+test('highlightParts highlights every token of a reordered query (#26)', async () => {
+  const { highlightParts } = await import('../../src/lib/highlight.ts');
+  const marked = (text: string, needle: string): string[] =>
+    highlightParts(text, needle)
+      .filter((part) => part.match)
+      .map((part) => part.text);
+
+  assert.deepEqual(marked('Field Notes 01', 'Notes Field'), ['Field', 'Notes']);
+  // A literal phrase match keeps one contiguous mark.
+  assert.deepEqual(marked('Field Notes 01', 'Field Notes'), ['Field Notes']);
+});
+
+test('matchesSearchKey requires every token, in any order (#26)', async () => {
+  const { matchesSearchKey, toSearchKey } = await import('../../src/lib/search.ts');
+
+  const key = toSearchKey('Field Notes 01 notes01.example');
+  assert.equal(matchesSearchKey(key, toSearchKey('Field Notes')), true);
+  assert.equal(matchesSearchKey(key, toSearchKey('Notes Field')), true);
+  assert.equal(matchesSearchKey(key, toSearchKey('field')), true);
+  assert.equal(matchesSearchKey(key, toSearchKey('Field Missing')), false);
+  assert.equal(matchesSearchKey(key, ''), true);
+});
+
+test('comparePosts breaks equal timestamps by blog id, then URL (#24)', async () => {
+  const { comparePosts } = await import('../../src/lib/dates.ts');
+  const now = new Date('2026-12-07T12:00:00.000Z');
+  const date = '2026-12-06T08:00:00.000Z';
+
+  const gamma = { date, blogId: 'gamma-example', url: 'https://gamma.example/a' };
+  const alphaB = { date, blogId: 'alpha-example', url: 'https://alpha.example/b' };
+  const alphaA = { date, blogId: 'alpha-example', url: 'https://alpha.example/a' };
+  const beta = { date, blogId: 'beta-example', url: 'https://beta.example/a' };
+
+  const sorted = [gamma, alphaB, beta, alphaA].sort((a, b) => comparePosts(a, b, now));
+  assert.deepEqual(
+    sorted.map((post) => post.url),
+    [alphaA.url, alphaB.url, beta.url, gamma.url],
+  );
+
+  // Future demotion (#20) still outranks the tie-break.
+  const future = {
+    date: '2027-05-29T00:00:00.000Z',
+    blogId: 'alpha-example',
+    url: 'https://alpha.example/f',
+  };
+  assert.ok(comparePosts(alphaA, future, now) < 0);
+  assert.ok(comparePosts(future, alphaA, now) > 0);
+});
+
+test('blog item and home order are canonical under permuted input (#24)', async () => {
+  const { buildPageModel } = await import('../../src/lib/page.ts');
+  const { blogItemsFromData } = await import('../../src/lib/blogs.ts');
+  const date = '2026-12-06T08:00:00.000Z';
+  const item = (title: string, link: string): FeedItem => ({
+    title,
+    link,
+    date,
+    desc: '',
+    image: null,
+  });
+  const feed = (host: string, items: FeedItem[]): FeedSnapshot => ({
+    site: host,
+    siteUrl: `https://${host}/`,
+    feedUrl: `https://${host}/feed.xml`,
+    title: items[0]?.title ?? '',
+    link: items[0]?.link ?? '',
+    date,
+    desc: '',
+    image: null,
+    items,
+  });
+  const blogs = ['gamma.example', 'alpha.example', 'beta.example'].map((host) => ({
+    title: host,
+    siteUrl: `https://${host}/`,
+    feedUrl: `https://${host}/feed.xml`,
+    icon: '',
+  }));
+  const alphaItems = [
+    item('Alpha B', 'https://alpha.example/b'),
+    item('Alpha A', 'https://alpha.example/a'),
+  ];
+  const postsA = [
+    feed('gamma.example', [item('Gamma', 'https://gamma.example/a')]),
+    feed('alpha.example', alphaItems),
+    feed('beta.example', [item('Beta', 'https://beta.example/a')]),
+  ];
+  const postsB = [
+    feed('beta.example', [item('Beta', 'https://beta.example/a')]),
+    feed('alpha.example', [...alphaItems].reverse()),
+    feed('gamma.example', [item('Gamma', 'https://gamma.example/a')]),
+  ];
+
+  const itemsA = blogItemsFromData({ blogs, posts: postsA });
+  const itemsB = blogItemsFromData({ blogs, posts: postsB });
+  assert.deepEqual(
+    itemsA.get('alpha-example')?.map((entry) => entry.link),
+    ['https://alpha.example/a', 'https://alpha.example/b'],
+  );
+  assert.deepEqual(
+    itemsB.get('alpha-example')?.map((entry) => entry.link),
+    ['https://alpha.example/a', 'https://alpha.example/b'],
+  );
+
+  const account = { id: 'personal', name: 'Personal' };
+  const homeA = buildPageModel({ blogs, posts: postsA }, 'en', account).posts.map((p) => p.blogId);
+  const homeB = buildPageModel({ blogs, posts: postsB }, 'en', account).posts.map((p) => p.blogId);
+  assert.deepEqual(homeA, ['alpha-example', 'beta-example', 'gamma-example']);
+  assert.deepEqual(homeB, homeA);
+});
+
+test('home LCP promotion skips a first image rejected at render (#27)', async () => {
+  const { buildPageModel } = await import('../../src/lib/page.ts');
+  const post = (host: string, image: string | null, day: string): FeedSnapshot => ({
+    site: host,
+    siteUrl: `https://${host}/`,
+    feedUrl: `https://${host}/feed.xml`,
+    title: `${host} post`,
+    link: `https://${host}/post`,
+    date: `2026-12-${day}T08:00:00.000Z`,
+    desc: '',
+    image,
+    items: [],
+  });
+  const blogs = ['first.example', 'second.example'].map((host) => ({
+    title: host,
+    siteUrl: `https://${host}/`,
+    feedUrl: `https://${host}/feed.xml`,
+    icon: '',
+  }));
+
+  const model = buildPageModel(
+    {
+      blogs,
+      posts: [
+        post('first.example', 'javascript:alert(1)', '06'),
+        post('second.example', 'https://second.example/cover.png', '05'),
+      ],
+    },
+    'en',
+    { id: 'personal', name: 'Personal' },
+  );
+
+  assert.equal(model.posts[0]?.imageUrl, '');
+  assert.equal(model.posts[0]?.isLcp, false);
+  assert.equal(model.posts[1]?.isLcp, true);
+});
+
+test('preparePosts carries the blog host for latest search (#25)', () => {
+  const [row] = preparePosts([makePost()], blogIndex(), 0);
+  assert.equal(row.host, 'example.com');
+});
