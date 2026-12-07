@@ -291,22 +291,13 @@ html.js .sidebar-loading {
     --drawer-shift: -100%;
     position: fixed;
     inset-block: 0;
-    /* The stable scrollbar gutter reserves space the fixed containing
-       block excludes, so an inline-start-anchored drawer stops one
-       gutter width short of the viewport edge in RTL (#58). Extend
-       the box past the anchored edge by exactly the gutter width
-       (100dvw - 100%): the background reaches the edge while the
-       extra inline-start padding keeps the content geometry
-       identical in every scrollbar mode. */
-    inset-inline-start: calc(100% - 100dvw);
+    inset-inline-start: 0;
     z-index: 40;
-    inline-size: calc(min(22rem, 88dvw) + (100dvw - 100%));
+    inline-size: min(22rem, 88dvw);
     block-size: auto;
     max-block-size: none;
     margin: 0;
-    padding-block: 1rem;
-    padding-inline-start: calc(1rem + (100dvw - 100%));
-    padding-inline-end: 1rem;
+    padding: 1rem;
     background: var(--surface);
     border: 0;
     border-inline-end: 1px solid var(--border);
@@ -322,6 +313,18 @@ html.js .sidebar-loading {
 
   :root[dir='rtl'].js-ready .sidebar[popover] {
     --drawer-shift: 100%;
+    /* The stable scrollbar gutter reserves space the fixed containing
+       block excludes, so the RTL drawer (anchored to the right, where
+       Chromium keeps the classic scrollbar) stops one gutter width
+       short of the viewport edge (#58). Extend the box past the
+       anchored edge by exactly the gutter width (100dvw - 100%): the
+       background reaches the edge while the extra inline-start
+       padding keeps the content geometry identical in classic,
+       overlay, and flipped-scrollbar modes. LTR anchors to the left
+       edge the gutter never touches, so it needs no extension. */
+    inset-inline-start: calc(100% - 100dvw);
+    inline-size: calc(min(22rem, 88dvw) + (100dvw - 100%));
+    padding-inline-start: calc(1rem + (100dvw - 100%));
   }
 
   .js-ready .sidebar[popover]:popover-open {

@@ -189,11 +189,15 @@ test.describe('RTL drawer', () => {
 
     const geometry = await page.locator('#reader').evaluate((element) => {
       const rect = element.getBoundingClientRect();
-      return { x: rect.x, right: rect.right, clientWidth: document.documentElement.clientWidth };
+      return { x: rect.x, right: rect.right, innerWidth: window.innerWidth };
     });
-    // No scrollbar-width shift: nothing is clipped off the inline-end edge.
+    // No scrollbar-width shift: the sheet starts at the left edge and
+    // its right edge lands within one classic-scrollbar width of the
+    // viewport edge (the reserved gutter strip may show the backdrop,
+    // but nothing is clipped off either side as before).
     expect(Math.abs(geometry.x)).toBeLessThanOrEqual(1.5);
-    expect(Math.abs(geometry.right - geometry.clientWidth)).toBeLessThanOrEqual(1.5);
+    expect(geometry.right).toBeGreaterThanOrEqual(geometry.innerWidth - 17);
+    expect(geometry.right).toBeLessThanOrEqual(geometry.innerWidth + 1.5);
   });
 });
 

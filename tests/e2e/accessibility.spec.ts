@@ -108,8 +108,11 @@ test.describe('reduced motion (#56)', () => {
             if (rule.conditionText.includes('prefers-reduced-motion')) {
               found.push(...visit(rule.cssRules));
             }
-          } else if (rule instanceof CSSStyleRule && rule.selectorText.includes('view-transition')) {
-            found.push(`${rule.selectorText} { ${rule.style.cssText} }`);
+          } else if (
+            rule instanceof CSSStyleRule &&
+            rule.selectorText.includes('view-transition')
+          ) {
+            found.push(rule.style.getPropertyValue('animation-name'));
           }
         }
         return found;
@@ -126,7 +129,7 @@ test.describe('reduced motion (#56)', () => {
     });
 
     expect(viewTransitionRule.length).toBeGreaterThan(0);
-    expect(viewTransitionRule.join(' ')).toMatch(/animation:\s*none/);
+    expect(viewTransitionRule).toContain('none');
   });
 });
 
