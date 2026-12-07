@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -105,4 +108,57 @@ test('assembleHeaders injects the CSP into the catch-all rule and sandboxes SVG 
   assert.ok(headers.endsWith('\n'));
   // Deterministic: assembling twice yields the same bytes.
   assert.equal(headers, assembleHeaders(base, buildCsp({ scriptHashes: [], styleHashes: [] })));
+});
+
+const staticHeaders = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'public', '_headers'),
+  'utf8',
+);
+
+const headerBlock = (source: string, rule: string): string => {
+  const lines = source.split('\n');
+  const start = lines.findIndex((line) => line.trim() === rule);
+  assert.ok(start >= 0, `_headers must define a ${rule} rule`);
+  const block: string[] = [];
+  for (let i = start + 1; i < lines.length; i += 1) {
+    const line = lines[i] ?? '';
+    if (line.trim() === '' || !line.startsWith(' ')) break;
+    block.push(line.trim());
+  }
+  return block.join('\n');
+};
+
+test('static headers tier Cache-Control by change rate (#70)', () => {
+  // Fingerprinted assets stay immutable.
+  assert.match(
+    headerBlock(staticHeaders, '/_astro/*'),
+    /Cache-Control: public, max-age=31556952, immutable/,
+  );
+  // Icons change rarely: 30d + 7d stale-while-revalidate, detaching the
+  // HTML tier so the two Cache-Control values never join.
+  const icons = headerBlock(staticHeaders, '/icons/*');
+  assert.match(icons, /! Cache-Control/);
+  assert.match(icons, /Cache-Control: public, max-age=2592000, stale-while-revalidate=604800/);
+  // Article JSON changes per blog publish: 1h + 1d SWR.
+  const articles = headerBlock(staticHeaders, '/articles/*');
+  assert.match(articles, /! Cache-Control/);
+  assert.match(articles, /Cache-Control: public, max-age=3600, stale-while-revalidate=86400/);
+  // HTML (and the #66 directory fragment) changes every rebuild: 5m + 1h SWR.
+  assert.match(
+    headerBlock(staticHeaders, '/*'),
+    /Cache-Control: public, max-age=300, stale-while-revalidate=3600/,
+  );
+});
+
+test('cache tiers survive CSP assembly and keep the SVG sandbox (#70, #73)', () => {
+  const headers = assembleHeaders(staticHeaders, buildCsp({ scriptHashes: [], styleHashes: [] }));
+
+  assert.match(headers, /Cache-Control: public, max-age=2592000, stale-while-revalidate=604800/);
+  assert.match(headers, /Cache-Control: public, max-age=3600, stale-while-revalidate=86400/);
+  assert.match(headers, /Cache-Control: public, max-age=300, stale-while-revalidate=3600/);
+  assert.match(
+    headers,
+    /\/icons\/\*\.svg\n {2}! Content-Security-Policy\n {2}Content-Security-Policy: sandbox/,
+  );
+  assert.equal(headers.match(/^\/\*$/gm)?.length, 1);
 });
