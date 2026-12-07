@@ -42,7 +42,9 @@ export function parseAccountConfig(env: AccountEnv): AccountConfig[] {
   try {
     parsed = JSON.parse(raw);
   } catch {
-    throw new Error('MINIFLUX_ACCOUNTS must be valid JSON.');
+    throw new Error(
+      'MINIFLUX_ACCOUNTS must be valid JSON. Check for trailing commas, unescaped quotes, or a truncated value.',
+    );
   }
 
   if (!Array.isArray(parsed) || parsed.length === 0) {

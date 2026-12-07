@@ -510,3 +510,109 @@ test('minifluxGet names invalid JSON responses (#12)', async () => {
     },
   );
 });
+
+test('parseEnvText accepts inline comments and multiline quoted values (#13)', async () => {
+  const mod = (await import('../../scripts/fetch-feeds.ts')) as Record<string, unknown>;
+  assert.equal(typeof mod.parseEnvText, 'function', 'parseEnvText export is missing');
+  assert.equal(typeof mod.loadEnvFile, 'function', 'loadEnvFile export is missing');
+  const parseEnvText = mod.parseEnvText as (text: string) => Map<string, string>;
+
+  const entries = parseEnvText(
+    [
+      '# a comment line',
+      'MINIFLUX_SERVER=http://127.0.0.1:18765 # local mock',
+      'FRAGMENT=http://example.com/#section',
+      'export EXPORTED=value',
+      'SPACED = spaced value ',
+      "QUOTED='single quoted' # trailing comment",
+      'DOUBLE="line1\\nline2"',
+      "LITERAL='a\\nb'",
+      'EMPTY=',
+      'COMMENT_ONLY= # nothing here',
+    ].join('\n'),
+  );
+  assert.equal(entries.get('MINIFLUX_SERVER'), 'http://127.0.0.1:18765');
+  assert.equal(entries.get('FRAGMENT'), 'http://example.com/#section');
+  assert.equal(entries.get('EXPORTED'), 'value');
+  assert.equal(entries.get('SPACED'), 'spaced value');
+  assert.equal(entries.get('QUOTED'), 'single quoted');
+  assert.equal(entries.get('DOUBLE'), 'line1\nline2');
+  assert.equal(entries.get('LITERAL'), 'a\\nb');
+  assert.equal(entries.get('EMPTY'), '');
+  assert.equal(entries.get('COMMENT_ONLY'), '');
+
+  const multiline = parseEnvText(
+    ["MINIFLUX_ACCOUNTS='[", '  {"id":"personal","name":"Personal","token":"tok"}', "]'"].join(
+      '\n',
+    ),
+  );
+  assert.deepEqual(JSON.parse(multiline.get('MINIFLUX_ACCOUNTS') ?? ''), [
+    { id: 'personal', name: 'Personal', token: 'tok' },
+  ]);
+
+  // The shipped example file must parse under the supported subset.
+  const { readFileSync } = await import('node:fs');
+  const example = parseEnvText(
+    readFileSync(new URL('../../.env.example', import.meta.url), 'utf8'),
+  );
+  assert.equal(example.get('MINIFLUX_SERVER'), 'https://rss.example.com');
+});
+
+test('parseEnvText errors name the offending line or key without echoing values (#13)', async () => {
+  const mod = (await import('../../scripts/fetch-feeds.ts')) as Record<string, unknown>;
+  const parseEnvText = mod.parseEnvText as (text: string) => Map<string, string>;
+
+  assert.throws(
+    () => parseEnvText('GOOD=1\nthis is garbage secret-value\n'),
+    (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.match(error.message, /line 2/);
+      assert.ok(!error.message.includes('secret-value'));
+      return true;
+    },
+  );
+  assert.throws(
+    () => parseEnvText('MINIFLUX_ACCOUNTS=\'[{"id":"x"}'),
+    (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.match(error.message, /MINIFLUX_ACCOUNTS/);
+      assert.match(error.message, /line 1/);
+      return true;
+    },
+  );
+  assert.throws(() => parseEnvText("A='x' trailing-junk"), /line 1/);
+});
+
+test('loadEnvFile applies parsed values without overriding the environment (#13)', async () => {
+  const mod = (await import('../../scripts/fetch-feeds.ts')) as Record<string, unknown>;
+  const loadEnvFile = mod.loadEnvFile as (
+    file: string,
+    target: Record<string, string | undefined>,
+  ) => void;
+  const { mkdtempSync: mkdtemp, writeFileSync: write } = await import('node:fs');
+  const dir = mkdtemp(join(tmpdir(), 'indie-shelf-env-'));
+  const file = join(dir, '.env');
+  write(
+    file,
+    [
+      'MINIFLUX_SERVER=http://127.0.0.1:18765 # local mock',
+      "MINIFLUX_ACCOUNTS='[",
+      '  {"id":"personal","token":"tok"}',
+      "]'",
+    ].join('\n'),
+  );
+  try {
+    const target: Record<string, string | undefined> = {
+      MINIFLUX_SERVER: 'https://preset.example',
+    };
+    loadEnvFile(file, target);
+    assert.equal(target.MINIFLUX_SERVER, 'https://preset.example');
+    assert.deepEqual(JSON.parse(target.MINIFLUX_ACCOUNTS ?? ''), [
+      { id: 'personal', token: 'tok' },
+    ]);
+    // A missing file is not an error.
+    loadEnvFile(join(dir, 'missing.env'), target);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -393,3 +393,16 @@ test('snapshot text loader names the remedy for corrupt or empty snapshots (#14)
   );
   assert.equal(valid.defaultId, 'work');
 });
+
+test('account JSON errors hint at common syntax mistakes (#13)', () => {
+  assert.throws(
+    () => parseAccountConfig({ MINIFLUX_ACCOUNTS: '[{"id":"work","token":"tok",}]' }),
+    (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.match(error.message, /MINIFLUX_ACCOUNTS must be valid JSON/);
+      assert.match(error.message, /trailing comma/i);
+      assert.ok(!error.message.includes('tok'));
+      return true;
+    },
+  );
+});

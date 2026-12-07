@@ -201,7 +201,105 @@ function redactKnownTokens(value: string): string {
   return redacted;
 }
 
-function loadEnvFile(file: string): void {
+function findClosingQuote(value: string, quote: string): number {
+  if (quote === "'") return value.indexOf("'");
+  for (let index = 0; index < value.length; index++) {
+    if (value[index] === '\\') index++;
+    else if (value[index] === '"') return index;
+  }
+  return -1;
+}
+
+function unescapeDoubleQuoted(value: string): string {
+  return value.replace(/\\(.)/g, (match, char: string) => {
+    switch (char) {
+      case 'n':
+        return '\n';
+      case 'r':
+        return '\r';
+      case 't':
+        return '\t';
+      case '"':
+        return '"';
+      case '\\':
+        return '\\';
+      default:
+        return match;
+    }
+  });
+}
+
+/**
+ * Parses `.env` text (#13). Supported subset, following dotenv conventions:
+ * `KEY=value` lines with an optional `export` prefix, full-line and inline
+ * comments (`value # comment`; a `#` without preceding whitespace stays part
+ * of the value), single-quoted values (literal, may span lines), and
+ * double-quoted values (may span lines; `\n`, `\r`, `\t`, `\"`, and `\\`
+ * escapes expand). The first occurrence of a key wins. Malformed lines
+ * throw an error naming the line or key; values are never echoed, since
+ * they may be secrets.
+ */
+export function parseEnvText(text: string): Map<string, string> {
+  const entries = new Map<string, string>();
+  const lines = text.split(/\r?\n/);
+
+  for (let index = 0; index < lines.length; index++) {
+    const lineNo = index + 1;
+    const line = (lines[index] ?? '').trim();
+    if (!line || line.startsWith('#')) continue;
+
+    const match = line.match(/^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
+    if (!match) {
+      throw new Error(`Invalid .env line ${lineNo}: expected KEY=value.`);
+    }
+    const key = match[1]!;
+    const rest = match[2] ?? '';
+
+    let value: string;
+    if (rest.startsWith('"') || rest.startsWith("'")) {
+      const quote = rest[0]!;
+      let buffer = rest.slice(1);
+      let closing = findClosingQuote(buffer, quote);
+      while (closing < 0 && index + 1 < lines.length) {
+        index++;
+        buffer += `\n${lines[index] ?? ''}`;
+        closing = findClosingQuote(buffer, quote);
+      }
+      if (closing < 0) {
+        throw new Error(
+          `Invalid .env: unterminated ${quote === '"' ? 'double' : 'single'}-quoted value for ${key} starting at line ${lineNo}.`,
+        );
+      }
+      const trailing = buffer.slice(closing + 1).trim();
+      if (trailing && !trailing.startsWith('#')) {
+        throw new Error(
+          `Invalid .env line ${lineNo}: unexpected text after the quoted value for ${key}.`,
+        );
+      }
+      value = buffer.slice(0, closing);
+      if (quote === '"') value = unescapeDoubleQuoted(value);
+    } else if (rest.startsWith('#')) {
+      value = '';
+    } else {
+      const commentAt = rest.search(/\s#/);
+      value = (commentAt >= 0 ? rest.slice(0, commentAt) : rest).trim();
+    }
+
+    if (!entries.has(key)) entries.set(key, value);
+  }
+
+  return entries;
+}
+
+/**
+ * Loads `.env` values into `target` without overriding keys already set.
+ * A missing or unreadable file is fine (CI passes real environment
+ * variables); a malformed file throws from `parseEnvText`.
+ */
+export function loadEnvFile(
+  file: string,
+  target: Record<string, string | undefined> = process.env,
+): void {
   if (!existsSync(file)) return;
   let text: string;
   try {
@@ -210,22 +308,8 @@ function loadEnvFile(file: string): void {
     return;
   }
 
-  for (const rawLine of text.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith('#')) continue;
-    const match = line.match(/^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
-    if (!match) continue;
-    const key = match[1];
-    if (process.env[key] !== undefined) continue;
-
-    let value = match[2].trim();
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1);
-    }
-    process.env[key] = value.replace(/\\n/g, '\n');
+  for (const [key, value] of parseEnvText(text)) {
+    if (target[key] === undefined) target[key] = value;
   }
 }
 
