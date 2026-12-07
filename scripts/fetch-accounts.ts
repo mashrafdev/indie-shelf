@@ -104,6 +104,7 @@ export function acquireFetchOutputLock(
       if (Date.now() - started > timeoutMs) {
         throw new Error(
           'Timed out waiting for the fetch output lock; another fetch may be running.',
+          { cause: error },
         );
       }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, pollMs);
@@ -126,6 +127,7 @@ export async function fetchAccountsSequentially<T extends AccountFetchResult>(
   }
 
   const results: T[] = [];
+  let defaultFailure: string | null = null;
 
   for (const account of accounts) {
     try {
@@ -135,12 +137,22 @@ export async function fetchAccountsSequentially<T extends AccountFetchResult>(
       }
       results.push(result);
     } catch (error) {
+      // The raw error is never rethrown or attached as a cause: its cause
+      // chain can carry the Miniflux token (#1). Only the redacted summary
+      // leaves this scope.
       const message = redactTokens(describeError(error), accounts);
       if (account.id === defaultConfig.id) {
-        throw new Error(`Default account ${account.id} failed: ${message}`);
+        defaultFailure = message;
+        break;
       }
       log(`ACCOUNT FAIL: ${account.id} | ${message}`);
     }
+  }
+
+  if (defaultFailure !== null) {
+    throw new Error(`Default account ${defaultConfig.id} failed: ${defaultFailure}`, {
+      cause: new Error(defaultFailure),
+    });
   }
 
   return results;

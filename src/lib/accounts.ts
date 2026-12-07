@@ -95,7 +95,11 @@ function singleAccount(env: AccountEnv): AccountConfig {
 }
 
 function hasUnsafeTokenCharacters(token: string): boolean {
-  return /[\s\u0000-\u001f\u007f]/.test(token);
+  for (const char of token) {
+    const code = char.codePointAt(0) || 0;
+    if (code <= 32 || code === 127) return true;
+  }
+  return false;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createServer, type Server } from 'node:http';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import test from 'node:test';
 import {
   fetchAccount,
@@ -10,7 +10,7 @@ import {
 } from '../../scripts/fetch-feeds.ts';
 
 async function withServer(
-  handler: Parameters<typeof createServer>[0],
+  handler: (request: IncomingMessage, response: ServerResponse) => void,
   run: (origin: string) => Promise<void>,
 ): Promise<void> {
   const server: Server = createServer(handler);

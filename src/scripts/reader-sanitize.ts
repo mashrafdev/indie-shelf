@@ -115,7 +115,14 @@ const readerUrl = (value: unknown, base: string, allowMailto = false): string =>
   if (typeof value !== 'string' || !value.trim()) return '';
   const raw = value.trim();
   if (raw.startsWith('#')) {
-    const fragment = decodeFragment(raw.slice(1).replace(/[\s\u0000-\u001f\u007f]/g, ''));
+    const fragment = decodeFragment(
+      [...raw.slice(1)]
+        .filter((char) => {
+          const code = char.codePointAt(0) || 0;
+          return code > 32 && code !== 127;
+        })
+        .join(''),
+    );
     return fragment ? `#${readerAnchorId(fragment)}` : '';
   }
   try {

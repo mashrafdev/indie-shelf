@@ -249,7 +249,9 @@ export async function minifluxGet(
   path: string,
   { timeout = TIMEOUT_MS }: { timeout?: number } = {},
 ): Promise<unknown> {
-  if (/[\s\u0000-\u001f\u007f]/.test(authToken)) {
+  if (
+    [...authToken].some((char) => (char.codePointAt(0) || 0) <= 32 || char.codePointAt(0) === 127)
+  ) {
     throw Object.assign(new Error('Miniflux token contains whitespace or control characters.'), {
       status: 400,
     }) as HttpError;
@@ -535,7 +537,12 @@ const articleUrl = (
   if (typeof value !== 'string' || !value.trim()) return '';
   const raw = decodeEntities(value).trim();
   if (raw.startsWith('#')) {
-    const fragment = raw.slice(1).replace(/[\s\u0000-\u001f\u007f]/g, '');
+    const fragment = [...raw.slice(1)]
+      .filter((char) => {
+        const code = char.codePointAt(0) || 0;
+        return code > 32 && code !== 127;
+      })
+      .join('');
     return fragment ? `#${fragment}` : '';
   }
   try {
