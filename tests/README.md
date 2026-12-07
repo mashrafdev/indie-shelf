@@ -19,6 +19,17 @@
 - `blogItemsFromData` grouping and duplicate-feed merging.
 - Account config parsing, account/blog/article path builders, sequential fetch policy, output writing,
   and the accounts snapshot guard.
+- Fetch hardening: private-host image/media rejection, response/entry/article/icon size caps, icon
+  outcome tallies, network/timeout error classification, `.env` inline comments and multiline values,
+  snapshot-load remedy errors, and the seed overwrite warning.
+- Reader image/structure guards: srcset/sizes/media/mime validation, lazy-source promotion, heading
+  and landmark demotion, and cite URL validation.
+- Per-article output: one JSON file per article keyed by URL hash, with build/browser digest parity.
+- Thumbnail selection: tracking-pixel rejection and largest-declared-candidate wins.
+- Cache tiers: the static `_headers` Cache-Control tiers (icons, article JSON, HTML) with the
+  SVG-icon sandbox rule intact.
+- Docs contracts: README/AGENTS/workflow assertions (quick start, secrets, CI test gate, SHA-pinned
+  actions, engine enforcement, Dependabot/SECURITY/CODEOWNERS, account-config contract).
 - The `readSnapshot`/`readArticleBody` boundary guards and the default-account snapshot contract lock.
 - Embed allowlisting: provider validation, YouTube nocookie rewriting, autoplay stripping, enforced
   sandbox/media attributes, and placeholder fallback in both sanitizers.
