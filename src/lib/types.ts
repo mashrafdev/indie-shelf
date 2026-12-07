@@ -169,11 +169,29 @@ export interface AppBarProps {
   blogIdsByAccount?: Readonly<Record<string, readonly string[]>>;
 }
 
+export interface BlogListProps {
+  blogs: Blog[];
+  locale: Locale;
+  selectedId?: string | null;
+  account: AccountSummary;
+}
+
 export interface BlogSidebarProps {
   blogs: Blog[];
   locale: Locale;
   selectedId?: string | null;
   account: AccountSummary;
+  /**
+   * `shell` ships only the sidebar frame and lazy-loads the shared
+   * directory fragment; `full` server-renders the list (directory page).
+   */
+  variant?: 'shell' | 'full';
+}
+
+export interface DirectoryViewProps {
+  locale: Locale;
+  account: AccountSummary;
+  blogCount: number;
 }
 
 export interface BlogViewProps {

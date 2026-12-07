@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 import {
+  blogUrl,
   data,
   firstWord,
   gotoLatest,
@@ -24,7 +25,7 @@ const countLabel = (matches: number): string => `${matches} ${matches === 1 ? 'p
 const visibleRows = (page: Page) => page.locator('#post-list .row:not([hidden])');
 
 async function visitBlogAndReturn(page: Page) {
-  await page.locator(`#blog-list .blog-link[data-blog-id="${blog.id}"]`).click();
+  await page.locator(`#blog-list .blog-link[href="${blogUrl(blog.id)}"]`).click();
   await expect(page.locator('#blog-title')).toHaveText(blog.title);
 
   await page.goBack({ waitUntil: 'domcontentloaded' });

@@ -9,9 +9,11 @@ import type {
   BaseLayoutProps,
   Blog,
   BlogIndex,
+  BlogListProps,
   BlogRow,
   BlogSidebarProps,
   BlogViewProps,
+  DirectoryViewProps,
   FeedItem,
   FeedSnapshot,
   HighlightPart,
@@ -157,6 +159,17 @@ const sidebarProps: BlogSidebarProps = {
   selectedId: blog.id,
   account,
 };
+const fullSidebarProps: BlogSidebarProps = { ...sidebarProps, variant: 'full' };
+const blogListProps: BlogListProps = {
+  blogs: pageModel.blogs,
+  locale: 'en',
+  account,
+};
+const directoryViewProps: DirectoryViewProps = {
+  locale: 'en',
+  account,
+  blogCount: pageModel.blogs.length,
+};
 const blogViewProps: BlogViewProps = { blog, rows: [blogRow], locale: 'en', account };
 const iconProps: IconProps = { name: 'book', strokeWidth: 1.6 };
 const searchFieldProps: SearchFieldProps = {
@@ -219,6 +232,9 @@ export const typeContracts = {
   blogPostRowProps,
   appBarProps,
   sidebarProps,
+  fullSidebarProps,
+  blogListProps,
+  directoryViewProps,
   blogViewProps,
   iconProps,
   searchFieldProps,

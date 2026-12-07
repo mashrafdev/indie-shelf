@@ -14,7 +14,7 @@ import {
   sampleAccountBlog,
   sharedBlog,
 } from './account-support.ts';
-import { firstWord, hostOf, toSearchKey, urlKey } from './support.ts';
+import { firstWord, hostOf, toSearchKey, urlKey, waitForDirectory } from './support.ts';
 
 const PRODUCTION_ORIGIN = 'https://indieshelf.mashrafdev.workers.dev';
 
@@ -297,12 +297,13 @@ test.describe('account isolation and navigation', () => {
     if (!blog) throw new Error('Work account has no blog');
 
     await expectPage(page, accountHomePath(work.id));
-    const link = page.locator(`#blog-list .blog-link[data-blog-id="${blog.id}"]`);
-    await expect(link).toHaveAttribute('href', accountBlogPath(work.id, blog.id));
+    await waitForDirectory(page);
+    const link = page.locator(`#blog-list .blog-link[href="${accountBlogPath(work.id, blog.id)}"]`);
     await link.click();
 
     await expect(page).toHaveURL(accountBlogPath(work.id, blog.id));
     await expect(page.locator('#blog-title')).toHaveText(blog.title);
+    await waitForDirectory(page);
 
     const hrefs = await page
       .locator('#blog-list .blog-link')
@@ -545,7 +546,9 @@ test.describe('account theme continuity', () => {
     await expect(page).toHaveURL(accountHomePath(work.id));
     await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
 
-    await page.locator(`#blog-list .blog-link[data-blog-id="${blog.id}"]`).click();
+    await page
+      .locator(`#blog-list .blog-link[href="${accountBlogPath(work.id, blog.id)}"]`)
+      .click();
     await expect(page.locator('#blog-title')).toHaveText(blog.title);
     await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
   });

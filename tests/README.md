@@ -40,8 +40,14 @@
   no-JS operation.
 - URL contract: `/` and `/ar/` redirect to the default account, legacy `/blog/<id>/` links redirect,
   and no account content is served at an unprefixed URL.
-- Navigation: sidebar links, server-rendered `aria-current`, no full document reload, title and
-  canonical updates, heading focus, browser Back, and the absence of a `?blog=` query.
+- Navigation: sidebar links, URL-derived `aria-current` set after the directory fragment is
+  inserted, no full document reload, title and canonical updates, heading focus, browser Back, and
+  the absence of a `?blog=` query.
+- Lazy directory (#66): page HTML ships only the sidebar shell, one shared fragment per
+  account + locale is fetched once (on load on wide screens, on first drawer intent on compact
+  screens), the parsed list node is reused across navigations with its scroll position, a fragment
+  failure links to the directory page, and the directory pages (`/a/<account>/blogs/`) server-render
+  the full list and filter with JavaScript.
 - Latest-post search: title/blog/host matching, multi-word tokenized matching, counts, empty state,
   clear button, Escape, `beforematch`, `<mark>` highlights (including normalized matches),
   `hidden="until-found"` rows, and image cleanup.
@@ -56,9 +62,11 @@
   sandboxed allowlisted embeds and placeholder links for the rest), hash-free article lookup
   (the URL fragment is stripped before lookup), fallback states, close paths, modifier clicks,
   history behavior, and image cleanup.
-- No-JavaScript fallback on wide and compact screens: the static sidebar and working links, the
-  hidden compact toggle, and the note that explains the unavailable search and reader. Basic
-  accessibility hooks on both pages.
+- No-JavaScript fallback on wide and compact screens: the sidebar shell with its directory-page
+  link, the complete server-rendered directory page, working links, the hidden compact toggle, and
+  the note that explains the unavailable search and reader. The same directory link stays reachable
+  while the main bundle is loading, fails, or its sidebar init throws. Basic accessibility hooks on
+  both pages.
 - Accessibility: landmarks and labels on both pages, and the skip-link landing clearing the
   sticky app bar.
 - Print: the open reader article paginates in full (PDF page count and end-of-article text),

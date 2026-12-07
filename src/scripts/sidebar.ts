@@ -1,5 +1,5 @@
 import { formatNumber, localeOf, t, tn } from '../lib/i18n.ts';
-import { matchesSearchKey, toSearchKey } from '../lib/search.ts';
+import { blogSearchKey, matchesSearchKey, toSearchKey } from '../lib/search.ts';
 
 const compactQuery = window.matchMedia('(max-width: 64em)');
 
@@ -14,14 +14,28 @@ let blogListEmpty: HTMLElement | null = null;
 let sidebarOpen = false;
 let listening = false;
 let savedNavScrollTop = 0;
+// The directory list is a shared fragment (#66): the parsed <ul> node is
+// cached per fragment URL in module state and re-appended after each
+// ClientRouter swap, so navigations neither refetch nor re-parse it.
+let blogList: HTMLElement | null = null;
+let directorySlot: HTMLElement | null = null;
+let directoryLoading: HTMLElement | null = null;
+let directoryError: HTMLElement | null = null;
+let blogEntries: Array<{ item: HTMLElement; key: string }> = [];
+let directoryReady = false;
+let currentFragmentUrl = '';
+let filterFrame = 0;
+const directoryCache = new Map<string, HTMLElement>();
+const directoryRequests = new Map<string, Promise<HTMLElement>>();
 // Crossing the compact breakpoint can drop focus to <body> before the
 // matchMedia change listener runs (CSS hides the focused element first),
 // so remember where focus last was inside the sidebar or on the toggle.
 let lastSidebarFocus: HTMLElement | null = null;
 let lastToggleFocus = false;
 
-// Selection comes from the server-rendered aria-current, so this only has to
-// keep the selected blog visible when the drawer opens.
+// Selection is derived from the URL after the directory is inserted
+// (applyAriaCurrent), so this only has to keep the selected blog visible
+// when the drawer opens.
 function revealSelectedBlog(): void {
   const selected = sidebar?.querySelector<HTMLElement>('.blog-link[aria-current="true"]');
   const nav = selected?.closest<HTMLElement>('.blog-nav');
@@ -40,6 +54,139 @@ function restoreSavedNavScroll(): void {
   if (!savedNavScrollTop) return;
   const nav = currentNav();
   if (nav) nav.scrollTop = savedNavScrollTop;
+}
+
+function buildBlogEntries(): void {
+  if (!blogList) {
+    blogEntries = [];
+    return;
+  }
+  blogEntries = [...blogList.children].map((item) => {
+    const element = item as HTMLElement;
+    const name = element.querySelector('.blog-name')?.textContent ?? '';
+    return { item: element, key: blogSearchKey(name, element.dataset.host ?? '') };
+  });
+}
+
+// aria-current is set from the live URL after insert (and on every swap),
+// never mirrored in client state: the shared fragment cannot bake in a
+// per-page selection.
+function applyAriaCurrent(): void {
+  if (!blogList) return;
+  const normalize = (path: string): string => (path.endsWith('/') ? path : `${path}/`);
+  const current = normalize(location.pathname);
+  for (const link of blogList.querySelectorAll<HTMLAnchorElement>('.blog-link')) {
+    if (normalize(new URL(link.href).pathname) === current) {
+      link.setAttribute('aria-current', 'true');
+    } else {
+      link.removeAttribute('aria-current');
+    }
+  }
+}
+
+function applyBlogFilter(): void {
+  filterFrame = 0;
+  if (!directoryReady || !blogFilter || !blogCount || !blogListEmpty) return;
+  const raw = blogFilter.value.trim();
+  const query = toSearchKey(raw);
+  let shown = 0;
+
+  for (const entry of blogEntries) {
+    const match = matchesSearchKey(entry.key, query);
+    entry.item.hidden = !match;
+    if (match) shown += 1;
+  }
+
+  const label = query
+    ? t(currentLocale(), 'sidebar.countFiltered', {
+        shown: formatNumber(currentLocale(), shown),
+        total: formatNumber(currentLocale(), blogEntries.length),
+      })
+    : tn(currentLocale(), 'sidebar.countBlogs', blogEntries.length);
+  if (blogCount.textContent !== label) blogCount.textContent = label;
+  blogListEmpty.hidden = shown !== 0;
+}
+
+function scheduleBlogFilter(): void {
+  if (filterFrame) return;
+  filterFrame = requestAnimationFrame(applyBlogFilter);
+}
+
+function insertDirectory(node: HTMLElement): void {
+  if (!directorySlot) return;
+  directorySlot.replaceChildren(node);
+  blogList = node;
+  directoryReady = true;
+  currentNav()?.removeAttribute('aria-busy');
+  directoryLoading?.remove();
+  directoryLoading = null;
+  if (directoryError) directoryError.hidden = true;
+  buildBlogEntries();
+  applyAriaCurrent();
+  // The filter input is fresh on every page, so applying it here resets
+  // the filter on navigation exactly as a server-rendered list did.
+  applyBlogFilter();
+  restoreSavedNavScroll();
+  if (sidebarOpen) {
+    requestAnimationFrame(() => {
+      revealSelectedBlog();
+      restoreSavedNavScroll();
+    });
+  }
+}
+
+function showDirectoryError(): void {
+  currentNav()?.removeAttribute('aria-busy');
+  directoryLoading?.remove();
+  directoryLoading = null;
+  if (directoryError) directoryError.hidden = false;
+  if (blogListEmpty) blogListEmpty.hidden = true;
+}
+
+function fetchDirectory(url: string): Promise<HTMLElement> {
+  const cached = directoryCache.get(url);
+  if (cached) return Promise.resolve(cached);
+  const pending = directoryRequests.get(url);
+  if (pending) return pending;
+
+  const request = (async (): Promise<HTMLElement> => {
+    const response = await fetch(url, { headers: { Accept: 'text/html' } });
+    if (!response.ok) throw new Error(`Directory fragment failed: ${response.status}`);
+    const template = document.createElement('template');
+    template.innerHTML = (await response.text()).trim();
+    const list = template.content.querySelector<HTMLElement>('#blog-list');
+    if (!list) throw new Error('Directory fragment has no blog list');
+    directoryCache.set(url, list);
+    return list;
+  })();
+  directoryRequests.set(url, request);
+  // Failures are not cached: a later drawer intent (or navigation) retries.
+  request.catch(() => {
+    if (directoryRequests.get(url) === request) directoryRequests.delete(url);
+  });
+  return request;
+}
+
+// Desktop loads the fragment immediately; compact screens wait for the
+// first drawer intent (toggle pointerdown/focus, falling back to the
+// opening click) so mobile readers who never open the drawer never pay
+// for the directory. Widening past the breakpoint also counts as intent.
+function ensureDirectory(): void {
+  if (directoryReady || !directorySlot || !currentFragmentUrl) return;
+  const url = currentFragmentUrl;
+  const cached = directoryCache.get(url);
+  if (cached) {
+    insertDirectory(cached);
+    return;
+  }
+  if (directoryError) directoryError.hidden = true;
+  void fetchDirectory(url)
+    .then((node) => {
+      if (currentFragmentUrl === url && directorySlot?.isConnected) insertDirectory(node);
+    })
+    .catch(() => {
+      if (currentFragmentUrl === url && directorySlot?.isConnected) showDirectoryError();
+    });
 }
 
 export function closeSidebar(): void {
@@ -161,6 +308,10 @@ function syncDrawerMode(): void {
   // when that element only exists in the drawer (the close button).
   if (focusInSidebar) restoreSidebarFocus(focusInSidebar);
   else if (focusOnToggle) restoreSidebarFocus(blogFilter);
+
+  // The static sidebar is visible now, so the directory is needed even if
+  // the drawer was never opened while compact.
+  ensureDirectory();
 }
 
 function setToggleLabel(label: string): void {
@@ -280,8 +431,17 @@ export function initSidebar(): void {
   const filterEl = document.querySelector<HTMLInputElement>('#blog-filter');
   const countEl = document.querySelector<HTMLElement>('#blog-count');
   const listEl = document.querySelector<HTMLElement>('#blog-list');
+  const slotEl = document.querySelector<HTMLElement>('#blog-directory-slot');
   const listEmptyEl = document.querySelector<HTMLElement>('#blog-list-empty');
-  if (!sidebarEl || !toggleEl || !closeEl || !filterEl || !countEl || !listEl || !listEmptyEl) {
+  if (
+    !sidebarEl ||
+    !toggleEl ||
+    !closeEl ||
+    !filterEl ||
+    !countEl ||
+    !listEmptyEl ||
+    (!listEl && !slotEl)
+  ) {
     return;
   }
   if (initializedSidebars.has(sidebarEl)) return;
@@ -292,12 +452,25 @@ export function initSidebar(): void {
   blogFilter = filterEl;
   blogCount = countEl;
   blogListEmpty = listEmptyEl;
+  blogList = listEl;
+  directorySlot = slotEl;
+  directoryLoading = document.querySelector<HTMLElement>('#blog-list-loading');
+  directoryError = document.querySelector<HTMLElement>('#blog-list-error');
+  blogEntries = [];
+  directoryReady = false;
+  currentFragmentUrl = sidebarEl.dataset.fragmentUrl ?? '';
+  filterFrame = 0;
   // A swapped-in body means the tracked focus target belonged to the old
   // page; the initial sync must not resurrect it on the new one.
   lastSidebarFocus = null;
   lastToggleFocus = false;
 
+  // First drawer intent starts the fragment fetch; the click handler is
+  // the fallback for keyboard activation without a pointerdown.
+  toggleEl.addEventListener('pointerdown', ensureDirectory);
+  toggleEl.addEventListener('focus', ensureDirectory);
   toggleEl.addEventListener('click', () => {
+    ensureDirectory();
     setSidebar(!sidebarOpen);
     if (sidebarOpen) {
       requestAnimationFrame(() => {
@@ -312,7 +485,7 @@ export function initSidebar(): void {
 
   listen();
 
-  const navEl = listEl.closest<HTMLElement>('.blog-nav');
+  const navEl = sidebarEl.querySelector<HTMLElement>('.blog-nav');
   if (navEl) {
     navEl.addEventListener(
       'scroll',
@@ -323,40 +496,7 @@ export function initSidebar(): void {
     );
   }
 
-  const blogEntries = [...listEl.children].map((item) => ({
-    item: item as HTMLElement,
-    key: (item as HTMLElement).dataset.blogKey || '',
-  }));
-  let filterFrame = 0;
-
-  function applyBlogFilter(): void {
-    filterFrame = 0;
-    if (!blogFilter || !blogCount || !blogListEmpty) return;
-    const raw = blogFilter.value.trim();
-    const query = toSearchKey(raw);
-    let shown = 0;
-
-    for (const entry of blogEntries) {
-      const match = matchesSearchKey(entry.key, query);
-      entry.item.hidden = !match;
-      if (match) shown += 1;
-    }
-
-    const label = query
-      ? t(currentLocale(), 'sidebar.countFiltered', {
-          shown: formatNumber(currentLocale(), shown),
-          total: formatNumber(currentLocale(), blogEntries.length),
-        })
-      : tn(currentLocale(), 'sidebar.countBlogs', blogEntries.length);
-    if (blogCount.textContent !== label) blogCount.textContent = label;
-    blogListEmpty.hidden = shown !== 0;
-  }
-
-  function scheduleBlogFilter(): void {
-    if (filterFrame) return;
-    filterFrame = requestAnimationFrame(applyBlogFilter);
-  }
-
+  blogFilter.addEventListener('focus', ensureDirectory);
   blogFilter.addEventListener('input', (event) => {
     if (!event.isComposing) scheduleBlogFilter();
   });
@@ -380,4 +520,18 @@ export function initSidebar(): void {
   // the static no-JS block. The router swaps <html> attributes, so this is
   // re-added on every page load.
   document.documentElement.classList.add('js-ready');
+
+  if (listEl) {
+    // Directory page: the list is server-rendered, so it is ready now.
+    directoryReady = true;
+    buildBlogEntries();
+    applyAriaCurrent();
+    applyBlogFilter();
+    restoreSavedNavScroll();
+  } else if (!compactQuery.matches) {
+    // Wide screens show the sidebar immediately, so fetch on load. The
+    // cached-node path inside ensureDirectory makes ClientRouter swaps
+    // re-append the parsed list synchronously.
+    ensureDirectory();
+  }
 }

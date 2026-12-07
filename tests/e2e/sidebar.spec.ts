@@ -1,6 +1,13 @@
 import { test, expect } from './fixtures.ts';
 import type { Locator, Page } from '@playwright/test';
-import { blogUrl, gotoBlog, gotoLatest, latestUrl, sampleBlogWithItems } from './support.ts';
+import {
+  blogIdFromHref,
+  blogUrl,
+  gotoLatest,
+  latestUrl,
+  sampleBlogWithItems,
+  waitForDirectory,
+} from './support.ts';
 
 const isPopoverOpen = (sidebar: Locator) =>
   sidebar.evaluate((element) => element.matches(':popover-open'));
@@ -16,7 +23,7 @@ async function focusState(page: Page): Promise<FocusState> {
     const active = document.activeElement as HTMLElement | null;
     const sidebar = document.querySelector('#blog-sidebar');
     return {
-      key: active?.id || active?.dataset?.blogId || '',
+      key: active?.id || active?.getAttribute('href')?.match(/\/blog\/([^/]+)\//)?.[1] || '',
       insideSidebar: Boolean(active && sidebar?.contains(active)),
       isBody: active === document.body,
     };
@@ -39,7 +46,12 @@ async function sidebarFocusables(page: Page): Promise<string[]> {
           element.getClientRects().length > 0
         );
       })
-      .map((element) => element.id || element.dataset.blogId || element.tagName);
+      .map(
+        (element) =>
+          element.id ||
+          element.getAttribute('href')?.match(/\/blog\/([^/]+)\//)?.[1] ||
+          element.tagName,
+      );
   });
 }
 
@@ -71,6 +83,7 @@ async function expectCompactDrawerBooted(page: Page) {
 
   await toggle.click();
   await expect.poll(() => isPopoverOpen(sidebar)).toBe(true);
+  await waitForDirectory(page);
   await expect
     .poll(async () => {
       const state = await sidebar.evaluate((element) => {
@@ -201,6 +214,7 @@ test.describe('compact drawer', () => {
     await page.locator('#sidebar-toggle').click();
     await expect.poll(() => isPopoverOpen(sidebar)).toBe(true);
     await expect(page.locator('#blog-filter')).toBeFocused();
+    await waitForDirectory(page);
 
     const focusables = await sidebarFocusables(page);
     expect(focusables.length).toBeGreaterThan(2);
@@ -255,12 +269,13 @@ test.describe('compact drawer', () => {
     async ({ page }) => {
       await gotoLatest(page);
 
-      const firstLink = page.locator('#blog-list .blog-link').first();
-      const blogId = (await firstLink.getAttribute('data-blog-id')) ?? '';
-
       const sidebar = page.locator('#blog-sidebar');
       await page.locator('#sidebar-toggle').click();
       await expect.poll(() => isPopoverOpen(sidebar)).toBe(true);
+      await waitForDirectory(page);
+
+      const firstLink = page.locator('#blog-list .blog-link').first();
+      const blogId = blogIdFromHref(await firstLink.getAttribute('href'));
 
       await firstLink.click();
 
@@ -277,11 +292,12 @@ test.describe('compact drawer', () => {
     async ({ page }) => {
       await gotoLatest(page);
 
-      const firstLink = page.locator('#blog-list .blog-link').first();
-      const blogId = (await firstLink.getAttribute('data-blog-id')) ?? '';
-
       await page.locator('#sidebar-toggle').click();
       await expect.poll(() => isPopoverOpen(page.locator('#blog-sidebar'))).toBe(true);
+      await waitForDirectory(page);
+
+      const firstLink = page.locator('#blog-list .blog-link').first();
+      const blogId = blogIdFromHref(await firstLink.getAttribute('href'));
 
       await firstLink.click();
       await expect(page.locator('#blog-title')).toBeFocused();
@@ -297,6 +313,7 @@ test.describe('compact drawer', () => {
     const firstLink = page.locator('#blog-list .blog-link').first();
     await page.locator('#sidebar-toggle').click();
     await expect.poll(() => isPopoverOpen(page.locator('#blog-sidebar'))).toBe(true);
+    await waitForDirectory(page);
 
     await firstLink.click();
     await expect(page.locator('#blog-title')).toBeFocused();
@@ -318,6 +335,7 @@ test.describe('compact drawer', () => {
 
       await toggle.click();
       await expect(page.locator('#blog-filter')).toBeFocused();
+      await waitForDirectory(page);
 
       const saved = await nav.evaluate((element) => {
         element.scrollTop = 600;
@@ -370,7 +388,7 @@ test.describe('breakpoint resize focus', () => {
     const sidebar = page.locator('#blog-sidebar');
     const toggle = page.locator('#sidebar-toggle');
     const firstLink = page.locator('#blog-list .blog-link').first();
-    const firstBlogId = (await firstLink.getAttribute('data-blog-id')) ?? '';
+    const firstBlogId = blogIdFromHref(await firstLink.getAttribute('href'));
 
     // Wide → compact: focus inside the static sidebar moves to the toggle
     // instead of dropping to <body> when the sidebar hides.
@@ -477,19 +495,31 @@ test.describe('wide layout', () => {
 test.describe('sidebar selection without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
+  // The directory is a shared fragment now (#66), so a no-JS blog page
+  // ships only the shell: selection is set from the URL by the browser
+  // module, and no-JS readers reach the full directory through the
+  // shell's directory-page link instead of an inline list.
   test(
-    'selected state comes from the URL, not from a click handler',
+    'the shell links to the directory page instead of marking a selection',
     { tag: '@red' },
     async ({ page }) => {
       const blog = sampleBlogWithItems();
-      await gotoBlog(page, blog.id);
+      await page.goto(blogUrl(blog.id), { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('#blog-items .row').first()).toBeAttached();
 
-      const current = page.locator(
-        '#blog-list .blog-link[aria-current]:not([aria-current="false"])',
-      );
+      await expect(page.locator('#blog-list .blog-link')).toHaveCount(0);
+      await expect(
+        page.locator('#blog-list .blog-link[aria-current]:not([aria-current="false"])'),
+      ).toHaveCount(0);
 
-      await expect(current).toHaveCount(1);
-      await expect(current).toHaveAttribute('data-blog-id', blog.id);
+      const directoryLink = page.locator('.sidebar noscript a[href$="/blogs/"]');
+      await expect(directoryLink).toBeVisible();
+      await directoryLink.click();
+
+      const blogLink = page.locator(`#blog-list .blog-link[href="${blogUrl(blog.id)}"]`);
+      await expect(blogLink).toBeVisible();
+      await blogLink.click();
+      await expect(page).toHaveURL(blogUrl(blog.id));
     },
   );
 });

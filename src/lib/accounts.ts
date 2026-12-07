@@ -121,6 +121,16 @@ export function accountBlogPath(id: string, blogId: string): string {
   return accountPath(id, `/blog/${encodeURIComponent(blogId)}/`);
 }
 
+/** `/a/<id>/blogs/` — the server-rendered directory page. */
+export function accountDirectoryPath(id: string): string {
+  return accountPath(id, '/blogs/');
+}
+
+/** `/a/<id>/directory/` — the lazy directory fragment for one account. */
+export function accountDirectoryFragmentPath(id: string): string {
+  return accountPath(id, '/directory/');
+}
+
 /** `/articles/<id>/<blogId>.json` */
 export function articlePath(id: string, blogId: string): string {
   assertAccountId(id);

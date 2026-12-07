@@ -22,6 +22,9 @@ export const en = {
   'sidebar.legend': 'Newest first. Badges count posts published today (UTC).',
   'sidebar.navLabel': 'All blogs',
   'sidebar.empty': 'No blogs match that filter.',
+  'sidebar.loading': 'Loading blogs…',
+  'sidebar.loadError': 'The blog list could not be loaded.',
+  'sidebar.browseAll': 'Browse all blogs',
   'sidebar.noscript':
     'JavaScript is off. Blog and post links still open normally, but search and the reading sheet are unavailable.',
   'sidebar.countBlogs.zero': '{count} blogs',
@@ -61,6 +64,14 @@ export const en = {
   'account.switchLabel': 'Switch collection. Current: {account}',
   'account.switchEyebrow': 'Collection',
   'account.menuLabel': 'Choose a collection',
+
+  'directory.title': '{account} blogs · Indie Shelf',
+  'directory.description':
+    'Browse every blog in {account} on Indie Shelf, newest first, and choose one to start reading.',
+  'directory.eyebrow': 'Blog directory',
+  'directory.heading': 'All blogs',
+  'directory.sub':
+    'Every blog in this collection, newest first. Choose a blog from the directory to start reading, or head back to the latest posts.',
 
   'blog.back': 'All latest posts',
   'blog.eyebrow': 'Blog feed',

@@ -1,18 +1,36 @@
 import { test, expect } from './fixtures.ts';
 import type { Page } from '@playwright/test';
-import { blogUrl, firstWord, gotoBlog, gotoLatest, toSearchKey } from './support.ts';
+import {
+  blogIdFromHref,
+  blogUrl,
+  firstWord,
+  gotoBlog,
+  gotoLatest,
+  toSearchKey,
+  waitForDirectory,
+} from './support.ts';
 
-const blogKeys = (page: Page): Promise<string[]> =>
-  page
+// Keys are computed in the browser from the visible name and data-host
+// (#66); recompute them the same way instead of reading a shipped key.
+const blogKeys = async (page: Page): Promise<string[]> => {
+  await waitForDirectory(page);
+  const entries = await page
     .locator('#blog-list > li')
-    .evaluateAll<string[], HTMLElement>((items) => items.map((item) => item.dataset.blogKey || ''));
+    .evaluateAll<Array<{ name: string; host: string }>, HTMLElement>((items) =>
+      items.map((item) => ({
+        name: item.querySelector('.blog-name')?.textContent ?? '',
+        host: item.dataset.host ?? '',
+      })),
+    );
+  return entries.map((entry) => toSearchKey(`${entry.name} ${entry.host}`));
+};
 
 const expectedBlogMatches = (keys: string[], term: string): number => {
   const tokens = toSearchKey(term).split(' ').filter(Boolean);
   return keys.filter((key) => tokens.every((token) => key.includes(token))).length;
 };
 
-// The visible name is the title source; the search key ends with the host.
+// The visible name is the title source; the host rides in data-host.
 const firstBlogTitle = (page: Page): Promise<string> =>
   page
     .locator('#blog-list .blog-link .blog-name')
@@ -21,8 +39,8 @@ const firstBlogTitle = (page: Page): Promise<string> =>
     .then((text) => (text ?? '').trim());
 
 const firstBlogHost = async (page: Page): Promise<string> => {
-  const [firstKey = ''] = await blogKeys(page);
-  return firstKey.slice(firstKey.lastIndexOf(' ') + 1);
+  await waitForDirectory(page);
+  return (await page.locator('#blog-list > li').first().getAttribute('data-host')) ?? '';
 };
 
 test.describe('blog directory filter', () => {
@@ -91,8 +109,8 @@ test.describe('blog directory filter', () => {
     await gotoLatest(page);
 
     const firstLink = page.locator('#blog-list .blog-link').first();
-    const blogId = (await firstLink.getAttribute('data-blog-id')) ?? '';
-    const currentLink = page.locator(`#blog-list .blog-link[data-blog-id="${blogId}"]`);
+    const blogId = blogIdFromHref(await firstLink.getAttribute('href'));
+    const currentLink = page.locator(`#blog-list .blog-link[href="${blogUrl(blogId)}"]`);
 
     await gotoBlog(page, blogId);
     await expect(currentLink).toHaveAttribute('aria-current', /^(true|page)$/);
@@ -122,22 +140,33 @@ test.describe('blog directory filter', () => {
     await expect(page.locator('#blog-filter')).toHaveValue('');
   });
 
-  // The directory repeats on every page, so entries carry only what the
-  // runtime reads: the title is the visible name, the host rides in the
-  // search key, and the icon box is sized by CSS alone.
+  // The directory ships once as a shared fragment, so entries carry only
+  // what the runtime reads: the title is the visible name, the host rides
+  // in data-host (the search key is computed in the browser), the blog id
+  // rides in the href, and the icon box is sized by CSS alone.
   test('directory entries carry no redundant attributes', async ({ page }) => {
     await gotoLatest(page);
+    await waitForDirectory(page);
 
     const links = page.locator('#blog-list .blog-link');
     await expect(links.first()).not.toHaveAttribute('data-blog-title');
     await expect(links.first()).not.toHaveAttribute('data-site-url');
+    await expect(links.first()).not.toHaveAttribute('data-blog-id');
+    await expect(page.locator('#blog-list > li').first()).not.toHaveAttribute('data-blog-key');
+    await expect(page.locator('#blog-list > li').first()).toHaveAttribute('data-host', /.+/);
 
-    // Assert on the served HTML so every entry is covered; the seed
+    // Assert on the served fragment so every entry is covered; the seed
     // fixture has no icons, so the icon check guards real-data builds.
-    const response = await page.request.get(page.url());
+    const fragmentUrl =
+      (await page.locator('#blog-sidebar').getAttribute('data-fragment-url')) ?? '';
+    expect(fragmentUrl).not.toBe('');
+    const response = await page.request.get(fragmentUrl);
     const html = await response.text();
     expect(html).not.toContain('data-blog-title=');
     expect(html).not.toContain('data-site-url=');
+    expect(html).not.toContain('data-blog-id=');
+    expect(html).not.toContain('data-blog-key=');
+    expect(html).toContain('data-host=');
     expect(html).not.toMatch(/<img class="blog-icon"[^>]*\b(?:width|height)=/);
   });
 });

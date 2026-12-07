@@ -4,6 +4,7 @@ import { getBlogEntries } from '../../src/lib/blogs.ts';
 import { localizePath } from '../../src/lib/i18n.ts';
 import type { Locale } from '../../src/lib/i18n.ts';
 import type { Blog, BlogDirectoryEntry, FeedItem, FeedSnapshot } from '../../src/lib/types.ts';
+import { waitForDirectory } from './support.ts';
 
 /** One account in the generated demo fixture. */
 export interface AccountFixture {
@@ -110,6 +111,8 @@ export async function gotoAccountHome(
 ): Promise<void> {
   await page.goto(accountHomePath(id, locale), { waitUntil: 'domcontentloaded' });
   await page.locator('#post-list .row').first().waitFor({ state: 'attached' });
+  const viewport = page.viewportSize();
+  if (!viewport || viewport.width > 1024) await waitForDirectory(page);
 }
 
 export async function gotoAccountBlog(
@@ -120,6 +123,8 @@ export async function gotoAccountBlog(
 ): Promise<void> {
   await page.goto(accountBlogPath(id, blogId, locale), { waitUntil: 'domcontentloaded' });
   await page.locator('#blog-items .row').first().waitFor({ state: 'attached' });
+  const viewport = page.viewportSize();
+  if (!viewport || viewport.width > 1024) await waitForDirectory(page);
 }
 
 export async function mockAccountArticles(

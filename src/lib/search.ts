@@ -53,6 +53,15 @@ export function matchesSearchKey(key: string, queryKey: string): boolean {
   return searchTokens(queryKey).every((token) => key.includes(token));
 }
 
+/**
+ * Directory filter key for one blog: its title plus its host, folded the
+ * same way as the query. Computed in the browser from the visible name
+ * and the entry's `data-host`, so the markup ships no precomputed key.
+ */
+export function blogSearchKey(title: string, host: string): string {
+  return toSearchKey(`${title} ${host}`);
+}
+
 export function initialOf(value: unknown): string {
   return (Array.from(String(value || '').trim())[0] || '?').toUpperCase();
 }

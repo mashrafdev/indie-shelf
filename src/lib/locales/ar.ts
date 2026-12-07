@@ -21,6 +21,9 @@ export const ar = {
   'sidebar.legend': 'الأحدث أولًا. تعرض الشارات عدد المقالات المنشورة اليوم (UTC).',
   'sidebar.navLabel': 'كل المدونات',
   'sidebar.empty': 'لا توجد مدونات تطابق هذا التصفية.',
+  'sidebar.loading': 'جارٍ تحميل المدونات…',
+  'sidebar.loadError': 'تعذّر تحميل قائمة المدونات.',
+  'sidebar.browseAll': 'تصفح كل المدونات',
   'sidebar.noscript':
     'JavaScript معطّل. تظل روابط المدونات والمقالات تعمل كالمعتاد، لكن البحث ولوحة القراءة غير متاحين.',
   'sidebar.countBlogs.zero': 'لا مدونات',
@@ -59,6 +62,14 @@ export const ar = {
   'account.switchLabel': 'تبديل المجموعة. الحالية: {account}',
   'account.switchEyebrow': 'المجموعة',
   'account.menuLabel': 'اختر مجموعة',
+
+  'directory.title': 'مدونات {account} · Indie Shelf',
+  'directory.description':
+    'تصفح كل مدونات {account} على Indie Shelf، الأحدث أولًا، واختر مدونة لبدء القراءة.',
+  'directory.eyebrow': 'دليل المدونات',
+  'directory.heading': 'كل المدونات',
+  'directory.sub':
+    'كل مدونات هذه المجموعة، الأحدث أولًا. اختر مدونة من الدليل لبدء القراءة، أو عد إلى أحدث المقالات.',
 
   'blog.back': 'كل أحدث المقالات',
   'blog.eyebrow': 'خلاصة المدونة',

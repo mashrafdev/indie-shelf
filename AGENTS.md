@@ -13,7 +13,11 @@ Workers as static assets.
   (Arabic); `/` and `/ar/` redirect to the default account.
 - No runtime Miniflux calls, no runtime dependencies, no hand-written router, no state library.
   Tokens are build-time only and the site is read-only.
-- All HTML is server-rendered per page; browser modules only add interaction.
+- All HTML is server-rendered per page; browser modules only add interaction. The one exception is
+  the blog directory: pages ship only the sidebar shell and fetch one shared directory fragment per
+  account + locale (`/a/<account>/directory/`, `/ar/a/<account>/directory/`), because embedding the
+  full directory in every page dominated HTML weight (#66). The directory page
+  (`/a/<account>/blogs/`) server-renders the full list for no-JS readers.
 
 ## Setup
 
@@ -77,8 +81,10 @@ pnpm run format:check     # prettier --check .
 ## Where things live
 
 - `src/pages/a/[account]/…` and `src/pages/ar/a/[account]/…` are thin locale wrappers over the
-  shared `HomePage.astro` / `BlogPage.astro`. `src/pages/blog/[id].astro` and
-  `src/pages/ar/blog/[id].astro` are generated legacy redirect pages.
+  shared `HomePage.astro` / `BlogPage.astro` / `DirectoryPage.astro`. The `directory.astro`
+  partial pages emit the shared `BlogList.astro` fragment the sidebar shell fetches.
+  `src/pages/blog/[id].astro` and `src/pages/ar/blog/[id].astro` are generated legacy redirect
+  pages.
 - `src/lib/` holds pure logic shared by build and browser code: URL/account contracts
   (`accounts.ts`), snapshot guards (`boundaries.ts`), blog/post page models (`blogs.ts`,
   `posts.ts`, `blog-pages.ts`, `page.ts`), i18n (`i18n.ts`, `locales/`), search and highlighting
@@ -108,7 +114,12 @@ pnpm run format:check     # prettier --check .
   Move CSS verbatim when relocating; do not restyle while moving.
 - Use `PostRow.astro` for every post row (`variant="latest"` includes the source line,
   `variant="blog"` does not).
-- Keep selection server-rendered from the URL (`aria-current`), not mirrored in client state.
+- Keep selection derived from the URL (`aria-current`), not mirrored in client state. The shared
+  directory fragment cannot bake in a per-page selection, so `sidebar.ts` sets `aria-current` from
+  `location.pathname` after inserting the fragment (and after every swap); the directory page's
+  full list needs no selection. The parsed fragment node is cached in module state and re-appended
+  after `ClientRouter` swaps — never refetch or re-parse it per navigation, and keep the filter
+  reset-on-navigation behavior when touching that code.
 - DOM IDs/classes are a contract between `.astro` markup and `src/scripts/*`. Renaming one requires
   updating the owning module and E2E tests together.
 - `main.ts` initializes each body once via a `WeakSet`; document-level listeners are bound once and

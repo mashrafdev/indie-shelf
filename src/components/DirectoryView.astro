@@ -1,0 +1,34 @@
+---
+import Icon from './Icon.astro';
+import { accountPath } from '../lib/accounts.ts';
+import { localizePath, t, tn } from '../lib/i18n.ts';
+import type { DirectoryViewProps } from '../lib/types.ts';
+
+interface Props extends DirectoryViewProps {}
+
+const { locale, account, blogCount } = Astro.props;
+const backHref = localizePath(locale, accountPath(account.id));
+const countLabel = tn(locale, 'sidebar.countBlogs', blogCount);
+---
+
+<section class="directory-view" id="directory-view" aria-labelledby="directory-heading">
+  <div class="detail-toolbar">
+    <a class="button back-button" id="back-to-latest" href={backHref}>
+      <Icon name="back" />
+      {t(locale, 'blog.back')}
+    </a>
+  </div>
+
+  <header class="stream-head">
+    <div>
+      <p class="eyebrow">
+        <span aria-hidden="true">//</span> {t(locale, 'directory.eyebrow')}
+      </p>
+      <h1 id="directory-heading" tabindex="-1">
+        {t(locale, 'directory.heading')}
+      </h1>
+      <p class="stream-sub">{t(locale, 'directory.sub')}</p>
+      <p class="count directory-count">{countLabel}</p>
+    </div>
+  </header>
+</section>

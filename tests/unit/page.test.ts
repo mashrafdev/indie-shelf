@@ -4,7 +4,7 @@ import test from 'node:test';
 import { accountBlogPaths, accountHomePaths } from '../../src/lib/blog-pages.ts';
 import { readAccounts } from '../../src/lib/boundaries.ts';
 import { blogItemsFromData, getBlogEntries } from '../../src/lib/blogs.ts';
-import { buildBlogPageMeta, buildPageModel } from '../../src/lib/page.ts';
+import { buildBlogPageMeta, buildDirectoryPageMeta, buildPageModel } from '../../src/lib/page.ts';
 import type { Blog } from '../../src/lib/types.ts';
 
 const accounts = readAccounts(
@@ -41,6 +41,16 @@ test('blog page metadata includes the blog and the account', () => {
 
   const arabic = buildBlogPageMeta(blog, 3, 'ar', secondarySummary);
   assert.match(arabic.title, /Example Blog/);
+  assert.match(arabic.title, new RegExp(secondarySummary.name));
+  assert.notEqual(arabic.description, account.description);
+});
+
+test('directory page metadata names the account in both locales', () => {
+  const account = buildDirectoryPageMeta('en', secondarySummary);
+  assert.match(account.title, new RegExp(secondarySummary.name));
+  assert.match(account.description, new RegExp(secondarySummary.name));
+
+  const arabic = buildDirectoryPageMeta('ar', secondarySummary);
   assert.match(arabic.title, new RegExp(secondarySummary.name));
   assert.notEqual(arabic.description, account.description);
 });

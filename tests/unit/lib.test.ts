@@ -300,6 +300,26 @@ test('toSearchKey folds Arabic diacritics and letter variants', async () => {
   }
 });
 
+test('blogSearchKey matches by title and host with the query folding', async () => {
+  const { blogSearchKey, toSearchKey } = await import('../../src/lib/search.ts');
+
+  // The client computes this key from the visible name and data-host;
+  // it must preserve search-by-host and Arabic folding semantics (#66).
+  assert.equal(
+    blogSearchKey('Field Notes 01', 'notes01.example'),
+    'field notes 01 notes01.example',
+  );
+  assert.ok(
+    blogSearchKey('Field Notes 01', 'notes01.example').includes(toSearchKey('notes01.example')),
+  );
+  assert.equal(
+    blogSearchKey('المدرسة', 'school.example'),
+    blogSearchKey('المدرسه', 'school.example'),
+  );
+  assert.ok(blogSearchKey('Café Notes', 'cafe.example').includes(toSearchKey('cafe')));
+  assert.equal(blogSearchKey('  Spaced   Title ', ''), 'spaced title');
+});
+
 test('prepareBlogItems returns an empty array for a blog with no items', async () => {
   const { prepareBlogItems } = await import('../../src/lib/posts.ts');
   assert.equal(typeof prepareBlogItems, 'function', 'prepareBlogItems export is missing');

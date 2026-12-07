@@ -174,7 +174,7 @@ test.describe('theme across navigation', () => {
     await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
 
     const blog = sampleBlogWithItems();
-    await page.locator(`#blog-list .blog-link[data-blog-id="${blog.id}"]`).click();
+    await page.locator(`#blog-list .blog-link[href="${blogUrl(blog.id)}"]`).click();
     await expect(page.locator('#blog-title')).toHaveText(blog.title);
 
     await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
@@ -205,7 +205,7 @@ test.describe('theme across navigation', () => {
       });
 
       const blog = sampleBlogWithItems();
-      await page.locator(`#blog-list .blog-link[data-blog-id="${blog.id}"]`).click();
+      await page.locator(`#blog-list .blog-link[href="${blogUrl(blog.id)}"]`).click();
       await expect(page.locator('#blog-title')).toHaveText(blog.title);
 
       await expect.poll(() => page.evaluate(() => window.__swapTheme)).toBe('dark');

@@ -1,0 +1,56 @@
+---
+import AppBar from './AppBar.astro';
+import BlogSidebar from './BlogSidebar.astro';
+import DirectoryView from './DirectoryView.astro';
+import SiteFooter from './SiteFooter.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { accountDirectoryPath } from '../lib/accounts.ts';
+import { getBlogEntries } from '../lib/blogs.ts';
+import { formatGeneratedDate } from '../lib/dates.ts';
+import { t, type Locale } from '../lib/i18n.ts';
+import { buildDirectoryPageMeta } from '../lib/page.ts';
+import type { AccountSummary, Snapshot } from '../lib/types.ts';
+
+interface Props {
+  locale: Locale;
+  account: AccountSummary;
+  accounts: AccountSummary[];
+  data: Snapshot;
+}
+
+const { locale, data, account, accounts } = Astro.props;
+const blogs = getBlogEntries(data);
+const generatedLabel = formatGeneratedDate(data.generatedAt, locale);
+const path = accountDirectoryPath(account.id);
+const { title, description } = buildDirectoryPageMeta(locale, account);
+---
+
+<BaseLayout title={title} description={description} locale={locale} path={path}>
+  <a class="skip-link" href="#main-content">
+    {t(locale, 'app.skip')}
+  </a>
+
+  <AppBar
+    generatedLabel={generatedLabel}
+    locale={locale}
+    path={path}
+    account={account}
+    accounts={accounts}
+  />
+
+  <div class="page">
+    <div class="layout">
+      <BlogSidebar blogs={blogs} locale={locale} account={account} variant="full" />
+
+      <main class="main-content" id="main-content" tabindex="-1">
+        <DirectoryView locale={locale} account={account} blogCount={blogs.length} />
+      </main>
+    </div>
+
+    <SiteFooter generatedLabel={generatedLabel} locale={locale} />
+  </div>
+
+  <script>
+    import '../scripts/main.ts';
+  </script>
+</BaseLayout>

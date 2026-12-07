@@ -1,0 +1,20 @@
+---
+import BlogList from '../../../../components/BlogList.astro';
+import accountsData from '../../../../data/accounts.json';
+import { readAccounts } from '../../../../lib/boundaries.ts';
+import { accountHomePaths, type AccountHomeProps } from '../../../../lib/blog-pages.ts';
+import { getBlogEntries } from '../../../../lib/blogs.ts';
+
+interface Props extends AccountHomeProps {}
+
+// One shared fragment per account and locale: the sidebar shell fetches
+// this list once instead of every page embedding its own copy (#66).
+export const partial = true;
+
+export const getStaticPaths = () => accountHomePaths(readAccounts(accountsData), 'ar');
+
+const { account, data } = Astro.props;
+const blogs = getBlogEntries(data);
+---
+
+<BlogList blogs={blogs} locale="ar" account={account} />

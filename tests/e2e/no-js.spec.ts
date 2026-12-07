@@ -9,6 +9,7 @@ import {
   defaultAccount,
 } from './account-support.ts';
 import {
+  blogIdFromHref,
   blogUrl,
   data,
   firstReaderRow,
@@ -17,6 +18,8 @@ import {
   sampleBlogWithItems,
   toSearchKey,
 } from './support.ts';
+
+const directoryPagePath = (id: string): string => `/a/${id}/blogs/`;
 
 test.use({ javaScriptEnabled: false });
 
@@ -27,8 +30,13 @@ test.describe('no-JavaScript fallback', () => {
     await expect(page.locator('html')).not.toHaveClass(/\bjs\b/);
     await expect(page.locator('#latest-view')).toBeVisible();
     await expect(page.locator('#post-list .row')).toHaveCount(data.posts.length);
-    await expect(page.locator('#blog-list .blog-link')).toHaveCount(data.blogs.length);
+    // The directory is a lazy fragment (#66); without JavaScript the
+    // shell links to the server-rendered directory page instead.
+    await expect(page.locator('#blog-list .blog-link')).toHaveCount(0);
     await expect(page.locator('#blog-sidebar')).toBeVisible();
+    await expect(
+      page.locator(`.sidebar noscript a[href="${directoryPagePath(defaultAccount.id)}"]`),
+    ).toBeVisible();
     expect(await page.content()).toContain('JavaScript is off');
   });
 
@@ -46,11 +54,16 @@ test.describe('no-JavaScript fallback', () => {
     async ({ page }) => {
       await page.goto(latestUrl(), { waitUntil: 'domcontentloaded' });
 
+      await page
+        .locator(`.sidebar noscript a[href="${directoryPagePath(defaultAccount.id)}"]`)
+        .click();
+      await expect(page).toHaveURL(directoryPagePath(defaultAccount.id));
+
       const hrefs = await page
         .locator('#blog-list .blog-link')
         .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
 
-      expect(hrefs.length).toBeGreaterThan(0);
+      expect(hrefs.length).toBe(data.blogs.length);
       expect(hrefs.every((href) => /^\/a\/[^/]+\/blog\/[^/]+\/$/.test(href || ''))).toBe(true);
     },
   );
@@ -108,11 +121,17 @@ test.describe('no-JavaScript account switcher', () => {
 
     await expect(page).toHaveURL(accountHomePath(work.id));
     await expect(page.locator('#post-list .row')).toHaveCount(accountCounts(work).posts);
+
+    // The shell links to the work directory page, which lists its blogs.
+    await page.locator(`.sidebar noscript a[href="${directoryPagePath(work.id)}"]`).click();
+    await expect(page).toHaveURL(directoryPagePath(work.id));
     await expect(page.locator('#blog-list .blog-link')).toHaveCount(accountCounts(work).blogs);
 
     const blog = blogsForAccount(work)[0];
     if (!blog) throw new Error('Work account has no blog');
-    const blogLink = page.locator(`#blog-list .blog-link[data-blog-id="${blog.id}"]`);
+    const blogLink = page.locator(
+      `#blog-list .blog-link[href="${accountBlogPath(work.id, blog.id)}"]`,
+    );
     await expect(blogLink).toHaveAttribute('href', accountBlogPath(work.id, blog.id));
     await blogLink.click();
 
@@ -137,10 +156,19 @@ test.describe('directory while the main bundle is unavailable', () => {
     await expect(page.locator('html')).not.toHaveClass(/\bjs-ready\b/);
     await expect(page.locator('#sidebar-toggle')).toBeHidden();
 
+    // The lazy fragment can never load without the bundle, so the
+    // loading placeholder's directory link is the reachable path (#66).
+    const directoryLink = page.locator(
+      `#blog-list-loading a[href="${directoryPagePath(defaultAccount.id)}"]`,
+    );
+    await expect(directoryLink).toBeVisible();
+    await directoryLink.click();
+
+    await expect(page).toHaveURL(directoryPagePath(defaultAccount.id));
     const firstLink = page.locator('#blog-list .blog-link').first();
     await expect(firstLink).toBeVisible();
 
-    const blogId = (await firstLink.getAttribute('data-blog-id')) ?? '';
+    const blogId = blogIdFromHref(await firstLink.getAttribute('href'));
     expect(blogId).not.toBe('');
 
     await firstLink.click();
@@ -163,11 +191,19 @@ test.describe('directory while the main bundle is unavailable', () => {
 
     await page.goto(latestUrl(), { waitUntil: 'commit' });
 
-    const firstLink = page.locator('#blog-list .blog-link').first();
-    await expect(firstLink).toBeVisible({ timeout: 3000 });
+    const directoryLink = page.locator(
+      `#blog-list-loading a[href="${directoryPagePath(defaultAccount.id)}"]`,
+    );
+    await expect(directoryLink).toBeVisible({ timeout: 3000 });
     await expect(page.locator('html')).not.toHaveClass(/\bjs-ready\b/);
 
-    const blogId = (await firstLink.getAttribute('data-blog-id')) ?? '';
+    await directoryLink.click();
+    await expect(page).toHaveURL(directoryPagePath(defaultAccount.id));
+
+    const firstLink = page.locator('#blog-list .blog-link').first();
+    await expect(firstLink).toBeVisible();
+
+    const blogId = blogIdFromHref(await firstLink.getAttribute('href'));
     expect(blogId).not.toBe('');
 
     await firstLink.click();
@@ -205,8 +241,11 @@ test.describe('init-step isolation', () => {
     );
     await expect(page.locator('#post-list .row:not([hidden])')).toHaveCount(matches);
 
-    // The sidebar never became a drawer, so the directory stays reachable.
-    await expect(page.locator('#blog-list .blog-link').first()).toBeVisible();
+    // The sidebar never became a drawer, so the directory stays reachable
+    // through the loading placeholder's directory-page link.
+    await expect(
+      page.locator(`#blog-list-loading a[href="${directoryPagePath(defaultAccount.id)}"]`),
+    ).toBeVisible();
 
     // The reader still opens.
     await page.locator('#clear-search').click();

@@ -1,0 +1,44 @@
+---
+import { accountBlogPath } from '../lib/accounts.ts';
+import { formatNumber, localizePath, tn } from '../lib/i18n.ts';
+import { initialOf } from '../lib/search.ts';
+import type { BlogListProps } from '../lib/types.ts';
+
+interface Props extends BlogListProps {}
+
+const { blogs, locale, selectedId = null, account } = Astro.props;
+const blogHref = (id: string): string => localizePath(locale, accountBlogPath(account.id, id));
+---
+
+<ul class="blog-list" id="blog-list" role="list">
+  {blogs.map((blog) => {
+    const todayLabel = blog.todayCount > 0 ? tn(locale, 'sidebar.today', blog.todayCount) : '';
+    return (
+      <li data-host={blog.host}>
+        <a
+          class="blog-link"
+          href={blogHref(blog.id)}
+          aria-current={blog.id === selectedId ? 'true' : undefined}
+        >
+          <span class="blog-icon-wrap" aria-hidden="true">
+            {blog.icon && (
+              <img class="blog-icon" src={blog.icon} alt="" loading="lazy" decoding="async" />
+            )}
+            <span class="blog-initial">{initialOf(blog.title)}</span>
+          </span>
+          <span class="blog-text">
+            <span class="blog-name" dir="auto">
+              {blog.title}
+            </span>
+            {blog.showHost && <span class="blog-host">{blog.host}</span>}
+          </span>
+          {blog.todayCount > 0 && (
+            <span class="blog-today" aria-label={todayLabel} title={todayLabel}>
+              {formatNumber(locale, blog.todayCount)}
+            </span>
+          )}
+        </a>
+      </li>
+    );
+  })}
+</ul>

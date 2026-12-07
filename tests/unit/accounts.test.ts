@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   accountBlogPath,
+  accountDirectoryFragmentPath,
+  accountDirectoryPath,
   accountPath,
   accountSummaries,
   articlePath,
@@ -100,6 +102,8 @@ test('builds account and article paths', () => {
 
   assert.equal(accountBlogPath('work', 'example-com'), '/a/work/blog/example-com/');
   assert.equal(articlePath('work', 'example-com'), '/articles/work/example-com.json');
+  assert.equal(accountDirectoryPath('work'), '/a/work/blogs/');
+  assert.equal(accountDirectoryFragmentPath('work'), '/a/work/directory/');
 
   assert.throws(() => accountPath('Work'), /account id/i);
   assert.throws(() => accountBlogPath('work', ''), /blog id/i);

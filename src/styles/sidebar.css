@@ -218,6 +218,37 @@
   font-size: 0.72rem;
 }
 
+/* Lazy directory states (#66). The loading line is server-rendered so a
+   slow or failed bundle still leaves a working link to the directory
+   page; it only shows when the boot script marked the page as JS-capable,
+   and the sidebar module removes it once the fragment lands. */
+.sidebar-loading {
+  display: none;
+  margin: 0.4rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+html.js .sidebar-loading {
+  display: block;
+}
+
+.sidebar-error {
+  margin: 0.4rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.sidebar-loading a,
+.sidebar-error a,
+.sidebar-empty a {
+  color: var(--link);
+}
+
+.directory-count {
+  margin-block-start: 0.75rem;
+}
+
 /* Compact layout and drawer ----------------------------------------- */
 
 @media (max-width: 64em) {

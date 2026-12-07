@@ -1,0 +1,14 @@
+---
+import DirectoryPage from '../../../components/DirectoryPage.astro';
+import accountsData from '../../../data/accounts.json';
+import { readAccounts } from '../../../lib/boundaries.ts';
+import { accountHomePaths, type AccountHomeProps } from '../../../lib/blog-pages.ts';
+
+interface Props extends AccountHomeProps {}
+
+export const getStaticPaths = () => accountHomePaths(readAccounts(accountsData), 'en');
+
+const { account, accounts, data } = Astro.props;
+---
+
+<DirectoryPage locale="en" data={data} account={account} accounts={accounts} />

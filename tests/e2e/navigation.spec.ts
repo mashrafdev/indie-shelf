@@ -12,7 +12,7 @@ import {
 const blog = sampleBlogWithItems();
 
 const sidebarLink = (page: Page) =>
-  page.locator(`#blog-list .blog-link[data-blog-id="${blog.id}"]`);
+  page.locator(`#blog-list .blog-link[href="${blogUrl(blog.id)}"]`);
 
 async function clickBlogLink(page: Page) {
   await sidebarLink(page).click();
@@ -44,7 +44,7 @@ test.describe('navigation', () => {
       );
 
       await expect(current).toHaveCount(1);
-      await expect(current).toHaveAttribute('data-blog-id', blog.id);
+      await expect(current).toHaveAttribute('href', blogUrl(blog.id));
     },
   );
 

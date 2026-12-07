@@ -47,6 +47,16 @@ export function buildPageModel(
   };
 }
 
+/** Title and description for one account's directory page. */
+export function buildDirectoryPageMeta(locale: Locale, account: AccountSummary): BlogPageMeta {
+  const accountName = account.name.trim();
+
+  return {
+    title: t(locale, 'directory.title', { account: accountName }),
+    description: t(locale, 'directory.description', { account: accountName }),
+  };
+}
+
 export function buildBlogPageMeta(
   blog: Pick<Blog, 'title' | 'host'>,
   count: number,

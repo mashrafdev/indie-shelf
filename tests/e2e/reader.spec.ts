@@ -470,7 +470,7 @@ test.describe('article reader on a blog page', () => {
   test('opens after a ClientRouter navigation from home', async ({ page }) => {
     const blog = sampleBlogWithItems();
     await gotoLatest(page);
-    await page.locator(`#blog-list .blog-link[data-blog-id="${blog.id}"]`).click();
+    await page.locator(`#blog-list .blog-link[href="${blogUrl(blog.id)}"]`).click();
 
     const row = firstBlogReaderRow(page);
     await expect(row).toBeAttached();

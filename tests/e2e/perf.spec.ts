@@ -1,6 +1,15 @@
 import { test, expect } from './fixtures.ts';
 import type { Page } from '@playwright/test';
-import { blogUrl, data, gotoBlog, gotoLatest, mockImages, sampleBlogWithItems } from './support.ts';
+import {
+  blogIdFromHref,
+  blogUrl,
+  data,
+  gotoBlog,
+  gotoLatest,
+  mockImages,
+  sampleBlogWithItems,
+  waitForDirectory,
+} from './support.ts';
 
 const contentVisibilityOf = (page: Page, selector: string) =>
   page
@@ -106,13 +115,15 @@ test.describe('selected-blog reveal with skipped directory items (#67)', () => {
   test('opening the drawer reveals a selected blog deep in the directory', async ({ page }) => {
     await gotoLatest(page);
 
-    const deepBlogId = await page
-      .locator('#blog-list .blog-link')
-      .last()
-      .getAttribute('data-blog-id');
+    // Compact screens fetch the directory on drawer intent (#66).
+    await page.locator('#sidebar-toggle').click();
+    await waitForDirectory(page);
+    const deepBlogId = blogIdFromHref(
+      await page.locator('#blog-list .blog-link').last().getAttribute('href'),
+    );
     expect(deepBlogId).toBeTruthy();
 
-    await page.goto(blogUrl(deepBlogId ?? ''), { waitUntil: 'domcontentloaded' });
+    await page.goto(blogUrl(deepBlogId), { waitUntil: 'domcontentloaded' });
     await page.locator('#blog-title').waitFor({ state: 'attached' });
 
     await page.locator('#sidebar-toggle').click();
