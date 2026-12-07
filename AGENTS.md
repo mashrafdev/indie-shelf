@@ -17,8 +17,8 @@ Workers as static assets.
 
 ## Setup
 
-Toolchain is pinned in `mise.toml` (Node `26.14.0`, pnpm `12.26.0`) and enforced by `engines`.
-Use pnpm only.
+Toolchain is pinned in `mise.toml` (Node `26.14.0`, pnpm `12.26.0`); `engines` in `package.json`
+declares the same minimums and pnpm warns on a mismatch (it does not enforce them). Use pnpm only.
 
 ```sh
 mise install
@@ -53,7 +53,9 @@ pnpm run format:check     # prettier --check .
 - Focused run: `pnpm exec playwright test tests/e2e/reader.spec.ts -g "opens reader"`. Direct
   `node --test --test-name-pattern=... tests/unit/i18n.test.ts` works, but run `pnpm run seed` first
   because the `pnpm run test:*` wrappers seed automatically.
-- Verification order matches CI: `lint` → `format:check` → `typecheck` → tests/build.
+- Local verification order: `lint` → `format:check` → `typecheck` → `test:unit` →
+  `test:e2e`/`build`. CI currently runs `lint` → `format:check` → `typecheck` → `build` only; it
+  does not run the test suites.
 
 ## Generated data (most common trap)
 
@@ -75,9 +77,13 @@ pnpm run format:check     # prettier --check .
 - `src/pages/a/[account]/…` and `src/pages/ar/a/[account]/…` are thin locale wrappers over the
   shared `HomePage.astro` / `BlogPage.astro`. `src/pages/blog/[id].astro` and
   `src/pages/ar/blog/[id].astro` are generated legacy redirect pages.
-- `src/lib/` is pure build-time logic: URL/account contracts (`accounts.ts`), snapshot guards
-  (`boundaries.ts`), blog/post page models (`blogs.ts`, `posts.ts`, `blog-pages.ts`, `page.ts`),
-  i18n (`i18n.ts`, `locales/`).
+- `src/lib/` holds pure logic shared by build and browser code: URL/account contracts
+  (`accounts.ts`), snapshot guards (`boundaries.ts`), blog/post page models (`blogs.ts`,
+  `posts.ts`, `blog-pages.ts`, `page.ts`), i18n (`i18n.ts`, `locales/`), search and highlighting
+  (`search.ts`, `highlight.ts`), dates, redirects, and URL helpers (`dates.ts`, `redirects.ts`,
+  `urls.ts`). Modules imported by `src/scripts/` (`accounts.ts`, `boundaries.ts`, `i18n.ts`,
+  `search.ts`, `highlight.ts`, `urls.ts`) ship in the browser bundle; the rest run only at build
+  time.
 - `src/scripts/main.ts` is the single browser entry; it re-arms `theme`, `account`, `sidebar`,
   `latest`, `reader` after every `ClientRouter` page load.
 - `src/styles/global.css` is the only stylesheet entry; it imports the area CSS files in fixed
@@ -145,8 +151,10 @@ pnpm run format:check     # prettier --check .
   `tests/e2e/render.spec.ts`, and `tests/e2e/accounts.spec.ts` (`PRODUCTION_ORIGIN`). Update all
   three together when a custom domain is attached.
 - GitHub Actions runs lint → format:check → typecheck → `pnpm run build` → `wrangler deploy` on push
-  to `main` and every 6 hours. Required secrets: `MINIFLUX_SERVER`, `MINIFLUX_ACCOUNTS` (or
-  `MINIFLUX_TOKEN`), `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
+  to `main`, every 6 hours, and on manual `workflow_dispatch`. CI currently runs no test suites;
+  run `test:unit`/`test:e2e` locally. Required secrets: `MINIFLUX_SERVER`, `MINIFLUX_ACCOUNTS` (or
+  `MINIFLUX_TOKEN`, with optional `MINIFLUX_ACCOUNT_NAME`), `CLOUDFLARE_API_TOKEN`,
+  `CLOUDFLARE_ACCOUNT_ID`.
 - A secondary account that fails to fetch is logged (token redacted) and omitted; a failed default
   account stops the build.
 
