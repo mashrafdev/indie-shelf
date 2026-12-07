@@ -20,6 +20,7 @@ import sanitizeHtml from 'sanitize-html';
 import { parseAccountConfig } from '../src/lib/accounts.ts';
 import type { AccountConfig } from '../src/lib/accounts.ts';
 import { getBlogEntries } from '../src/lib/blogs.ts';
+import { comparePostDates } from '../src/lib/dates.ts';
 import type { BlogDirectoryEntry, FeedSnapshot } from '../src/lib/types.ts';
 import {
   acquireFetchOutputLock,
@@ -582,12 +583,8 @@ const parseDate = (value: unknown): string | null => {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 };
 
-const byNewest = (a: { date?: string | null }, b: { date?: string | null }): number => {
-  const aDate = a.date || '';
-  const bDate = b.date || '';
-  if (aDate === bDate) return 0;
-  return aDate < bDate ? 1 : -1;
-};
+const byNewest = (a: { date?: string | null }, b: { date?: string | null }): number =>
+  comparePostDates(a, b);
 
 function imageFromEntry(entry: MinifluxEntry, link: string): string | null {
   for (const enclosure of Array.isArray(entry.enclosures) ? entry.enclosures : []) {

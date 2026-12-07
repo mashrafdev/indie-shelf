@@ -6,6 +6,7 @@ import type {
   FeedSnapshot,
   SnapshotInput,
 } from './types.ts';
+import { comparePostDates } from './dates.ts';
 import { hostOf, siteKeyOf, urlKey } from './urls.ts';
 
 const slugOf = (value: string): string => {
@@ -65,7 +66,8 @@ export function getBlogEntries(data: SnapshotInput | null | undefined): Blog[] {
     if (key && !postsBySite.has(key)) postsBySite.set(key, post);
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const today = now.toISOString().slice(0, 10);
   const titleCounts = new Map<string, number>();
   for (const blog of source) {
     const key = (blog.title || '').trim().toLowerCase();
@@ -97,21 +99,13 @@ export function getBlogEntries(data: SnapshotInput | null | undefined): Blog[] {
   });
 
   return entries.sort((a, b) => {
-    if (a.latestDate !== b.latestDate) {
-      if (!a.latestDate) return 1;
-      if (!b.latestDate) return -1;
-      return a.latestDate < b.latestDate ? 1 : -1;
-    }
+    const byDate = comparePostDates({ date: a.latestDate }, { date: b.latestDate }, now);
+    if (byDate !== 0) return byDate;
     return a.title.localeCompare(b.title, 'en', { sensitivity: 'base' });
   });
 }
 
-const newestFirst = (a: FeedItem, b: FeedItem): number => {
-  const aDate = typeof a?.date === 'string' ? a.date : '';
-  const bDate = typeof b?.date === 'string' ? b.date : '';
-  if (aDate === bDate) return 0;
-  return aDate < bDate ? 1 : -1;
-};
+const newestFirst = (a: FeedItem, b: FeedItem): number => comparePostDates(a, b);
 
 /**
  * Group every stored entry under its blog ID. Feeds for one site are merged

@@ -223,6 +223,62 @@ test('blogItemsFromData keeps posts whose URLs differ only by fragment', async (
   );
 });
 
+test('future-dated posts do not outrank past-dated posts in ordering', async () => {
+  const { comparePostDates } = await import('../../src/lib/dates.ts');
+  const now = new Date('2026-12-07T12:00:00.000Z');
+  const future = { date: '2027-05-29T00:00:00.000Z' };
+  const today = { date: '2026-12-07T08:00:00.000Z' };
+  const yesterday = { date: '2026-12-06T08:00:00.000Z' };
+
+  assert.ok(comparePostDates(today, future, now) < 0);
+  assert.ok(comparePostDates(future, today, now) > 0);
+  assert.ok(comparePostDates(today, yesterday, now) < 0);
+
+  const entries = getBlogEntries({
+    blogs: [
+      {
+        title: 'Future Blog',
+        siteUrl: 'https://future.example/',
+        feedUrl: 'https://future.example/feed.xml',
+        icon: '',
+      },
+      {
+        title: 'Today Blog',
+        siteUrl: 'https://today.example/',
+        feedUrl: 'https://today.example/feed.xml',
+        icon: '',
+      },
+    ],
+    posts: [
+      {
+        site: 'Future Blog',
+        siteUrl: 'https://future.example/',
+        feedUrl: 'https://future.example/feed.xml',
+        title: 'Future post',
+        link: 'https://future.example/post',
+        date: new Date(Date.now() + 86_400_000).toISOString(),
+        desc: '',
+        image: null,
+        items: [],
+      },
+      {
+        site: 'Today Blog',
+        siteUrl: 'https://today.example/',
+        feedUrl: 'https://today.example/feed.xml',
+        title: 'Today post',
+        link: 'https://today.example/post',
+        date: new Date(Date.now() - 3_600_000).toISOString(),
+        desc: '',
+        image: null,
+        items: [],
+      },
+    ],
+  });
+
+  assert.equal(entries[0]?.title, 'Today Blog');
+  assert.equal(entries[1]?.title, 'Future Blog');
+});
+
 test('prepareBlogItems returns an empty array for a blog with no items', async () => {
   const { prepareBlogItems } = await import('../../src/lib/posts.ts');
   assert.equal(typeof prepareBlogItems, 'function', 'prepareBlogItems export is missing');

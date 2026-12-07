@@ -48,6 +48,33 @@ export function formatPostDate(iso: unknown, locale: Locale = 'en'): string {
   return postDateFormatter(locale).format(date);
 }
 
+export function isFuturePostDate(date: string | null | undefined, now: Date = new Date()): boolean {
+  if (typeof date !== 'string' || !date.trim()) return false;
+  const time = Date.parse(date);
+  return Number.isFinite(time) && time > now.getTime();
+}
+
+/**
+ * Order posts newest-first without letting future-dated entries outrank
+ * posts that have actually been published. Future-dated posts keep their
+ * true date labels; they are only demoted below past-dated posts in
+ * ordering keys (home latest selection and the blog directory).
+ */
+export function comparePostDates(
+  a: { date?: string | null },
+  b: { date?: string | null },
+  now: Date = new Date(),
+): number {
+  const aFuture = isFuturePostDate(a.date, now);
+  const bFuture = isFuturePostDate(b.date, now);
+  if (aFuture !== bFuture) return aFuture ? 1 : -1;
+
+  const aDate = typeof a.date === 'string' ? a.date : '';
+  const bDate = typeof b.date === 'string' ? b.date : '';
+  if (aDate === bDate) return 0;
+  return aDate < bDate ? 1 : -1;
+}
+
 export function formatGeneratedDate(iso: string | null | undefined, locale: Locale = 'en'): string {
   if (typeof iso !== 'string') return '';
   const date = new Date(iso);
