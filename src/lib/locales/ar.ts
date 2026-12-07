@@ -25,7 +25,7 @@ export const ar = {
   'sidebar.loadError': 'تعذّر تحميل قائمة المدونات.',
   'sidebar.browseAll': 'تصفح كل المدونات',
   'sidebar.noscript':
-    'JavaScript معطّل. تظل روابط المدونات والمقالات تعمل كالمعتاد، لكن البحث ولوحة القراءة غير متاحين.',
+    'JavaScript معطّل. تظل روابط المدونات والمقالات تعمل كالمعتاد، لكن البحث وتبديل المظهر ولوحة القراءة غير متاحة.',
   'sidebar.countBlogs.zero': 'لا مدونات',
   'sidebar.countBlogs.one': 'مدونة واحدة',
   'sidebar.countBlogs.two': 'مدونتان',

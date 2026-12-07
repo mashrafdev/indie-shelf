@@ -198,6 +198,15 @@ button {
   font-size: 0.74rem;
 }
 
+/* Search, filter, and theme switching are JS-only: without the boot
+   script's js class they would render enabled but dead, so hide them
+   and let the static counts and links carry the no-JS page (#62).
+   The sidebar toggle already follows this pattern via js-ready. */
+:root:not(.js) .search-field,
+:root:not(.js) .theme-toggle {
+  display: none;
+}
+
 @media (max-width: 40em) {
   .page {
     padding-inline: 0.85rem;

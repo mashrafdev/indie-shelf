@@ -26,7 +26,7 @@ export const en = {
   'sidebar.loadError': 'The blog list could not be loaded.',
   'sidebar.browseAll': 'Browse all blogs',
   'sidebar.noscript':
-    'JavaScript is off. Blog and post links still open normally, but search and the reading sheet are unavailable.',
+    'JavaScript is off. Blog and post links still open normally, but search, theme switching, and the reading sheet are unavailable.',
   'sidebar.countBlogs.zero': '{count} blogs',
   'sidebar.countBlogs.one': '{count} blog',
   'sidebar.countBlogs.two': '{count} blogs',
