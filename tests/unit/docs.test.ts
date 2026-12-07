@@ -157,7 +157,7 @@ test('phased-work references are honest about the maintainer-local skill (#83)',
 
 test('tests/README coverage matches the suite (#84)', () => {
   const testsReadme = read('tests/README.md');
-  assert.match(testsReadme, /hash-free article lookup/);
+  assert.match(testsReadme, /per-article JSON lookup by\s+URL-key hash/);
   assert.ok(!testsReadme.includes('URL-hash lookup'));
   assert.match(testsReadme, /page models/i);
   assert.match(testsReadme, /page descriptions/i);

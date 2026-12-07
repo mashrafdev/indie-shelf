@@ -24,7 +24,10 @@
   sandbox/media attributes, and placeholder fallback in both sanitizers.
 - Security headers: CSP hash collection and assembly, `frame-src` derivation from the embed
   allowlist, the SVG-icon sandbox rule, and the static header contract.
-- i18n helpers: locale detection and direction, message interpolation, CLDR plurals, number and date formatting, path localization, and localized page descriptions.
+- i18n helpers: locale detection and direction, message interpolation, CLDR plurals (including the
+  home description and filtered-count boundaries), number and date formatting, path localization,
+  and localized page descriptions.
+- Content-language detection: dominant-script `lang` tagging for mixed-language blog/post content.
 - Page models: account page models include the account name, blog-page metadata includes the blog and the account, and account home/blog paths cover every account in both locales.
 - Design-token contrast: text tokens at WCAG AA 4.5:1 on every background and the search-input
   border at 3:1, computed from the `light-dark()` values in `tokens.css` for both themes.
@@ -57,18 +60,21 @@
   focus return, resize cleanup, and the closed fixed drawer after navigation and browser Back.
 - Sidebar scroll: the blog-list position survives navigation on wide and compact layouts.
 - Theme: system preference, persistence, pre-paint bootstrap, `pageshow`, `storage` events, survival
-  across a `ClientRouter` navigation, and the stored theme during `astro:after-swap`.
+  across a `ClientRouter` navigation, the stored theme during `astro:after-swap`, and media-scoped
+  `theme-color` metas that follow explicit overrides.
 - Article reader on the home and blog pages: stored-article loading, sanitization (including
-  sandboxed allowlisted embeds and placeholder links for the rest), hash-free article lookup
-  (the URL fragment is stripped before lookup), fallback states, close paths, modifier clicks,
-  history behavior, and image cleanup.
+  sandboxed allowlisted embeds and placeholder links for the rest), per-article JSON lookup by
+  URL-key hash, fallback states (including the blank-article and truncation notices), close paths,
+  modifier clicks, history behavior, and image cleanup.
 - No-JavaScript fallback on wide and compact screens: the sidebar shell with its directory-page
-  link, the complete server-rendered directory page, working links, the hidden compact toggle, and
-  the note that explains the unavailable search and reader. The same directory link stays reachable
-  while the main bundle is loading, fails, or its sidebar init throws. Basic accessibility hooks on
-  both pages.
-- Accessibility: landmarks and labels on both pages, and the skip-link landing clearing the
-  sticky app bar.
+  link, the complete server-rendered directory page, working links, the hidden compact toggle,
+  hidden search/filter/theme controls, broken thumbnails degrading to the placeholder surface, the
+  open account menu never covering the focused directory link, and the note that explains the
+  unavailable search and reader. The same directory link stays reachable while the main bundle is
+  loading, fails, or its sidebar init throws. Basic accessibility hooks on both pages.
+- Accessibility: landmarks and labels on both pages, the skip-link landing clearing the sticky app
+  bar, the drawer complementary/dialog roles on a neutral element, reduced-motion disabling of
+  view and micro-transitions, and 44px coarse-pointer directory targets.
 - Print: the open reader article paginates in full (PDF page count and end-of-article text),
   app chrome stays off the page, and dark themes still print on a light background.
 - Long-list rendering: offscreen post rows and directory entries skip rendering via
@@ -76,8 +82,9 @@
   filtering and `beforematch` reveal keep working, and the drawer still reveals a selected blog
   deep in the directory.
 - Locales: English at `/a/<account>/`, Arabic at `/ar/a/<account>/`, `lang`/`dir`, translated labels,
-  locale-prefixed links, the language switch across a `ClientRouter` navigation, Arabic plural counts,
-  and the RTL drawer opening from the right edge.
+  locale-prefixed links, the language switch across a `ClientRouter` navigation, Arabic plural counts
+  and descriptions, mixed-language `lang` tagging, the Arabic font stack on English pages, the
+  locale-correct footer font credit, and the RTL drawer and reader sitting flush with the viewport.
 - Content Security Policy: the generated `dist/_headers` contract, theme/search/reader/drawer
   behavior under the injected CSP with zero violations, and broken-image removal without inline
   handlers.
