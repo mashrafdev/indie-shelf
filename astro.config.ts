@@ -4,6 +4,7 @@ import { defineConfig, fontProviders } from 'astro/config';
 import { accountsSnapshotMissingError, loadAccountsSnapshotText } from './src/lib/boundaries.ts';
 import { assembleHeaders, buildCsp, collectInlineHashes } from './src/lib/headers.ts';
 import { cloudflareRedirects } from './src/lib/redirects.ts';
+import { buildRobotsTxt, buildSitemapXml } from './src/lib/sitemap.ts';
 
 // The snapshot is generated (gitignored), so a direct `astro build`/`astro
 // check` can hit a missing or corrupt file. Name the file and the remedy
@@ -18,10 +19,11 @@ const accounts = ((): ReturnType<typeof loadAccountsSnapshotText> => {
   return loadAccountsSnapshotText(text);
 })();
 const defaultAccount = encodeURIComponent(accounts.defaultId);
+const SITE = 'https://indieshelf.mashrafdev.workers.dev/';
 
 export default defineConfig({
   output: 'static',
-  site: 'https://indieshelf.mashrafdev.workers.dev/',
+  site: SITE,
   redirects: {
     '/': `/a/${defaultAccount}/`,
     '/ar/': `/ar/a/${defaultAccount}/`,
@@ -39,6 +41,17 @@ export default defineConfig({
       hooks: {
         'astro:build:done': async ({ dir }) => {
           await writeFile(new URL('_redirects', dir), cloudflareRedirects(accounts.defaultId));
+        },
+      },
+    },
+    {
+      name: 'indie-shelf-sitemap',
+      hooks: {
+        // Sitemap and robots come from the route model and the configured
+        // site origin, so both stay correct when routes or the domain change.
+        'astro:build:done': async ({ dir }) => {
+          await writeFile(new URL('sitemap.xml', dir), buildSitemapXml(accounts, SITE));
+          await writeFile(new URL('robots.txt', dir), buildRobotsTxt(SITE));
         },
       },
     },
