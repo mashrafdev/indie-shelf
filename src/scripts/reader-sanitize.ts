@@ -33,7 +33,6 @@ const READER_TAGS = new Set([
   'em',
   'figcaption',
   'figure',
-  'h1',
   'h2',
   'h3',
   'h4',
@@ -45,7 +44,6 @@ const READER_TAGS = new Set([
   'ins',
   'kbd',
   'li',
-  'main',
   'mark',
   'ol',
   'p',
@@ -246,6 +244,27 @@ const enforcedMedia = (node: Element, base: string): Element | null => {
   return media;
 };
 
+// Article headings demote one level and main maps to section so the
+// dialog keeps a single h1/main structure (#34).
+const DEMOTED_TAGS: Record<string, string> = {
+  h1: 'h2',
+  h2: 'h3',
+  h3: 'h4',
+  h4: 'h5',
+  h5: 'h6',
+  main: 'section',
+};
+
+function renameElement(node: Element, tagName: string): Element {
+  const renamed = document.createElement(tagName);
+  for (const attribute of [...node.attributes]) {
+    renamed.setAttribute(attribute.name, attribute.value);
+  }
+  renamed.append(...node.childNodes);
+  node.replaceWith(renamed);
+  return renamed;
+}
+
 // The build already sanitizes every stored article. Re-check before
 // insertion as a second line of defence, because the HTML comes from
 // third-party feeds.
@@ -262,7 +281,8 @@ export function sanitizeReaderHtml(html: unknown, base: string): DocumentFragmen
       }
       if (!(node instanceof Element)) continue;
 
-      const tag = node.localName;
+      let element: Element = node;
+      let tag = element.localName;
       if (tag === 'iframe' || tag === 'video' || tag === 'audio') {
         const enforced = tag === 'iframe' ? enforcedIframe(node, base) : enforcedMedia(node, base);
         const replacement = enforced ?? embedPlaceholder(node, base);
@@ -276,13 +296,18 @@ export function sanitizeReaderHtml(html: unknown, base: string): DocumentFragmen
         else node.remove();
         continue;
       }
+      const demoted = DEMOTED_TAGS[tag];
+      if (demoted) {
+        element = renameElement(element, demoted);
+        tag = demoted;
+      }
       if (!READER_TAGS.has(tag)) {
         if (READER_BLOCKED_TAGS.has(tag)) {
-          node.remove();
+          element.remove();
           continue;
         }
-        clean(node);
-        node.replaceWith(...node.childNodes);
+        clean(element);
+        element.replaceWith(...element.childNodes);
         continue;
       }
 
@@ -291,57 +316,57 @@ export function sanitizeReaderHtml(html: unknown, base: string): DocumentFragmen
       const rawImage =
         tag === 'img' || tag === 'source'
           ? {
-              src: node.getAttribute('src'),
-              srcset: node.getAttribute('srcset'),
-              sizes: node.getAttribute('sizes'),
-              media: node.getAttribute('media'),
-              type: node.getAttribute('type'),
-              dataSrc: node.getAttribute('data-src'),
-              dataOriginal: node.getAttribute('data-original'),
-              dataLazySrc: node.getAttribute('data-lazy-src'),
-              dataSrcset: node.getAttribute('data-srcset'),
+              src: element.getAttribute('src'),
+              srcset: element.getAttribute('srcset'),
+              sizes: element.getAttribute('sizes'),
+              media: element.getAttribute('media'),
+              type: element.getAttribute('type'),
+              dataSrc: element.getAttribute('data-src'),
+              dataOriginal: element.getAttribute('data-original'),
+              dataLazySrc: element.getAttribute('data-lazy-src'),
+              dataSrcset: element.getAttribute('data-srcset'),
             }
           : null;
 
       const allowed = READER_ATTRS[tag] || new Set<string>();
-      for (const attribute of [...node.attributes]) {
+      for (const attribute of [...element.attributes]) {
         const name = attribute.name.toLowerCase();
         if (name === 'id') {
-          node.setAttribute('id', readerAnchorId(attribute.value));
+          element.setAttribute('id', readerAnchorId(attribute.value));
           continue;
         }
         if (name === 'name' && tag === 'a') {
-          node.setAttribute('id', readerAnchorId(attribute.value));
-          node.removeAttribute(attribute.name);
+          element.setAttribute('id', readerAnchorId(attribute.value));
+          element.removeAttribute(attribute.name);
           continue;
         }
         if (!allowed.has(name)) {
-          node.removeAttribute(attribute.name);
+          element.removeAttribute(attribute.name);
           continue;
         }
         if (
           (name === 'width' || name === 'height' || name === 'colspan' || name === 'rowspan') &&
           !/^\d{1,5}$/.test(attribute.value)
         ) {
-          node.removeAttribute(attribute.name);
+          element.removeAttribute(attribute.name);
         }
       }
 
       if (tag === 'a') {
-        const href = readerUrl(node.getAttribute('href'), base, true);
+        const href = readerUrl(element.getAttribute('href'), base, true);
         if (href) {
-          node.setAttribute('href', href);
+          element.setAttribute('href', href);
           if (href.startsWith('#reader-article-')) {
-            node.removeAttribute('target');
-            node.removeAttribute('rel');
+            element.removeAttribute('target');
+            element.removeAttribute('rel');
           } else {
-            node.setAttribute('target', '_blank');
-            node.setAttribute('rel', 'noopener noreferrer');
+            element.setAttribute('target', '_blank');
+            element.setAttribute('rel', 'noopener noreferrer');
           }
         } else {
-          node.removeAttribute('href');
-          node.removeAttribute('target');
-          node.removeAttribute('rel');
+          element.removeAttribute('href');
+          element.removeAttribute('target');
+          element.removeAttribute('rel');
         }
       } else if (tag === 'img' && rawImage) {
         // Validate responsive candidates and promote lazy-load sources,
@@ -358,18 +383,18 @@ export function sanitizeReaderHtml(html: unknown, base: string): DocumentFragmen
           }
         });
         if (!src) {
-          node.remove();
+          element.remove();
           continue;
         }
-        node.setAttribute('src', src);
-        if (srcset) node.setAttribute('srcset', srcset);
-        else node.removeAttribute('srcset');
+        element.setAttribute('src', src);
+        if (srcset) element.setAttribute('srcset', srcset);
+        else element.removeAttribute('srcset');
         if (srcset && isValidSizes(rawImage.sizes))
-          node.setAttribute('sizes', rawImage.sizes ?? '');
-        else node.removeAttribute('sizes');
-        node.setAttribute('loading', 'lazy');
-        node.setAttribute('decoding', 'async');
-        node.setAttribute('referrerpolicy', 'no-referrer');
+          element.setAttribute('sizes', rawImage.sizes ?? '');
+        else element.removeAttribute('sizes');
+        element.setAttribute('loading', 'lazy');
+        element.setAttribute('decoding', 'async');
+        element.setAttribute('referrerpolicy', 'no-referrer');
       } else if (tag === 'source' && rawImage) {
         // <source> reaches here only inside <picture>: media elements
         // were rebuilt above. Keep validated candidates only (#31).
@@ -383,19 +408,24 @@ export function sanitizeReaderHtml(html: unknown, base: string): DocumentFragmen
           }
         });
         if (!srcset) {
-          node.remove();
+          element.remove();
           continue;
         }
-        node.setAttribute('srcset', srcset);
-        if (isValidSizes(rawImage.sizes)) node.setAttribute('sizes', rawImage.sizes ?? '');
-        else node.removeAttribute('sizes');
-        if (isValidMedia(rawImage.media)) node.setAttribute('media', rawImage.media ?? '');
-        else node.removeAttribute('media');
-        if (isValidMimeType(rawImage.type)) node.setAttribute('type', rawImage.type ?? '');
-        else node.removeAttribute('type');
+        element.setAttribute('srcset', srcset);
+        if (isValidSizes(rawImage.sizes)) element.setAttribute('sizes', rawImage.sizes ?? '');
+        else element.removeAttribute('sizes');
+        if (isValidMedia(rawImage.media)) element.setAttribute('media', rawImage.media ?? '');
+        else element.removeAttribute('media');
+        if (isValidMimeType(rawImage.type)) element.setAttribute('type', rawImage.type ?? '');
+        else element.removeAttribute('type');
+      } else if (tag === 'blockquote' || tag === 'q') {
+        // cite is URL-bearing: keep only http(s) values like href/src (#35).
+        const cite = readerUrl(element.getAttribute('cite'), base);
+        if (cite && !cite.startsWith('#')) element.setAttribute('cite', cite);
+        else element.removeAttribute('cite');
       }
 
-      clean(node);
+      clean(element);
     }
   };
 

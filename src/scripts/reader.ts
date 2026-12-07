@@ -239,7 +239,9 @@ function showContent(
   token: number,
 ): void {
   const fragment = sanitizeReaderHtml(html, base);
-  const firstHeading = fragment.querySelector('h1, h2');
+  // Headings were demoted during sanitization (#34), so a title-duplicating
+  // h1/h2 now arrives as h2/h3.
+  const firstHeading = fragment.querySelector('h2, h3');
   if (firstHeading && headingKey(firstHeading.textContent) === headingKey(articleTitle)) {
     firstHeading.remove();
   }

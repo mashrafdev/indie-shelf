@@ -709,6 +709,53 @@ test.describe('reader blank-article fallback (#30)', () => {
     await expect(page.locator('#reader')).toHaveJSProperty('open', false);
   });
 
+  test('demotes article headings and landmarks inside the dialog (#34)', async ({ page }) => {
+    await gotoLatest(page);
+    const row = firstReaderRow(page);
+    const info = await rowLinkInfo(row);
+    await mockArticles(page, info.blogId, {
+      [urlKey(info.href)]:
+        '<main><h1>Article H1</h1><h2>Sub heading</h2><h6>Deep heading</h6><p>Body text.</p></main>',
+    });
+
+    await row.locator('a.title').click();
+
+    await expect(page.locator('#reader-body')).toContainText('Body text.');
+    expect(await page.evaluate(() => document.querySelectorAll('main').length)).toBe(1);
+    await expect(page.locator('#reader-body main')).toHaveCount(0);
+    await expect(page.locator('#reader-body section')).toHaveCount(1);
+    await expect(page.locator('#reader-body h1')).toHaveCount(0);
+    await expect(page.locator('#reader-body h2')).toHaveText('Article H1');
+    await expect(page.locator('#reader-body h3')).toHaveText('Sub heading');
+    await expect(page.locator('#reader-body h6')).toHaveText('Deep heading');
+    await expect(page.locator('#reader-status')).toHaveText('Full article loaded.');
+  });
+
+  test('validates blockquote and q cite attributes (#35)', async ({ page }) => {
+    await gotoLatest(page);
+    const row = firstReaderRow(page);
+    const info = await rowLinkInfo(row);
+    await mockArticles(page, info.blogId, {
+      [urlKey(info.href)]: [
+        '<blockquote cite="javascript:alert(1)">bad cite</blockquote>',
+        '<blockquote cite="https://example.com/source">good cite</blockquote>',
+        '<p><q cite="data:text/html,x">bad q cite</q></p>',
+        '<p><q cite="https://example.com/q">good q cite</q></p>',
+      ].join(''),
+    });
+
+    await row.locator('a.title').click();
+
+    const badQuote = page.locator('#reader-body blockquote', { hasText: 'bad cite' });
+    expect(await badQuote.getAttribute('cite')).toBeNull();
+    const goodQuote = page.locator('#reader-body blockquote', { hasText: 'good cite' });
+    await expect(goodQuote).toHaveAttribute('cite', 'https://example.com/source');
+    const badQ = page.locator('#reader-body q', { hasText: 'bad q cite' });
+    expect(await badQ.getAttribute('cite')).toBeNull();
+    const goodQ = page.locator('#reader-body q', { hasText: 'good q cite' });
+    await expect(goodQ).toHaveAttribute('cite', 'https://example.com/q');
+  });
+
   test('still loads an article whose only content is a working image', async ({ page }) => {
     await gotoLatest(page);
     const row = firstReaderRow(page);

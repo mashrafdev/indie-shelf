@@ -1001,6 +1001,42 @@ export function sanitizeArticle(content: unknown, base: string): string {
         if (attribs.title) next.title = attribs.title;
         return { tagName, attribs: next };
       },
+      // Demote article headings one level and map main to section so the
+      // reader dialog keeps a single h1/main structure (#34).
+      h1(_tagName, attribs) {
+        return { tagName: 'h2', attribs };
+      },
+      h2(_tagName, attribs) {
+        return { tagName: 'h3', attribs };
+      },
+      h3(_tagName, attribs) {
+        return { tagName: 'h4', attribs };
+      },
+      h4(_tagName, attribs) {
+        return { tagName: 'h5', attribs };
+      },
+      h5(_tagName, attribs) {
+        return { tagName: 'h6', attribs };
+      },
+      main(_tagName, attribs) {
+        return { tagName: 'section', attribs };
+      },
+      // cite is a URL-bearing attribute: keep only http(s) values,
+      // resolved against the post, like href/src (#35).
+      blockquote(tagName, attribs) {
+        const cite = articleUrl(attribs.cite, base);
+        const next: Record<string, string> = {};
+        if (cite && !cite.startsWith('#')) next.cite = cite;
+        if (attribs.id) next.id = attribs.id;
+        return { tagName, attribs: next };
+      },
+      q(tagName, attribs) {
+        const cite = articleUrl(attribs.cite, base);
+        const next: Record<string, string> = {};
+        if (cite && !cite.startsWith('#')) next.cite = cite;
+        if (attribs.id) next.id = attribs.id;
+        return { tagName, attribs: next };
+      },
       img(tagName, attribs) {
         // Responsive candidates are validated one by one and lazy-load
         // data-* sources are promoted, mirroring the browser layer
