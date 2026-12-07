@@ -132,7 +132,16 @@ const ICON_CONCURRENCY = 12;
 const TIMEOUT_MS = 30000;
 const RETRIES = 2;
 const ENTRIES_PER_FEED = 100;
-const MAX_ITEMS_PER_BLOG = 200;
+/**
+ * Per-blog article cap. Each stored article becomes one static asset file
+ * (`public/articles/<account>/<blog>/<hash>.json`), and Cloudflare Workers
+ * Free allows 20,000 static asset files per Worker version — at a 200 cap
+ * the real build produced 22,796 files and the deploy was rejected
+ * (error 10304). 40 keeps the real build near 16,000 files. Raise this
+ * again once article bodies move to chunked files (several articles per
+ * JSON file), which cuts the file count without dropping posts.
+ */
+const MAX_ITEMS_PER_BLOG = 40;
 const MAX_DESC = 280;
 const MAX_ICON_BYTES = 64 * 1024;
 

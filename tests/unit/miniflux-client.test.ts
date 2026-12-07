@@ -97,7 +97,7 @@ test('minifluxGet does not forward the token across a cross-origin redirect', as
   assert.equal(targetToken, undefined);
 });
 
-test('fetchAccount paginates entries up to the 200-item cap', async () => {
+test('fetchAccount caps entries at the 40-item per-blog limit, keeping the newest', async () => {
   const offsets: number[] = [];
   await withServer(
     (request, response) => {
@@ -131,8 +131,15 @@ test('fetchAccount paginates entries up to the 200-item cap', async () => {
     },
     async (origin) => {
       const run = await fetchAccount({ id: 'personal', name: 'Personal', token: 'token' }, origin);
-      assert.deepEqual(offsets, [0, 100]);
-      assert.equal(run.posts[0]?.items.length, 200);
+      assert.deepEqual(offsets, [0]);
+      const items = run.posts[0]?.items ?? [];
+      assert.equal(items.length, 40);
+      assert.equal(items[0]?.title, 'Post 0');
+      assert.equal(items[39]?.title, 'Post 39');
+      assert.equal(
+        items.some((item) => item.title === 'Post 40'),
+        false,
+      );
     },
   );
 });
