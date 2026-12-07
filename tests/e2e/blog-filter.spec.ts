@@ -8,8 +8,8 @@ const blogKeys = (page: Page): Promise<string[]> =>
     .evaluateAll<string[], HTMLElement>((items) => items.map((item) => item.dataset.blogKey || ''));
 
 const expectedBlogMatches = (keys: string[], term: string): number => {
-  const needle = toSearchKey(term);
-  return keys.filter((key) => key.includes(needle)).length;
+  const tokens = toSearchKey(term).split(' ').filter(Boolean);
+  return keys.filter((key) => tokens.every((token) => key.includes(token))).length;
 };
 
 // The visible name is the title source; the search key ends with the host.
@@ -50,6 +50,19 @@ test.describe('blog directory filter', () => {
 
     const matches = expectedBlogMatches(keys, term);
     await page.locator('#blog-filter').fill(term);
+
+    await expect(page.locator('#blog-count')).toHaveText(`${matches} of ${keys.length} blogs`);
+    await expect(page.locator('#blog-list > li:not([hidden])')).toHaveCount(matches);
+  });
+
+  test('matches multi-word filters in any order (#26)', async ({ page }) => {
+    await gotoLatest(page);
+
+    const keys = await blogKeys(page);
+    const matches = expectedBlogMatches(keys, 'Notes Field');
+    expect(matches).toBeGreaterThan(0);
+
+    await page.locator('#blog-filter').fill('Notes Field');
 
     await expect(page.locator('#blog-count')).toHaveText(`${matches} of ${keys.length} blogs`);
     await expect(page.locator('#blog-list > li:not([hidden])')).toHaveCount(matches);

@@ -1,13 +1,22 @@
 import { test, expect } from './fixtures.ts';
 import type { Page } from '@playwright/test';
-import { data, firstWord, gotoLatest, sampleBlogWithItems, toSearchKey } from './support.ts';
+import {
+  data,
+  firstWord,
+  gotoLatest,
+  hostOf,
+  sampleBlogWithItems,
+  toSearchKey,
+} from './support.ts';
 
 const blog = sampleBlogWithItems();
 
 const expectedMatches = (term: string): number => {
-  const needle = toSearchKey(term);
-  return data.posts.filter((post) => toSearchKey(`${post.title} ${post.site}`).includes(needle))
-    .length;
+  const tokens = toSearchKey(term).split(' ').filter(Boolean);
+  return data.posts.filter((post) => {
+    const key = toSearchKey(`${post.title} ${post.site} ${hostOf(post.siteUrl)}`);
+    return tokens.every((token) => key.includes(token));
+  }).length;
 };
 
 const countLabel = (matches: number): string => `${matches} ${matches === 1 ? 'post' : 'posts'}`;
@@ -64,6 +73,44 @@ test.describe('latest-post search', () => {
       `${matches} ${matches === 1 ? 'post' : 'posts'}`,
     );
     await expect(page.locator('#post-list .row:not([hidden])')).toHaveCount(matches);
+  });
+
+  test('matches the blog host (#25)', async ({ page }) => {
+    await gotoLatest(page);
+
+    const host = hostOf(data.posts[0].siteUrl);
+    expect(host).not.toBe('');
+    const matches = expectedMatches(host);
+    expect(matches).toBeGreaterThan(0);
+
+    await page.locator('#q').fill(host);
+
+    await expect(page.locator('#count')).toHaveText(countLabel(matches));
+    await expect(visibleRows(page)).toHaveCount(matches);
+  });
+
+  test('matches multi-word queries in any order (#26)', async ({ page }) => {
+    await gotoLatest(page);
+
+    const matches = expectedMatches('Notes Field');
+    expect(matches).toBeGreaterThan(0);
+
+    await page.locator('#q').fill('Notes Field');
+
+    await expect(page.locator('#count')).toHaveText(countLabel(matches));
+    await expect(visibleRows(page)).toHaveCount(matches);
+    await expect(page.locator('#post-list mark').first()).toBeVisible();
+  });
+
+  test('highlights matches that exist only after normalization (#23)', async ({ page }) => {
+    await gotoLatest(page);
+
+    await page.locator('#q').fill('Field   Notes');
+
+    const marks = page.locator('#post-list mark');
+    await expect(marks.first()).toBeVisible();
+    const texts = await marks.allTextContents();
+    expect(texts.some((text) => toSearchKey(text) === 'field notes')).toBe(true);
   });
 
   test('shows the empty state when nothing matches', async ({ page }) => {

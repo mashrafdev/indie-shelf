@@ -333,6 +333,34 @@ test.describe('account isolation and navigation', () => {
     }
   });
 
+  test('keeps a shared blog when switching accounts (#18)', async ({ page }) => {
+    const work = accountById('work');
+    const blog = sharedBlog();
+
+    await expectPage(page, accountBlogPath(defaultAccount.id, blog.id));
+    const target = page.locator(`.account-link[data-account-id="${work.id}"]`);
+    await expect(target).toHaveAttribute('href', accountBlogPath(work.id, blog.id));
+
+    await page.locator('#account-switch summary').click();
+    await target.click();
+
+    await expect(page).toHaveURL(accountBlogPath(work.id, blog.id));
+    await expect(page.locator('#blog-title')).toHaveText(blog.title);
+  });
+
+  test('falls back to the account home for unshared blogs (#18)', async ({ page }) => {
+    const work = accountById('work');
+    const workBlogIds = new Set(blogsForAccount(work).map((blog) => blog.id));
+    const unshared = blogsForAccount(defaultAccount).find((blog) => !workBlogIds.has(blog.id));
+    if (!unshared) throw new Error('Fixture has no unshared blog');
+
+    await expectPage(page, accountBlogPath(defaultAccount.id, unshared.id));
+    await expect(page.locator(`.account-link[data-account-id="${work.id}"]`)).toHaveAttribute(
+      'href',
+      accountHomePath(work.id),
+    );
+  });
+
   test('keeps the account when switching language', { tag: '@red' }, async ({ page }) => {
     const work = accountById('work');
     const blog = sharedBlog();
