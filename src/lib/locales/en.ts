@@ -130,6 +130,9 @@ export const en = {
     'This post is not linked to a stored blog feed, so its full text is not available here.',
   'reader.missingReason':
     'Miniflux did not store the article body for this post, or it has not been fetched yet. Open the original to keep reading.',
+  'reader.truncatedNotice': 'This article is very long, so only the first part is shown here.',
+  'reader.truncatedStatus':
+    'Article loaded. Only the first part is shown because the article is very long.',
   'reader.footNote': 'Reading stored feed content',
   'reader.openOriginal': 'Open original article',
 } as const;

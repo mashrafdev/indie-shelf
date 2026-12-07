@@ -122,6 +122,8 @@ export const ar = {
     'هذه المقالة غير مرتبطة بخلاصة مدونة محفوظة، لذا نصها الكامل غير متاح هنا.',
   'reader.missingReason':
     'لم يحفظ Miniflux نص هذه المقالة، أو لم يُجلب بعد. افتح الأصل لمتابعة القراءة.',
+  'reader.truncatedNotice': 'هذه المقالة طويلة جدًا، لذا يُعرض هنا الجزء الأول منها فقط.',
+  'reader.truncatedStatus': 'تم تحميل المقالة. يُعرض الجزء الأول فقط لأن المقالة طويلة جدًا.',
   'reader.footNote': 'قراءة محتوى خلاصة محفوظ',
   'reader.openOriginal': 'فتح المقالة الأصلية',
 } satisfies Record<MessageKey, string>;

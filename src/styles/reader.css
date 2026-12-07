@@ -279,6 +279,13 @@
   margin: 0;
 }
 
+.reader-truncated {
+  margin-block-start: 1.5rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--border);
+  color: var(--muted);
+}
+
 .reader-foot {
   display: flex;
   flex-wrap: wrap;

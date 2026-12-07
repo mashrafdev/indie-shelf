@@ -17,7 +17,7 @@ interface ReaderState {
   status: string;
   loading: boolean;
   fallback: ReaderFallback | null;
-  bodyHtml: string;
+  hasContent: boolean;
 }
 
 interface ReaderNodes {
@@ -39,8 +39,18 @@ const initialState = (): ReaderState => ({
   status: '',
   loading: false,
   fallback: null,
-  bodyHtml: '',
+  hasContent: false,
 });
+
+// Element count, not byte size, is what freezes the tab on pathological
+// articles (#33): the largest real article has ~1,400 elements, so a
+// 3,000-element cap covers real content with headroom while keeping the
+// dialog responsive. Content is appended in per-frame chunks so the
+// reader stays dismissible while a large article renders.
+const MAX_READER_ELEMENTS = 3000;
+const RENDER_CHUNK_ELEMENTS = 500;
+
+let renderingContent = false;
 
 // An article counts as readable only when something would actually show:
 // non-whitespace text or surviving media. Empty elements (`<p><br></p>`,
@@ -153,8 +163,9 @@ function render(target: ReaderNodes): void {
     return;
   }
 
-  // The fragment was sanitized before it was serialized into `bodyHtml`.
-  target.body.innerHTML = state.bodyHtml;
+  // Article content is appended by showContent in chunks; render only
+  // clears the body for the empty (closed) state.
+  if (!state.hasContent) target.body.replaceChildren();
 }
 
 function showFallback(summary: string, reason: string): void {
@@ -162,13 +173,71 @@ function showFallback(summary: string, reason: string): void {
     ...state,
     loading: false,
     status: t(currentLocale(), 'reader.unavailableStatus'),
-    bodyHtml: '',
+    hasContent: false,
     fallback: { reason, summary },
   };
   if (nodes) render(nodes);
 }
 
-function showContent(html: string, base: string, articleTitle: string, summary: string): void {
+function truncationNotice(): HTMLParagraphElement {
+  const locale = currentLocale();
+  const notice = document.createElement('p');
+  notice.className = 'reader-truncated';
+  notice.append(document.createTextNode(`${t(locale, 'reader.truncatedNotice')} `));
+  const link = document.createElement('a');
+  link.setAttribute('href', state.original);
+  link.setAttribute('target', '_blank');
+  link.setAttribute('rel', 'noopener noreferrer');
+  link.textContent = t(locale, 'reader.openOriginal');
+  notice.append(link);
+  return notice;
+}
+
+const nextFrame = (): Promise<void> =>
+  new Promise((resolve) => {
+    requestAnimationFrame(() => resolve());
+  });
+
+// Append the sanitized fragment in per-frame chunks (never serializing
+// and re-parsing it), so even a capped article cannot block dismissal
+// behind one long layout task (#33).
+async function appendFragment(
+  target: ReaderNodes,
+  fragment: DocumentFragment,
+  token: number,
+): Promise<void> {
+  renderingContent = true;
+  target.body.replaceChildren();
+  try {
+    while (fragment.firstChild) {
+      let budget = RENDER_CHUNK_ELEMENTS;
+      while (fragment.firstChild && budget > 0) {
+        const node = fragment.firstChild;
+        const size = node instanceof Element ? 1 + node.querySelectorAll('*').length : 1;
+        target.body.append(node);
+        budget -= size;
+      }
+      if (!fragment.firstChild) break;
+      await nextFrame();
+      if (token !== requestToken || !target.reader.open) return;
+    }
+  } finally {
+    renderingContent = false;
+  }
+
+  if (token !== requestToken || !target.reader.open) return;
+  if (!hasVisibleContent(target.body)) {
+    showFallback(state.summary, t(currentLocale(), 'reader.blankReason'));
+  }
+}
+
+function showContent(
+  html: string,
+  base: string,
+  articleTitle: string,
+  summary: string,
+  token: number,
+): void {
   const fragment = sanitizeReaderHtml(html, base);
   const firstHeading = fragment.querySelector('h1, h2');
   if (firstHeading && headingKey(firstHeading.textContent) === headingKey(articleTitle)) {
@@ -185,17 +254,28 @@ function showContent(html: string, base: string, articleTitle: string, summary: 
     return;
   }
 
-  const holder = document.createElement('div');
-  holder.append(fragment);
+  // Keep the first MAX_READER_ELEMENTS elements in document order
+  // (ancestors precede descendants, so the kept prefix stays a valid
+  // tree) and mark the cut with a visible notice (#33).
+  const elements = fragment.querySelectorAll('*');
+  const truncated = elements.length > MAX_READER_ELEMENTS;
+  if (truncated) {
+    for (let index = MAX_READER_ELEMENTS; index < elements.length; index += 1) {
+      elements[index]?.remove();
+    }
+    fragment.append(truncationNotice());
+  }
 
   state = {
     ...state,
-    bodyHtml: holder.innerHTML,
+    hasContent: true,
     fallback: null,
     loading: false,
-    status: t(currentLocale(), 'reader.loadedStatus'),
+    status: t(currentLocale(), truncated ? 'reader.truncatedStatus' : 'reader.loadedStatus'),
   };
-  if (nodes) render(nodes);
+  if (!nodes) return;
+  render(nodes);
+  void appendFragment(nodes, fragment, token);
 }
 
 function loadArticles(account: string, blogId: string): Promise<Map<string, string> | null> {
@@ -251,7 +331,7 @@ function openReader(
     status: t(locale, 'reader.loadingStatus'),
     loading: true,
     fallback: null,
-    bodyHtml: '',
+    hasContent: false,
   };
   render(target);
 
@@ -273,7 +353,7 @@ function openReader(
       showFallback(summary, t(locale, 'reader.missingReason'));
       return;
     }
-    showContent(html, original, articleTitle, summary);
+    showContent(html, original, articleTitle, summary, token);
   });
 }
 
@@ -333,7 +413,7 @@ export function initReader(): void {
 
   const onClose = (): void => {
     requestToken += 1;
-    state = { ...state, loading: false, status: '', fallback: null, bodyHtml: '' };
+    state = { ...state, loading: false, status: '', fallback: null, hasContent: false };
     render(target);
 
     const returnTo = triggerEl;
@@ -348,7 +428,14 @@ export function initReader(): void {
   // the article (an image-only post whose image 404s), swap the blank
   // sheet for the fallback instead of claiming success (#30).
   const bodyObserver = new MutationObserver(() => {
-    if (state.loading || state.fallback || !state.bodyHtml || !target.reader.open) return;
+    if (
+      renderingContent ||
+      state.loading ||
+      state.fallback ||
+      !state.hasContent ||
+      !target.reader.open
+    )
+      return;
     if (!hasVisibleContent(target.body)) {
       showFallback(state.summary, t(currentLocale(), 'reader.blankReason'));
     }

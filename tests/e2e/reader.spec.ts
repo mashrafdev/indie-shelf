@@ -668,6 +668,47 @@ test.describe('reader blank-article fallback (#30)', () => {
     await expect(page.locator('#reader-status')).toHaveText('Full article loaded.');
   });
 
+  test('caps a pathological 30k-element article instead of freezing (#33)', async ({ page }) => {
+    test.setTimeout(90_000);
+    await gotoLatest(page);
+    const row = firstReaderRow(page);
+    const info = await rowLinkInfo(row);
+    const paragraphs = Array.from({ length: 30_000 }, (_, index) => `<p>Para ${index}.</p>`).join(
+      '',
+    );
+    await mockArticles(page, info.blogId, { [urlKey(info.href)]: paragraphs });
+
+    const started = Date.now();
+    await row.locator('a.title').click();
+    await expect(page.locator('#reader')).toHaveJSProperty('open', true);
+    await expect
+      .poll(async () => page.locator('#reader-status').textContent(), { timeout: 30_000 })
+      .not.toBe('Loading the full article.');
+    const elapsed = Date.now() - started;
+    const elementCount = await page
+      .locator('#reader-body')
+      .evaluate((element) => element.querySelectorAll('*').length);
+    console.log(
+      `#33 measurement: 30k-node click-to-content ${elapsed}ms, rendered elements ${elementCount}`,
+    );
+    test.info().annotations.push({
+      type: 'measurement',
+      description: `30k-node click-to-content ${elapsed}ms, elements ${elementCount}`,
+    });
+
+    expect(elementCount).toBeLessThanOrEqual(3200);
+    expect(elapsed).toBeLessThan(5000);
+    await expect(page.locator('#reader-body')).toContainText('Para 0.');
+    await expect(page.locator('#reader-body')).toContainText('only the first part is shown');
+    await expect(page.locator('#reader-body')).not.toContainText('Para 29999.');
+    await expect(page.locator('#reader-status')).toHaveText(/Only the first part is shown/);
+    const noticeLink = page.locator('#reader-body .reader-truncated a');
+    await expect(noticeLink).toHaveAttribute('href', info.href);
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#reader')).toHaveJSProperty('open', false);
+  });
+
   test('still loads an article whose only content is a working image', async ({ page }) => {
     await gotoLatest(page);
     const row = firstReaderRow(page);
