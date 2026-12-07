@@ -237,3 +237,26 @@ button {
     forced-color-adjust: none;
   }
 }
+
+/* Reduced motion: page swaps become instant and the shared
+   micro-transitions stop. The drawer and reader already gate their
+   own motion; this covers the ClientRouter view transitions and the
+   button/row/chevron/arrow transitions defined across the area
+   sheets, so !important keeps the guard winning regardless of the
+   import order in global.css. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
+  .button,
+  .brand-mark,
+  .account-switch-chevron,
+  .blog-link,
+  .row,
+  .row-arrow svg {
+    transition: none !important;
+  }
+}
