@@ -23,13 +23,26 @@ function init(): void {
   if (!body || initializedBodies.has(body)) return;
   initializedBodies.add(body);
 
-  for (const initialize of INIT_STEPS) initialize();
+  // Each step is isolated: one failing module must not disable the steps
+  // after it (search, reader) or the focus handling below.
+  for (const initialize of INIT_STEPS) {
+    try {
+      initialize();
+    } catch (error) {
+      console.error(`[indie-shelf] ${initialize.name} failed`, error);
+    }
+  }
 
   // The old router focused the blog heading after choosing a blog. Keep that
   // behavior for ClientRouter navigations without stealing focus on first load.
+  // Pages without a blog heading (the home pages) focus the main landmark the
+  // skip link points to, so focus never falls back to <body> after a swap.
   if (navigated) {
     navigated = false;
-    document.querySelector<HTMLElement>('#blog-title')?.focus();
+    const target =
+      document.querySelector<HTMLElement>('#blog-title') ??
+      document.querySelector<HTMLElement>('#main-content');
+    target?.focus();
   }
 }
 
