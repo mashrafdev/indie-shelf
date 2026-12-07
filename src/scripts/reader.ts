@@ -237,7 +237,10 @@ function openReader(
 
   loadArticles(target.account, blogId).then((articles) => {
     if (token !== requestToken || !target.reader.open) return;
-    const html = articles?.get(urlKey(original, document.baseURI));
+    const key = urlKey(original, document.baseURI);
+    const hashlessKey = key.split('#')[0] || key;
+    const html =
+      articles?.get(key) ?? (hashlessKey !== key ? articles?.get(hashlessKey) : undefined);
     if (!html) {
       showFallback(summary, t(locale, 'reader.missingReason'));
       return;
@@ -312,6 +315,25 @@ export function initReader(): void {
 
   target.reader.addEventListener('close', onClose);
   target.close.addEventListener('click', closeReader);
+  target.body.addEventListener('click', (event) => {
+    const eventTarget = event.target instanceof Element ? event.target : null;
+    const link = eventTarget?.closest('a[href^="#reader-article-"]');
+    if (!(link instanceof HTMLAnchorElement)) return;
+
+    const id = link.getAttribute('href')?.slice(1) || '';
+    if (!id) return;
+    const destination =
+      target.body.querySelector(`[id="${CSS.escape(id)}"]`) ||
+      (document.getElementById(id)?.closest('#reader-body') ? document.getElementById(id) : null);
+    if (!destination) return;
+
+    event.preventDefault();
+    destination.scrollIntoView({ block: 'start' });
+    if (destination instanceof HTMLElement) {
+      destination.setAttribute('tabindex', '-1');
+      destination.focus({ preventScroll: true });
+    }
+  });
   target.body.addEventListener(
     'error',
     (event) => {

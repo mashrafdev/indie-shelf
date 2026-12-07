@@ -101,16 +101,67 @@ const READER_ATTRS: Record<string, Set<string>> = {
   q: new Set(['cite']),
 };
 
+const decodeFragment = (value: string): string => {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+};
+
+const readerAnchorId = (rawId: string): string => `reader-article-${encodeURIComponent(rawId)}`;
+
 const readerUrl = (value: unknown, base: string, allowMailto = false): string => {
   if (typeof value !== 'string' || !value.trim()) return '';
+  const raw = value.trim();
+  if (raw.startsWith('#')) {
+    const fragment = decodeFragment(raw.slice(1).replace(/[\s\u0000-\u001f\u007f]/g, ''));
+    return fragment ? `#${readerAnchorId(fragment)}` : '';
+  }
   try {
-    const url = new URL(value.trim(), base || undefined);
-    if (url.protocol === 'http:' || url.protocol === 'https:') return url.href;
+    const url = new URL(raw, base || undefined);
+    if (url.protocol === 'http:' || url.protocol === 'https:') {
+      if (url.hash && base) {
+        try {
+          const baseUrl = new URL(base);
+          if (
+            url.origin === baseUrl.origin &&
+            url.pathname === baseUrl.pathname &&
+            url.search === baseUrl.search
+          ) {
+            return `#${readerAnchorId(decodeFragment(url.hash.slice(1)))}`;
+          }
+        } catch {
+          // Fall through to the absolute URL.
+        }
+      }
+      return url.href;
+    }
     if (allowMailto && url.protocol === 'mailto:') return url.href;
   } catch {
     // Ignore malformed URLs.
   }
   return '';
+};
+
+const embedPlaceholder = (node: Element, base: string): Element | null => {
+  const source = node.querySelector('source');
+  const src = node.getAttribute('src') || source?.getAttribute('src') || '';
+  const url = readerUrl(src, base);
+  if (!url || url.startsWith('#')) return null;
+
+  const paragraph = document.createElement('p');
+  const link = document.createElement('a');
+  link.setAttribute('href', url);
+  link.setAttribute('target', '_blank');
+  link.setAttribute('rel', 'noopener noreferrer');
+  try {
+    link.textContent = new URL(url).hostname;
+  } catch {
+    link.textContent = url;
+  }
+  paragraph.append(link);
+  return paragraph;
 };
 
 // The build already sanitizes every stored article. Re-check before
@@ -130,6 +181,12 @@ export function sanitizeReaderHtml(html: unknown, base: string): DocumentFragmen
       if (!(node instanceof Element)) continue;
 
       const tag = node.localName;
+      if (tag === 'iframe' || tag === 'video' || tag === 'embed' || tag === 'audio') {
+        const placeholder = embedPlaceholder(node, base);
+        if (placeholder) node.replaceWith(placeholder);
+        else node.remove();
+        continue;
+      }
       if (!READER_TAGS.has(tag)) {
         if (READER_BLOCKED_TAGS.has(tag)) {
           node.remove();
@@ -143,6 +200,15 @@ export function sanitizeReaderHtml(html: unknown, base: string): DocumentFragmen
       const allowed = READER_ATTRS[tag] || new Set<string>();
       for (const attribute of [...node.attributes]) {
         const name = attribute.name.toLowerCase();
+        if (name === 'id') {
+          node.setAttribute('id', readerAnchorId(attribute.value));
+          continue;
+        }
+        if (name === 'name' && tag === 'a') {
+          node.setAttribute('id', readerAnchorId(attribute.value));
+          node.removeAttribute(attribute.name);
+          continue;
+        }
         if (!allowed.has(name)) {
           node.removeAttribute(attribute.name);
           continue;
@@ -159,10 +225,17 @@ export function sanitizeReaderHtml(html: unknown, base: string): DocumentFragmen
         const href = readerUrl(node.getAttribute('href'), base, true);
         if (href) {
           node.setAttribute('href', href);
-          node.setAttribute('target', '_blank');
-          node.setAttribute('rel', 'noopener noreferrer');
+          if (href.startsWith('#reader-article-')) {
+            node.removeAttribute('target');
+            node.removeAttribute('rel');
+          } else {
+            node.setAttribute('target', '_blank');
+            node.setAttribute('rel', 'noopener noreferrer');
+          }
         } else {
           node.removeAttribute('href');
+          node.removeAttribute('target');
+          node.removeAttribute('rel');
         }
       } else if (tag === 'img') {
         const src = readerUrl(node.getAttribute('src'), base);

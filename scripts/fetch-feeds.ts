@@ -516,6 +516,7 @@ const ARTICLE_TAGS = [
 ];
 
 const ARTICLE_ATTRS: Record<string, string[]> = {
+  '*': ['id'],
   a: ['href', 'title'],
   img: ['src', 'alt', 'title', 'width', 'height', 'loading', 'decoding', 'referrerpolicy'],
   time: ['datetime'],
@@ -532,9 +533,30 @@ const articleUrl = (
   { mailto = false }: { mailto?: boolean } = {},
 ): string => {
   if (typeof value !== 'string' || !value.trim()) return '';
+  const raw = decodeEntities(value).trim();
+  if (raw.startsWith('#')) {
+    const fragment = raw.slice(1).replace(/[\s\u0000-\u001f\u007f]/g, '');
+    return fragment ? `#${fragment}` : '';
+  }
   try {
-    const url = new URL(decodeEntities(value).trim(), base || undefined);
-    if (url.protocol === 'http:' || url.protocol === 'https:') return url.href;
+    const url = new URL(raw, base || undefined);
+    if (url.protocol === 'http:' || url.protocol === 'https:') {
+      if (url.hash && base) {
+        try {
+          const baseUrl = new URL(base);
+          if (
+            url.origin === baseUrl.origin &&
+            url.pathname === baseUrl.pathname &&
+            url.search === baseUrl.search
+          ) {
+            return url.hash;
+          }
+        } catch {
+          // Fall through to the absolute URL.
+        }
+      }
+      return url.href;
+    }
     if (mailto && url.protocol === 'mailto:') return url.href;
   } catch {
     // Ignore malformed URLs.
@@ -542,10 +564,45 @@ const articleUrl = (
   return '';
 };
 
-function sanitizeArticle(content: unknown, base: string): string {
+const escapeAttr = (value: string): string =>
+  value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+const embedAttr = (tag: string, name: string): string =>
+  tag
+    .match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'))
+    ?.slice(1)
+    .find(Boolean) || '';
+
+function embedPlaceholder(rawUrl: string, base: string): string {
+  const url = articleUrl(rawUrl, base);
+  if (!url || url.startsWith('#')) return '';
+  let host = url;
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    // Keep the URL as the label.
+  }
+  return `<p><a href="${escapeAttr(url)}">${escapeAttr(host)}</a></p>`;
+}
+
+function replaceEmbeds(content: string, base: string): string {
+  return content
+    .replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe\s*>/gi, (tag) =>
+      embedPlaceholder(embedAttr(tag, 'src'), base),
+    )
+    .replace(/<iframe\b[^>]*\/?>/gi, (tag) => embedPlaceholder(embedAttr(tag, 'src'), base))
+    .replace(/<video\b[^>]*>[\s\S]*?<\/video\s*>/gi, (tag) => {
+      const source = tag.match(/<source\b[^>]*>/i)?.[0] || '';
+      return embedPlaceholder(embedAttr(tag, 'src') || embedAttr(source, 'src'), base);
+    })
+    .replace(/<video\b[^>]*\/?>/gi, (tag) => embedPlaceholder(embedAttr(tag, 'src'), base))
+    .replace(/<embed\b[^>]*>/gi, (tag) => embedPlaceholder(embedAttr(tag, 'src'), base));
+}
+
+export function sanitizeArticle(content: unknown, base: string): string {
   if (typeof content !== 'string' || !content.trim()) return '';
 
-  return sanitizeHtml(content, {
+  return sanitizeHtml(replaceEmbeds(content, base), {
     allowedTags: ARTICLE_TAGS,
     allowedAttributes: ARTICLE_ATTRS,
     allowedSchemes: ['http', 'https', 'mailto'],

@@ -5,6 +5,7 @@ import {
   fetchAccount,
   minifluxGet,
   normalizeServer,
+  sanitizeArticle,
   sanitizeSvgIcon,
 } from '../../scripts/fetch-feeds.ts';
 
@@ -226,6 +227,30 @@ test('sanitizeSvgIcon rejects active SVG content and keeps benign icons', () => 
   ]) {
     assert.equal(sanitizeSvgIcon(Buffer.from(active)), null, active);
   }
+});
+
+test('sanitizeArticle keeps footnote fragments inside the article', () => {
+  const html = sanitizeArticle(
+    '<p>Text<a href="#fn-1">[1]</a></p><ol><li id="fn-1">Note <a href="#fnref-1">back</a></li></ol>',
+    'https://example.com/post',
+  );
+
+  assert.match(html, /href="#fn-1"/);
+  assert.match(html, /id="fn-1"/);
+  assert.ok(!html.includes('https://example.com/post#fn-1'));
+});
+
+test('sanitizeArticle replaces embedded media with a visible link placeholder', () => {
+  const html = sanitizeArticle(
+    '<p>Before.</p><iframe src="https://www.youtube-nocookie.com/embed/abc"></iframe><p>After.</p>',
+    'https://example.com/post',
+  );
+
+  assert.ok(!html.includes('<iframe'));
+  assert.match(html, /href="https:\/\/www\.youtube-nocookie\.com\/embed\/abc"/);
+  assert.match(html, /www\.youtube-nocookie\.com/);
+  assert.match(html, /Before\./);
+  assert.match(html, /After\./);
 });
 
 test('minifluxGet follows a same-origin redirect', async () => {

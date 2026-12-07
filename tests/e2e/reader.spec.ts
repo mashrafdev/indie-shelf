@@ -124,6 +124,61 @@ test.describe('article reader', () => {
     await expect(page.locator('#reader-status')).toHaveText('');
   });
 
+  test('keeps footnote links inside the reader', async ({ page }) => {
+    await gotoLatest(page);
+
+    const row = firstReaderRow(page);
+    const info = await rowLinkInfo(row);
+    const filler = Array.from({ length: 30 }, (_, index) => `<p>Filler ${index}.</p>`).join('');
+    await mockArticles(page, info.blogId, {
+      [urlKey(info.href)]: [
+        '<p>Text<a href="#fn-1">[1]</a></p>',
+        filler,
+        '<ol><li id="fn-1">Footnote text <a href="#fnref-1">back</a></li></ol>',
+        '<p id="fnref-1">Reference</p>',
+      ].join(''),
+    });
+
+    const urlBefore = page.url();
+    const historyLength = await page.evaluate(() => history.length);
+    await row.locator('a.title').click();
+    await expect(page.locator('#reader')).toHaveJSProperty('open', true);
+
+    const footnoteLink = page.locator('#reader-body a', { hasText: '[1]' });
+    await expect(footnoteLink).toHaveAttribute('href', '#reader-article-fn-1');
+    expect(await footnoteLink.getAttribute('target')).toBeNull();
+
+    await footnoteLink.click();
+
+    await expect(page.locator('#reader')).toHaveJSProperty('open', true);
+    await expect(page.locator('#reader-body')).toContainText('Footnote text');
+    expect(page.url()).toBe(urlBefore);
+    expect(await page.evaluate(() => history.length)).toBe(historyLength);
+    expect(
+      await page.evaluate(() => document.querySelector('#reader-body')?.scrollTop || 0),
+    ).toBeGreaterThan(0);
+  });
+
+  test('shows a link placeholder where an embed was removed', async ({ page }) => {
+    await gotoLatest(page);
+
+    const row = firstReaderRow(page);
+    const info = await rowLinkInfo(row);
+    await mockArticles(page, info.blogId, {
+      [urlKey(info.href)]:
+        '<p>Before.</p><iframe src="https://www.youtube-nocookie.com/embed/abc"></iframe><p>After.</p>',
+    });
+
+    await row.locator('a.title').click();
+
+    await expect(page.locator('#reader-body iframe')).toHaveCount(0);
+    const placeholder = page.locator('#reader-body a', { hasText: 'www.youtube-nocookie.com' });
+    await expect(placeholder).toHaveAttribute('href', 'https://www.youtube-nocookie.com/embed/abc');
+    await expect(placeholder).toHaveAttribute('target', '_blank');
+    await expect(page.locator('#reader-body')).toContainText('Before.');
+    await expect(page.locator('#reader-body')).toContainText('After.');
+  });
+
   test('closes on Escape and on a backdrop click', async ({ page }) => {
     await gotoLatest(page);
     await openFirstReader(page);
