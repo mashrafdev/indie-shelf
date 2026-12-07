@@ -264,7 +264,7 @@
     transform: translateX(var(--drawer-shift));
   }
 
-  :root[dir='rtl'] .js-ready .sidebar[popover] {
+  :root[dir='rtl'].js-ready .sidebar[popover] {
     --drawer-shift: 100%;
   }
 

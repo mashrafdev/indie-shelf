@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures.ts';
 import type { Locator, Page } from '@playwright/test';
-import { blogUrl, gotoBlog, gotoLatest, sampleBlogWithItems } from './support.ts';
+import { blogUrl, gotoBlog, gotoLatest, latestUrl, sampleBlogWithItems } from './support.ts';
 
 const isPopoverOpen = (sidebar: Locator) =>
   sidebar.evaluate((element) => element.matches(':popover-open'));
@@ -137,6 +137,21 @@ test.describe('compact drawer', () => {
     await expect(page.locator('html')).not.toHaveClass(/\bdrawer-open\b/);
     await expect(main).toHaveJSProperty('inert', false);
     await expect(appBar).toHaveJSProperty('inert', false);
+  });
+
+  test('slides the closed drawer off the inline-end edge in both directions', async ({ page }) => {
+    const drawerShift = (): Promise<string> =>
+      page.evaluate(() =>
+        getComputedStyle(document.querySelector('#blog-sidebar') as Element)
+          .getPropertyValue('--drawer-shift')
+          .trim(),
+      );
+
+    await gotoLatest(page);
+    await expect.poll(drawerShift).toBe('-100%');
+
+    await gotoLatest(page, latestUrl('ar'));
+    await expect.poll(drawerShift).toBe('100%');
   });
 
   test('closes with the close button and returns focus', async ({ page }) => {
