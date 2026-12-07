@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type {
   Blog,
   BlogDirectoryEntry,
@@ -7,12 +8,77 @@ import type {
   SnapshotInput,
 } from './types.ts';
 import { comparePostDates } from './dates.ts';
-import { hostOf, siteKeyOf, urlKey } from './urls.ts';
+import { hostOf, siteIdentityOf, siteKeyOf, urlKey, type SiteIdentity } from './urls.ts';
 
-const slugOf = (value: string): string => {
-  const host = hostOf(value);
-  return host.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+const hashSuffix = (value: string): string =>
+  createHash('sha256').update(value).digest('hex').slice(0, 6);
+
+/**
+ * The identity a blog's ID is derived from. The site URL carries the site
+ * path; a feed URL only contributes its host, since its path is the feed's,
+ * not the site's.
+ */
+const identityOfBlog = (blog: BlogDirectoryEntry): SiteIdentity | null => {
+  const fromSite = siteIdentityOf(blog.siteUrl);
+  if (fromSite) return fromSite;
+  const fromFeed = siteIdentityOf(blog.feedUrl);
+  if (!fromFeed) return null;
+  return {
+    ...fromFeed,
+    path: '/',
+    url: `https://${fromFeed.host}/`,
+    key: `${fromFeed.host}/`,
+    pathSlug: '',
+  };
 };
+
+/**
+ * Blog IDs (issue #21): a host with one blog keeps the host slug whatever
+ * its path, so existing single-blog hosts never change ID. On a multi-blog
+ * host the root-path blog keeps the host slug and non-root blogs get
+ * host slug + '-' + path slug. When distinct sites still slugify to the
+ * same ID (or a path slugifies to nothing), every colliding blog gets a
+ * '-' + SHA-256 prefix of its normalized site URL — deterministic and
+ * independent of snapshot order, unlike the old numeric suffixes.
+ */
+function deriveBlogIds(source: BlogDirectoryEntry[]): string[] {
+  const identities = source.map(identityOfBlog);
+
+  const hostCounts = new Map<string, number>();
+  for (const identity of identities) {
+    if (identity?.hostSlug) hostCounts.set(identity.host, (hostCounts.get(identity.host) || 0) + 1);
+  }
+
+  const ids = identities.map((identity, index): string => {
+    if (!identity?.hostSlug) return `blog-${index + 1}`;
+    if ((hostCounts.get(identity.host) || 0) < 2 || identity.path === '/') {
+      return identity.hostSlug;
+    }
+    return identity.pathSlug
+      ? `${identity.hostSlug}-${identity.pathSlug}`
+      : `${identity.hostSlug}-${hashSuffix(identity.url)}`;
+  });
+
+  // Resolve slug collisions. Identical normalized URLs (the same site listed
+  // twice) hash alike, so later rounds mix in the feed URL to stay distinct.
+  for (let round = 0; round < 4; round++) {
+    const counts = new Map<string, number>();
+    for (const id of ids) counts.set(id, (counts.get(id) || 0) + 1);
+    if (![...counts.values()].some((count) => count > 1)) break;
+
+    for (let index = 0; index < ids.length; index++) {
+      if ((counts.get(ids[index]) || 0) < 2) continue;
+      const identity = identities[index];
+      const seed =
+        round === 0
+          ? identity?.url || source[index]?.siteUrl || ids[index]
+          : `${identity?.url || ''}|${source[index]?.feedUrl || ''}|${round}|${index}`;
+      ids[index] = `${ids[index]}-${hashSuffix(seed)}`;
+    }
+  }
+
+  return ids;
+}
 
 const dateOf = (value: unknown): string =>
   typeof value === 'string' ? value.trim().slice(0, 10) : '';
@@ -61,9 +127,12 @@ export function getBlogEntries(data: SnapshotInput | null | undefined): Blog[] {
         }));
 
   const postsBySite = new Map<string, FeedSnapshot>();
+  const postsByIdentity = new Map<string, FeedSnapshot>();
   for (const post of posts) {
     const key = siteKeyOf(post.siteUrl || post.feedUrl);
     if (key && !postsBySite.has(key)) postsBySite.set(key, post);
+    const identityKey = siteIdentityOf(post.siteUrl)?.key;
+    if (identityKey && !postsByIdentity.has(identityKey)) postsByIdentity.set(identityKey, post);
   }
 
   const now = new Date();
@@ -74,19 +143,18 @@ export function getBlogEntries(data: SnapshotInput | null | undefined): Blog[] {
     titleCounts.set(key, (titleCounts.get(key) || 0) + 1);
   }
 
-  const usedIds = new Map<string, number>();
+  const blogIds = deriveBlogIds(source);
   const entries = source.map((blog, index): Blog => {
-    const base = slugOf(blog.siteUrl || blog.feedUrl) || `blog-${index + 1}`;
-    const count = (usedIds.get(base) || 0) + 1;
-    usedIds.set(base, count);
-
     const title = (blog.title || '').trim();
     const host = hostOf(blog.siteUrl || blog.feedUrl);
     const titleKey = title.toLowerCase();
-    const post = postsBySite.get(siteKeyOf(blog.siteUrl || blog.feedUrl));
+    const identityKey = identityOfBlog(blog)?.key;
+    const post =
+      (identityKey ? postsByIdentity.get(identityKey) : undefined) ||
+      postsBySite.get(siteKeyOf(blog.siteUrl || blog.feedUrl));
 
     return {
-      id: count === 1 ? base : `${base}-${count}`,
+      id: blogIds[index],
       title: title || host || 'Untitled blog',
       siteUrl: blog.siteUrl || '',
       feedUrl: blog.feedUrl || '',
@@ -152,8 +220,11 @@ export function createBlogIndex(blogs: Blog[]): BlogIndex {
     (Array.isArray(blogs) ? blogs : []).map((blog): [string, Blog] => [blog.id, blog]),
   );
   const idByKey = new Map<string, string>();
+  const idByIdentity = new Map<string, string>();
 
   for (const blog of byId.values()) {
+    const identityKey = siteIdentityOf(blog.siteUrl)?.key;
+    if (identityKey && !idByIdentity.has(identityKey)) idByIdentity.set(identityKey, blog.id);
     for (const value of [blog.siteUrl, blog.feedUrl]) {
       const key = siteKeyOf(value);
       if (key && !idByKey.has(key)) idByKey.set(key, blog.id);
@@ -164,7 +235,13 @@ export function createBlogIndex(blogs: Blog[]): BlogIndex {
     byId,
     idForPost(post) {
       if (!post) return '';
-      return idByKey.get(siteKeyOf(post.siteUrl)) || idByKey.get(siteKeyOf(post.feedUrl)) || '';
+      const identityKey = siteIdentityOf(post.siteUrl)?.key;
+      return (
+        (identityKey ? idByIdentity.get(identityKey) : undefined) ||
+        idByKey.get(siteKeyOf(post.siteUrl)) ||
+        idByKey.get(siteKeyOf(post.feedUrl)) ||
+        ''
+      );
     },
   };
 }

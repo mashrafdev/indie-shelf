@@ -9,9 +9,11 @@
  * its own token. Tokens are only used at build time and never shipped to the
  * browser or printed in logs.
  *
- * Feeds that share a site hostname are merged into one blog. Alternate
- * RSS/Atom/JSON feeds and comment feeds therefore do not create duplicate
- * rows, and entries are deduplicated by URL.
+ * Feeds that share a site identity (host + normalized site path, #21) are
+ * merged into one blog. Alternate RSS/Atom/JSON feeds and comment feeds
+ * therefore do not create duplicate rows, and entries are deduplicated by
+ * URL, while distinct blogs hosted under different paths of one host stay
+ * separate.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -21,6 +23,7 @@ import { parseAccountConfig } from '../src/lib/accounts.ts';
 import type { AccountConfig } from '../src/lib/accounts.ts';
 import { getBlogEntries } from '../src/lib/blogs.ts';
 import { comparePostDates } from '../src/lib/dates.ts';
+import { siteIdentityOf } from '../src/lib/urls.ts';
 import type { BlogDirectoryEntry, FeedSnapshot } from '../src/lib/types.ts';
 import {
   acquireFetchOutputLock,
@@ -66,6 +69,9 @@ interface FeedStats {
 }
 
 interface FeedGroup {
+  /** Site identity key: host + normalized site path (#21). */
+  key: string;
+  /** Site host, for title and URL fallbacks. */
   site: string;
   feeds: MinifluxFeed[];
   stats: Map<number, FeedStats>;
@@ -73,6 +79,7 @@ interface FeedGroup {
 }
 
 interface FetchTask {
+  key: string;
   site: string;
   feed: MinifluxFeed;
 }
@@ -1007,67 +1014,77 @@ export async function fetchAccount(config: AccountConfig, serverUrl: string): Pr
   }
   console.log(`account ${config.id}: feeds ${feeds.length}`);
 
-  const sites = new Map<string, MinifluxFeed[]>();
+  // Group feeds by site identity (host + normalized site path, #21). A feed
+  // without a usable site_url falls back to its feed host alone, matching
+  // the host-only grouping such feeds always had.
+  const sites = new Map<string, { site: string; feeds: MinifluxFeed[] }>();
   for (const feed of feeds) {
-    const site = hostOf(feed.site_url) || hostOf(feed.feed_url);
+    const identity = siteIdentityOf(feed.site_url);
+    const site = identity?.host || hostOf(feed.feed_url);
     if (!site) {
       malformedFeeds += 1;
       console.log(`MALFORMED FEED: ${config.id} feed ${feed.id} | missing site_url and feed_url`);
       continue;
     }
-    let siteFeeds = sites.get(site);
-    if (!siteFeeds) {
-      siteFeeds = [];
-      sites.set(site, siteFeeds);
+    const key = identity?.key || `${site}/`;
+    let entry = sites.get(key);
+    if (!entry) {
+      entry = { site, feeds: [] };
+      sites.set(key, entry);
     }
-    siteFeeds.push(feed);
+    entry.feeds.push(feed);
   }
 
   const tasks: FetchTask[] = [];
-  for (const [site, siteFeeds] of sites) {
+  for (const [key, { site, feeds: siteFeeds }] of sites) {
     const primaryFeeds = siteFeeds.filter((feed) => !isCommentsFeed(feed));
     const feedsToFetch = primaryFeeds.length ? primaryFeeds : siteFeeds;
-    for (const feed of feedsToFetch) tasks.push({ site, feed });
+    for (const feed of feedsToFetch) tasks.push({ key, site, feed });
   }
 
   console.log(`account ${config.id}: sites ${sites.size}  feed requests ${tasks.length}`);
 
-  const results = await pool(tasks, CONCURRENCY, async ({ site, feed }): Promise<FetchResult> => {
-    try {
-      const { entries, malformed } = await fetchFeedEntries(serverUrl, config.token, feed);
-      if (malformed) {
+  const results = await pool(
+    tasks,
+    CONCURRENCY,
+    async ({ key, site, feed }): Promise<FetchResult> => {
+      try {
+        const { entries, malformed } = await fetchFeedEntries(serverUrl, config.token, feed);
+        if (malformed) {
+          console.log(
+            'MALFORMED FEED:',
+            config.id,
+            String(feed.title || feed.feed_url || feed.id).slice(0, 50),
+            '| entries payload is not an entries array',
+          );
+          return { key, site, feed, entries: [], ok: false, malformed: true };
+        }
+        return { key, site, feed, entries, ok: true };
+      } catch (error) {
         console.log(
-          'MALFORMED FEED:',
+          'FAIL:',
           config.id,
           String(feed.title || feed.feed_url || feed.id).slice(0, 50),
-          '| entries payload is not an entries array',
+          '|',
+          redactToken(describeError(error), config.token),
         );
-        return { site, feed, entries: [], ok: false, malformed: true };
+        return { key, site, feed, entries: [], ok: false };
       }
-      return { site, feed, entries, ok: true };
-    } catch (error) {
-      console.log(
-        'FAIL:',
-        config.id,
-        String(feed.title || feed.feed_url || feed.id).slice(0, 50),
-        '|',
-        redactToken(describeError(error), config.token),
-      );
-      return { site, feed, entries: [], ok: false };
-    }
-  });
+    },
+  );
 
   const groups = new Map<string, FeedGroup>();
   for (const result of results) {
-    let group = groups.get(result.site);
+    let group = groups.get(result.key);
     if (!group) {
       group = {
+        key: result.key,
         site: result.site,
         feeds: [],
         stats: new Map<number, FeedStats>(),
         entries: new Map<string, NormalizedEntry>(),
       };
-      groups.set(result.site, group);
+      groups.set(result.key, group);
     }
     group.feeds.push(result.feed);
     group.stats.set(result.feed.id, {
@@ -1147,7 +1164,12 @@ export async function fetchAccount(config: AccountConfig, serverUrl: string): Pr
   // the data-blog-id attributes on each row always agree.
   const blogEntries = getBlogEntries({ blogs, posts });
   const blogIdByKey = new Map<string, string>();
+  const blogIdByIdentity = new Map<string, string>();
   for (const blog of blogEntries) {
+    const identityKey = siteIdentityOf(blog.siteUrl)?.key;
+    if (identityKey && !blogIdByIdentity.has(identityKey)) {
+      blogIdByIdentity.set(identityKey, blog.id);
+    }
     for (const key of [siteKeyOf(blog.siteUrl), siteKeyOf(blog.feedUrl)]) {
       if (key && !blogIdByKey.has(key)) blogIdByKey.set(key, blog.id);
     }
@@ -1158,8 +1180,11 @@ export async function fetchAccount(config: AccountConfig, serverUrl: string): Pr
   let articleBytes = 0;
 
   for (const record of records) {
+    const identityKey = siteIdentityOf(record.siteUrl)?.key;
     const id =
-      blogIdByKey.get(siteKeyOf(record.siteUrl)) || blogIdByKey.get(siteKeyOf(record.feedUrl));
+      (identityKey ? blogIdByIdentity.get(identityKey) : undefined) ||
+      blogIdByKey.get(siteKeyOf(record.siteUrl)) ||
+      blogIdByKey.get(siteKeyOf(record.feedUrl));
     if (!id) continue;
 
     const items: Record<string, string> = {};

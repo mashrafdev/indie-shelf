@@ -269,3 +269,109 @@ test('minifluxGet follows a same-origin redirect', async () => {
     },
   );
 });
+
+test('fetchAccount keeps same-host blogs at different site paths separate (#21)', async () => {
+  const entriesByFeed: Record<number, unknown[]> = {
+    1: [
+      {
+        url: 'https://example.com/alice/post-1',
+        title: 'Alice one',
+        content: '<p>Alice body</p>',
+        published_at: '2026-12-02T00:00:00.000Z',
+      },
+    ],
+    2: [
+      {
+        url: 'https://example.com/alice/post-1',
+        title: 'Alice one',
+        content: '<p>Alice body</p>',
+        published_at: '2026-12-02T00:00:00.000Z',
+      },
+      {
+        url: 'https://example.com/alice/post-2',
+        title: 'Alice two',
+        content: '<p>Alice second body</p>',
+        published_at: '2026-12-01T00:00:00.000Z',
+      },
+    ],
+    3: [
+      {
+        url: 'https://example.com/bob/post-1',
+        title: 'Bob one',
+        content: '<p>Bob body</p>',
+        published_at: '2026-12-03T00:00:00.000Z',
+      },
+    ],
+  };
+
+  await withServer(
+    (request, response) => {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      if (request.url === '/v1/feeds') {
+        response.end(
+          JSON.stringify([
+            {
+              id: 1,
+              title: 'Alice',
+              site_url: 'https://example.com/alice',
+              feed_url: 'https://example.com/alice/feed.xml',
+            },
+            {
+              id: 2,
+              title: 'Alice',
+              site_url: 'https://example.com/alice/',
+              feed_url: 'https://example.com/alice/atom.xml',
+            },
+            {
+              id: 3,
+              title: 'Bob',
+              site_url: 'https://example.com/bob',
+              feed_url: 'https://example.com/bob/feed.xml',
+            },
+          ]),
+        );
+        return;
+      }
+      const match = (request.url || '').match(/^\/v1\/feeds\/(\d+)\/entries/);
+      const entries = match ? entriesByFeed[Number(match[1])] || [] : [];
+      response.end(JSON.stringify({ total: entries.length, entries }));
+    },
+    async (origin) => {
+      const run = await fetchAccount({ id: 'personal', name: 'Personal', token: 'token' }, origin);
+
+      // Two blogs: Alice's two feeds merge (same site path), Bob stays separate.
+      // The snapshot keeps the primary feed's site_url verbatim, so compare
+      // trailing-slash-insensitively.
+      assert.equal(run.stats.sites, 2);
+      assert.deepEqual(run.blogs.map((blog) => blog.siteUrl.replace(/\/+$/, '')).sort(), [
+        'https://example.com/alice',
+        'https://example.com/bob',
+      ]);
+
+      const alicePost = run.posts.find(
+        (post) => post.siteUrl.replace(/\/+$/, '') === 'https://example.com/alice',
+      );
+      const bobPost = run.posts.find(
+        (post) => post.siteUrl.replace(/\/+$/, '') === 'https://example.com/bob',
+      );
+      assert.deepEqual(alicePost?.items.map((item) => item.title).sort(), [
+        'Alice one',
+        'Alice two',
+      ]);
+      assert.deepEqual(
+        bobPost?.items.map((item) => item.title),
+        ['Bob one'],
+      );
+
+      // Article files land under the split blog IDs with only their own HTML.
+      const articlesById = new Map(run.articles.map((article) => [article.blogId, article.items]));
+      assert.deepEqual(Object.keys(articlesById.get('example-com-alice') || {}).sort(), [
+        'https://example.com/alice/post-1',
+        'https://example.com/alice/post-2',
+      ]);
+      assert.deepEqual(Object.keys(articlesById.get('example-com-bob') || {}), [
+        'https://example.com/bob/post-1',
+      ]);
+    },
+  );
+});
