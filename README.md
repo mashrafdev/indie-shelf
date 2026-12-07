@@ -46,9 +46,9 @@ MINIFLUX_SERVER=https://rss.example.com
 MINIFLUX_ACCOUNTS='[{"id":"personal","name":"Personal","token":"your-token"}]'
 ```
 
-Each entry needs a lowercase slug `id` (it becomes `/a/<id>/`), a display `name`, and that account's `token`. The first entry is the default account that owns `/`.
+Each entry needs an `id` and that account's `token`; `name` is optional and defaults to the id. IDs become `/a/<id>/` and must be unique lowercase slugs: 1–32 characters matching `^[a-z0-9]+(?:-[a-z0-9]+)*$` (lowercase letters and digits joined by single hyphens — no underscores, no leading/trailing/double hyphens; duplicate ids are rejected). The first entry is always the default account that owns `/` — reorder the array to change it. There is no env-level `defaultId` setting; `defaultId` is recorded only in the generated snapshot.
 
-For a single account, `MINIFLUX_TOKEN` still works as the fallback, with optional `MINIFLUX_ACCOUNT_NAME` for its display name (it defaults to "Indie Shelf"):
+For a single account, `MINIFLUX_TOKEN` still works as the fallback: its account id is `default`, served at `/a/default/`, with optional `MINIFLUX_ACCOUNT_NAME` for its display name (it defaults to "Indie Shelf"):
 
 ```sh
 MINIFLUX_TOKEN=your-miniflux-api-token
@@ -112,7 +112,7 @@ See `AGENTS.md` for the full deployment and architecture notes.
 ## Documentation
 
 - `AGENTS.md` is the source of truth for architecture, behavior, conventions, and verification.
-- `.opencode/skills/phased-work/` is the local workflow for long migrations and features; it scaffolds the gitignored `PRD.md` and `audit/` and removes them at retirement.
+- Long migrations and features use a maintainer-local `phased-work` agent skill (not part of this repository — a fresh clone does not contain it). It scaffolds the gitignored `PRD.md` and `audit/` workspace and removes them at retirement; `tests/README.md` summarizes the PRD/`@red` lifecycle so contributors can follow it without the skill.
 - `tests/README.md` describes the unit and end-to-end suites.
 
 ## License

@@ -20,7 +20,8 @@
   sandbox/media attributes, and placeholder fallback in both sanitizers.
 - Security headers: CSP hash collection and assembly, `frame-src` derivation from the embed
   allowlist, the SVG-icon sandbox rule, and the static header contract.
-- i18n helpers: locale detection and direction, message interpolation, CLDR plurals, number and date formatting, and path localization.
+- i18n helpers: locale detection and direction, message interpolation, CLDR plurals, number and date formatting, path localization, and localized page descriptions.
+- Page models: account page models include the account name, blog-page metadata includes the blog and the account, and account home/blog paths cover every account in both locales.
 - Design-token contrast: text tokens at WCAG AA 4.5:1 on every background and the search-input
   border at 3:1, computed from the `light-dark()` values in `tokens.css` for both themes.
 
@@ -46,8 +47,9 @@
 - Theme: system preference, persistence, pre-paint bootstrap, `pageshow`, `storage` events, survival
   across a `ClientRouter` navigation, and the stored theme during `astro:after-swap`.
 - Article reader on the home and blog pages: stored-article loading, sanitization (including
-  sandboxed allowlisted embeds and placeholder links for the rest), URL-hash lookup,
-  fallback states, close paths, modifier clicks, history behavior, and image cleanup.
+  sandboxed allowlisted embeds and placeholder links for the rest), hash-free article lookup
+  (the URL fragment is stripped before lookup), fallback states, close paths, modifier clicks,
+  history behavior, and image cleanup.
 - No-JavaScript fallback on wide and compact screens: the static sidebar and working links, the
   hidden compact toggle, and the note that explains the unavailable search and reader. Basic
   accessibility hooks on both pages.
@@ -88,9 +90,15 @@ The migration's phase-1 cases keep their `@red` tag as a frozen record. They all
 unless a current PRD row owns it. Untagged cases are characterization tests and must pass at every
 phase boundary.
 
-Long migrations and large features use the local `phased-work` skill. It scaffolds a gitignored
-`PRD.md` and `audit/` workspace, runs one sub-phase per session, and retires them after the final
-gate. See `.opencode/skills/phased-work/SKILL.md`.
+Long migrations and large features use a maintainer-local `phased-work` agent skill. The skill
+itself is not in this repository (a fresh clone has no `.opencode/` directory); what contributors
+need is the lifecycle it drives, summarized here: the effort is scoped in a gitignored `PRD.md`
+with an `audit/` workspace for evidence; work proceeds one sub-phase per session; behavior changes
+are test-first — add the test tagged `@red`, confirm it fails for the expected reason, implement,
+and keep the same test passing unedited; a `@red` tag may only be added while a current PRD row
+owns it, and the tag stays as a frozen regression record after the phase lands; after the final
+gate (full suite green), `PRD.md` and `audit/` are retired. A missing `PRD.md`/`audit/` workspace
+simply means no phased effort is active.
 
 The Playwright config builds with `pnpm run build:cached`, starts the preview server on port `4399`,
 and reuses an existing server outside CI. Set `E2E_PORT` to use another port.

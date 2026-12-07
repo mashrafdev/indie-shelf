@@ -177,5 +177,7 @@ pnpm run format:check     # prettier --check .
   and denies inline handlers and style attributes. Static security headers live in `public/_headers`.
 - `pnpm run dev` and `build:cached` leave an existing fetched snapshot alone; only `seed` or the
   test pre-hooks overwrite it.
-- `PRD.md` and `audit/` exist only during a phased effort (local `phased-work` skill). They are
-  gitignored and removed at retirement; a missing workspace is normal.
+- `PRD.md` and `audit/` exist only during a phased effort, driven by a maintainer-local
+  `phased-work` skill that is not in this repository (a fresh clone has no `.opencode/`). They are
+  gitignored and removed at retirement; a missing workspace is normal. `tests/README.md` summarizes
+  the PRD/`@red` lifecycle for contributors without the skill.

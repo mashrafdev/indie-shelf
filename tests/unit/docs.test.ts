@@ -116,3 +116,50 @@ test('CI gates deploys on unit and e2e suites (#82)', () => {
   const deployAt = deployWorkflow.indexOf('wrangler deploy');
   assert.ok(verifyAt >= 0 && deployAt > verifyAt, 'tests must run before deploy');
 });
+
+test('dependency updates and security reporting are automated/documented (#77)', () => {
+  const dependabot = read('.github/dependabot.yml');
+  assert.match(dependabot, /package-ecosystem:\s*npm/);
+  assert.match(dependabot, /package-ecosystem:\s*github-actions/);
+  assert.match(dependabot, /interval:\s*weekly/);
+
+  const security = read('SECURITY.md');
+  assert.match(security, /security\/advisories\/new/);
+  assert.match(security, /private vulnerability\s+reporting/i);
+  assert.ok(!/@/.test(security.replace(/@mashrafdev/g, '')), 'no personal email in SECURITY.md');
+
+  const codeowners = read('.github/CODEOWNERS');
+  assert.match(codeowners, /\.github\/workflows\/\s+@mashrafdev/);
+  assert.match(codeowners, /package\.json\s+@mashrafdev/);
+});
+
+test('account configuration docs state the enforced contract (#80)', () => {
+  const envExample = read('.env.example');
+  const docs = `${readme}\n${envExample}`;
+  assert.match(docs, /first entry is (always )?the default/i);
+  assert.match(docs, /no env-level `defaultId`|there is no `defaultId`/i);
+  assert.match(docs, /1–32|1-32/);
+  assert.match(docs, /\^\[a-z0-9\]\+/);
+  assert.match(docs, /unique|duplicate/i);
+  assert.match(docs, /\/a\/default\//);
+  assert.match(docs, /name.*optional|optional.*name/i);
+});
+
+test('phased-work references are honest about the maintainer-local skill (#83)', () => {
+  const testsReadme = read('tests/README.md');
+  assert.ok(
+    !testsReadme.includes('See `.opencode/skills/phased-work/SKILL.md`'),
+    'tests/README must not link a skill file absent from a fresh clone',
+  );
+  assert.match(testsReadme, /maintainer-local/);
+  assert.match(readme, /maintainer-local/);
+});
+
+test('tests/README coverage matches the suite (#84)', () => {
+  const testsReadme = read('tests/README.md');
+  assert.match(testsReadme, /hash-free article lookup/);
+  assert.ok(!testsReadme.includes('URL-hash lookup'));
+  assert.match(testsReadme, /page models/i);
+  assert.match(testsReadme, /page descriptions/i);
+  assert.match(testsReadme, /^- Accessibility:/m);
+});
