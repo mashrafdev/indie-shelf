@@ -406,3 +406,19 @@ test('account JSON errors hint at common syntax mistakes (#13)', () => {
     },
   );
 });
+
+test('account switch targets keep a shared blog, else fall back home (#18)', async () => {
+  const { accountSwitchPath } = await import('../../src/lib/accounts.ts');
+  const blogIdsByAccount = {
+    personal: ['notes01-example', 'shared-example'],
+    work: ['shared-example', 'work-notes-example'],
+  };
+
+  assert.equal(
+    accountSwitchPath('work', 'shared-example', blogIdsByAccount),
+    '/a/work/blog/shared-example/',
+  );
+  assert.equal(accountSwitchPath('work', 'notes01-example', blogIdsByAccount), '/a/work/');
+  assert.equal(accountSwitchPath('work', null, blogIdsByAccount), '/a/work/');
+  assert.equal(accountSwitchPath('work', 'shared-example', undefined), '/a/work/');
+});

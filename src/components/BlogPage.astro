@@ -16,12 +16,13 @@ interface Props {
   locale: Locale;
   account: AccountSummary;
   accounts: AccountSummary[];
+  blogIdsByAccount?: Record<string, string[]>;
   data: Snapshot;
   blog: Blog;
   rows: BlogRow[];
 }
 
-const { locale, blog, rows, account, accounts, data } = Astro.props;
+const { locale, blog, rows, account, accounts, blogIdsByAccount, data } = Astro.props;
 const blogs = getBlogEntries(data);
 const generatedLabel = formatGeneratedDate(data.generatedAt, locale);
 const path = accountPath(account.id, `/blog/${encodeURIComponent(blog.id)}/`);
@@ -39,6 +40,8 @@ const { title, description } = buildBlogPageMeta(blog, rows.length, locale, acco
     path={path}
     account={account}
     accounts={accounts}
+    blogId={blog.id}
+    blogIdsByAccount={blogIdsByAccount}
   />
 
   <div class="page">

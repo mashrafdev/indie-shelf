@@ -163,3 +163,19 @@ export function accountSummaries(snapshot: {
 }): { id: string; name: string }[] {
   return snapshot.accounts.map(({ id, name }) => ({ id, name }));
 }
+
+/**
+ * Where the account switcher points for one target account (issue #18):
+ * the same blog in the target account when that blog id exists there,
+ * otherwise the target account's home.
+ */
+export function accountSwitchPath(
+  targetId: string,
+  blogId: string | null | undefined,
+  blogIdsByAccount: Readonly<Record<string, readonly string[]>> | undefined,
+): string {
+  if (blogId && blogIdsByAccount?.[targetId]?.includes(blogId)) {
+    return accountBlogPath(targetId, blogId);
+  }
+  return accountPath(targetId);
+}

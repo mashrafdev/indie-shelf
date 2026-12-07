@@ -163,6 +163,10 @@ export interface AppBarProps {
   path: string;
   account: AccountSummary;
   accounts: AccountSummary[];
+  /** Current blog id on blog pages, so the switcher can keep shared-blog context (#18). */
+  blogId?: string | null;
+  /** Blog ids per account id, for shared-blog switch targets (#18). */
+  blogIdsByAccount?: Readonly<Record<string, readonly string[]>>;
 }
 
 export interface BlogSidebarProps {
