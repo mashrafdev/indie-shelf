@@ -706,7 +706,6 @@ function urlKey(value: string): string {
   if (!url) return value;
   try {
     const parsed = new URL(url);
-    parsed.hash = '';
     return parsed.href;
   } catch {
     return url;

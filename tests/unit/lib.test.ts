@@ -189,6 +189,40 @@ test('blogItemsFromData returns one item list per blog and merges duplicate feed
   ]);
 });
 
+test('blogItemsFromData keeps posts whose URLs differ only by fragment', async () => {
+  const { blogItemsFromData } = await import('../../src/lib/blogs.ts');
+  const entry = (title: string, link: string): FeedItem => ({
+    title,
+    link,
+    date: '2026-12-01T00:00:00.000Z',
+    desc: '',
+    image: null,
+  });
+
+  const itemsByBlog = blogItemsFromData({
+    blogs: [
+      {
+        title: 'Example',
+        siteUrl: 'https://example.com/',
+        feedUrl: 'https://example.com/rss.xml',
+        icon: '',
+      },
+    ],
+    posts: [
+      makeFeedPost('https://example.com/rss.xml', [
+        entry('One', 'https://example.com/notes#one'),
+        entry('Two', 'https://example.com/notes#two'),
+        entry('One duplicate', 'https://example.com/notes#one'),
+      ]),
+    ],
+  });
+
+  assert.deepEqual(
+    itemsByBlog.get('example-com')?.map((item) => item.title),
+    ['One', 'Two'],
+  );
+});
+
 test('prepareBlogItems returns an empty array for a blog with no items', async () => {
   const { prepareBlogItems } = await import('../../src/lib/posts.ts');
   assert.equal(typeof prepareBlogItems, 'function', 'prepareBlogItems export is missing');

@@ -28,7 +28,6 @@ export function urlKey(value: unknown, base = ''): string {
   if (typeof value !== 'string' || !value.trim()) return '';
   try {
     const url = new URL(value, base || undefined);
-    url.hash = '';
     return url.href;
   } catch {
     return value;
