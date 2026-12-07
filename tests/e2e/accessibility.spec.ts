@@ -16,6 +16,29 @@ test.describe('accessibility smoke checks', () => {
     await expect(page.locator('#latest-view')).toHaveAttribute('aria-labelledby', 'latest-heading');
   });
 
+  test('the skip link landing clears the sticky app bar (#53)', async ({ page }) => {
+    await gotoLatest(page);
+
+    await page.keyboard.press('Tab');
+    await expect(page.locator('a.skip-link')).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#main-content');
+
+    // Fragment scrolling aligns the target with the viewport top; without
+    // scroll-padding the sticky app bar covers the landing spot.
+    await expect
+      .poll(async () => {
+        const [barBox, mainBox] = await Promise.all([
+          page.locator('.app-bar').boundingBox(),
+          page.locator('#main-content').boundingBox(),
+        ]);
+        if (!barBox || !mainBox) return Number.NEGATIVE_INFINITY;
+        return mainBox.y - (barBox.y + barBox.height);
+      })
+      .toBeGreaterThanOrEqual(-1);
+  });
+
   test('gives post rows a heading and a reachable source link', async ({ page }) => {
     await gotoLatest(page);
 
