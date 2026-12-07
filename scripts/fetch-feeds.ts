@@ -1017,7 +1017,7 @@ export async function fetchAccount(config: AccountConfig, serverUrl: string): Pr
       originOf(primary.site_url) ||
       `https://${group.site}`;
     const title = stripMarkup(primary.title) || group.site;
-    const feedUrl = primary.feed_url || '';
+    const feedUrl = httpUrl(primary.feed_url) || '';
 
     return { siteUrl, feedUrl, title, items, feed: primary };
   });

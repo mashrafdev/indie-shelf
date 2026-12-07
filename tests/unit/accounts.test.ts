@@ -268,6 +268,72 @@ test('requireValidAccounts fails loudly when no account survives validation', ()
   assert.equal(invalidDefault.defaultId, 'work');
 });
 
+test('snapshot guard neutralizes unsafe URL schemes but keeps valid URLs and local icons', () => {
+  const snapshot = readAccounts({
+    defaultId: 'personal',
+    accounts: [
+      {
+        id: 'personal',
+        name: 'Personal',
+        blogs: [
+          {
+            title: 'Bad',
+            siteUrl: 'javascript:alert(1)',
+            feedUrl: 'javascript:alert(2)',
+            icon: 'javascript:alert(3)',
+          },
+          {
+            title: 'Good',
+            siteUrl: 'https://example.com/',
+            feedUrl: 'https://example.com/feed.xml',
+            icon: '/icons/feed-1.png',
+          },
+        ],
+        posts: [
+          {
+            site: 'Bad',
+            siteUrl: 'javascript:alert(1)',
+            feedUrl: 'data:text/html;base64,x',
+            title: 'Post',
+            link: 'javascript:alert(4)',
+            date: null,
+            desc: '',
+            image: 'javascript:alert(5)',
+            items: [
+              {
+                title: 'Item',
+                link: 'vbscript:msgbox(1)',
+                date: null,
+                desc: '',
+                image: 'https://example.com/image.png',
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+
+  assert.deepEqual(snapshot.accounts[0]?.blogs[0], {
+    title: 'Bad',
+    siteUrl: '',
+    feedUrl: '',
+    icon: '',
+  });
+  assert.deepEqual(snapshot.accounts[0]?.blogs[1], {
+    title: 'Good',
+    siteUrl: 'https://example.com/',
+    feedUrl: 'https://example.com/feed.xml',
+    icon: '/icons/feed-1.png',
+  });
+  assert.equal(snapshot.accounts[0]?.posts[0]?.siteUrl, '');
+  assert.equal(snapshot.accounts[0]?.posts[0]?.feedUrl, '');
+  assert.equal(snapshot.accounts[0]?.posts[0]?.link, '');
+  assert.equal(snapshot.accounts[0]?.posts[0]?.image, null);
+  assert.equal(snapshot.accounts[0]?.posts[0]?.items[0]?.link, '');
+  assert.equal(snapshot.accounts[0]?.posts[0]?.items[0]?.image, 'https://example.com/image.png');
+});
+
 test('seeded demo snapshot has a valid default and content', () => {
   const accounts = readAccounts(
     JSON.parse(readFileSync(new URL('../../src/data/accounts.json', import.meta.url), 'utf8')),

@@ -7,6 +7,7 @@ import type {
   Snapshot,
 } from './types.ts';
 import { isAccountId } from './accounts.ts';
+import { safeHttpUrl } from './urls.ts';
 
 /**
  * Narrowing guards for the untrusted edges of the build: the generated JSON
@@ -31,13 +32,37 @@ function compact<T>(values: Array<T | null>): T[] {
   return values.filter((value): value is T => value !== null);
 }
 
+function httpUrlOrEmpty(value: unknown): string {
+  return safeHttpUrl(value);
+}
+
+function imageUrlOrNull(value: unknown): string | null {
+  const http = safeHttpUrl(value);
+  if (http) return http;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (trimmed.startsWith('/') && !trimmed.startsWith('//') && !/[\s\\]/.test(trimmed)) {
+      return trimmed;
+    }
+  }
+  return null;
+}
+
+function iconUrlOrEmpty(value: unknown): string {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (/^\/icons\/[A-Za-z0-9._-]+$/.test(trimmed)) return trimmed;
+  }
+  return safeHttpUrl(value);
+}
+
 function readBlog(value: unknown): BlogDirectoryEntry | null {
   if (!isRecord(value)) return null;
   return {
     title: stringOr(value.title),
-    siteUrl: stringOr(value.siteUrl),
-    feedUrl: stringOr(value.feedUrl),
-    icon: stringOr(value.icon),
+    siteUrl: httpUrlOrEmpty(value.siteUrl),
+    feedUrl: httpUrlOrEmpty(value.feedUrl),
+    icon: iconUrlOrEmpty(value.icon),
   };
 }
 
@@ -45,10 +70,10 @@ function readItem(value: unknown): FeedItem | null {
   if (!isRecord(value)) return null;
   return {
     title: stringOr(value.title),
-    link: stringOr(value.link),
+    link: httpUrlOrEmpty(value.link),
     date: nullableString(value.date),
     desc: stringOr(value.desc),
-    image: nullableString(value.image),
+    image: imageUrlOrNull(value.image),
   };
 }
 
@@ -57,13 +82,13 @@ function readFeed(value: unknown): FeedSnapshot | null {
   const items = Array.isArray(value.items) ? compact(value.items.map(readItem)) : [];
   return {
     site: stringOr(value.site),
-    siteUrl: stringOr(value.siteUrl),
-    feedUrl: stringOr(value.feedUrl),
+    siteUrl: httpUrlOrEmpty(value.siteUrl),
+    feedUrl: httpUrlOrEmpty(value.feedUrl),
     title: stringOr(value.title),
-    link: stringOr(value.link),
+    link: httpUrlOrEmpty(value.link),
     date: nullableString(value.date),
     desc: stringOr(value.desc),
-    image: nullableString(value.image),
+    image: imageUrlOrNull(value.image),
     items,
   };
 }
