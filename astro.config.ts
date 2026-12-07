@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig, fontProviders } from 'astro/config';
+import { requireValidAccounts } from './src/lib/boundaries.ts';
 
-const accounts = JSON.parse(
-  readFileSync(new URL('./src/data/accounts.json', import.meta.url), 'utf8'),
-) as { defaultId: string };
+const accounts = requireValidAccounts(
+  JSON.parse(readFileSync(new URL('./src/data/accounts.json', import.meta.url), 'utf8')),
+);
 const defaultAccount = encodeURIComponent(accounts.defaultId);
 
 export default defineConfig({

@@ -11,7 +11,7 @@ import {
   isAccountId,
   parseAccountConfig,
 } from '../../src/lib/accounts.ts';
-import { readAccounts } from '../../src/lib/boundaries.ts';
+import { readAccounts, requireValidAccounts } from '../../src/lib/boundaries.ts';
 
 const accountEnv = (accounts: unknown): Record<string, string> => ({
   MINIFLUX_ACCOUNTS: JSON.stringify(accounts),
@@ -237,6 +237,35 @@ test('narrows the combined accounts snapshot', () => {
     defaultId: '',
     accounts: [],
   });
+});
+
+test('requireValidAccounts fails loudly when no account survives validation', () => {
+  assert.throws(() => requireValidAccounts([]), /no valid accounts/i);
+  assert.throws(() => requireValidAccounts({}), /no valid accounts/i);
+  assert.throws(
+    () => requireValidAccounts({ defaultId: 'personal', accounts: [] }),
+    /no valid accounts/i,
+  );
+
+  const missingDefault = requireValidAccounts({
+    accounts: [{ id: 'work', name: 'Work', blogs: [], posts: [] }],
+  });
+  assert.equal(missingDefault.defaultId, 'work');
+
+  const ghostDefault = requireValidAccounts({
+    defaultId: 'ghost',
+    accounts: [{ id: 'work', name: 'Work', blogs: [], posts: [] }],
+  });
+  assert.equal(ghostDefault.defaultId, 'work');
+
+  const invalidDefault = requireValidAccounts({
+    defaultId: 'personal',
+    accounts: [
+      { id: 'Personal', name: 'Personal', blogs: [], posts: [] },
+      { id: 'work', name: 'Work', blogs: [], posts: [] },
+    ],
+  });
+  assert.equal(invalidDefault.defaultId, 'work');
 });
 
 test('seeded demo snapshot has a valid default and content', () => {

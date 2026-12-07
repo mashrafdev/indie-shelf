@@ -114,6 +114,22 @@ export function readAccounts(value: unknown): AccountsSnapshot {
   };
 }
 
+/**
+ * Read the accounts snapshot for build configuration. Unlike the page-level
+ * guard, a snapshot with no valid accounts is a build error: silently
+ * building an empty site that redirects to `/a/undefined/` hides a broken
+ * fetch or seed step.
+ */
+export function requireValidAccounts(value: unknown): AccountsSnapshot {
+  const snapshot = readAccounts(value);
+  if (!snapshot.accounts.length || !snapshot.defaultId) {
+    throw new Error(
+      'Invalid src/data/accounts.json: no valid accounts. Run pnpm run fetch or pnpm run seed to regenerate the snapshot.',
+    );
+  }
+  return snapshot;
+}
+
 /** Read `/articles/<id>.json`; non-string bodies are dropped, not rendered. */ export function readArticleItems(
   value: unknown,
 ): Map<string, string> {
