@@ -83,6 +83,8 @@ Miniflux `.env`, `pnpm run seed` writes a small demo snapshot so the site and te
 
 Useful test variants: `pnpm run test:e2e:parity`, `pnpm run test:e2e:red`, `pnpm run test:e2e:headed`, `pnpm run test:e2e:ui`, and `pnpm run test:e2e:report`. Use `pnpm run format:check` and `pnpm run lint:fix` to verify formatting or apply safe lint fixes.
 
+> **Tests reseed the demo fixture.** Every test command (`pnpm run test:unit`, `pnpm run test:e2e`, and variants) runs `pnpm run seed` first, overwriting `src/data/accounts.json` with the demo snapshot; seeding prints a warning when it replaces fetched content. Run `pnpm run fetch` afterwards to restore live content. `pnpm run dev` and `pnpm run build:cached` only seed when no snapshot exists, so they leave fetched data alone.
+
 ## Accounts
 
 - Account IDs are lowercase slugs (`personal`, `work`, `side-notes`) and are stable in URLs.
