@@ -8,7 +8,15 @@ import {
   blogsForAccount,
   defaultAccount,
 } from './account-support.ts';
-import { blogUrl, data, latestUrl, sampleBlogWithItems } from './support.ts';
+import {
+  blogUrl,
+  data,
+  firstReaderRow,
+  firstWord,
+  latestUrl,
+  sampleBlogWithItems,
+  toSearchKey,
+} from './support.ts';
 
 test.use({ javaScriptEnabled: false });
 
@@ -113,5 +121,96 @@ test.describe('no-JavaScript account switcher', () => {
       blogItemsForAccount(work, blog.id).length,
     );
     await expect(page.locator('#back-to-latest')).toBeVisible();
+  });
+});
+
+test.describe('directory while the main bundle is unavailable', () => {
+  test.use({ javaScriptEnabled: true, viewport: { width: 390, height: 844 } });
+
+  test('directory links stay reachable when the main bundle fails to load', async ({ page }) => {
+    await page.route('**/_astro/*.js', (route) => route.abort());
+
+    await page.goto(latestUrl(), { waitUntil: 'domcontentloaded' });
+
+    // The inline boot script ran, but the bundle that arms the drawer did not.
+    await expect(page.locator('html')).toHaveClass(/\bjs\b/);
+    await expect(page.locator('html')).not.toHaveClass(/\bjs-ready\b/);
+    await expect(page.locator('#sidebar-toggle')).toBeHidden();
+
+    const firstLink = page.locator('#blog-list .blog-link').first();
+    await expect(firstLink).toBeVisible();
+
+    const blogId = (await firstLink.getAttribute('data-blog-id')) ?? '';
+    expect(blogId).not.toBe('');
+
+    await firstLink.click();
+
+    await expect(page).toHaveURL(blogUrl(blogId));
+    await expect(page.locator('#blog-items .row').first()).toBeAttached();
+  });
+
+  test('directory links stay reachable while the main bundle is still loading', async ({
+    page,
+  }) => {
+    await page.route('**/_astro/*.js', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 6000));
+      try {
+        await route.continue();
+      } catch {
+        // The click below navigates away before the delayed bundle arrives.
+      }
+    });
+
+    await page.goto(latestUrl(), { waitUntil: 'commit' });
+
+    const firstLink = page.locator('#blog-list .blog-link').first();
+    await expect(firstLink).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('html')).not.toHaveClass(/\bjs-ready\b/);
+
+    const blogId = (await firstLink.getAttribute('data-blog-id')) ?? '';
+    expect(blogId).not.toBe('');
+
+    await firstLink.click();
+
+    await expect(page).toHaveURL(blogUrl(blogId));
+    await expect(page.locator('#blog-items .row').first()).toBeAttached();
+  });
+});
+
+test.describe('init-step isolation', () => {
+  test.use({ javaScriptEnabled: true, viewport: { width: 390, height: 844 } });
+
+  test('a failing sidebar init does not disable search or the reader', async ({ page }) => {
+    await page.addInitScript(() => {
+      const original = document.querySelector.bind(document);
+      document.querySelector = ((selector: string) => {
+        if (selector === '#blog-sidebar') throw new Error('forced sidebar init failure');
+        return original(selector);
+      }) as typeof document.querySelector;
+    });
+
+    await page.goto(latestUrl(), { waitUntil: 'domcontentloaded' });
+
+    // Search filtering still works even though initSidebar threw.
+    const term = firstWord(data.posts[0].title);
+    const needle = toSearchKey(term);
+    const matches = data.posts.filter((post) =>
+      toSearchKey(`${post.title} ${post.site}`).includes(needle),
+    ).length;
+
+    await page.locator('#q').fill(term);
+
+    await expect(page.locator('#count')).toHaveText(
+      `${matches} ${matches === 1 ? 'post' : 'posts'}`,
+    );
+    await expect(page.locator('#post-list .row:not([hidden])')).toHaveCount(matches);
+
+    // The sidebar never became a drawer, so the directory stays reachable.
+    await expect(page.locator('#blog-list .blog-link').first()).toBeVisible();
+
+    // The reader still opens.
+    await page.locator('#clear-search').click();
+    await firstReaderRow(page).locator('a.title').click();
+    await expect(page.locator('#reader')).toHaveJSProperty('open', true);
   });
 });

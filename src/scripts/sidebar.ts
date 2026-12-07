@@ -373,4 +373,11 @@ export function initSidebar(): void {
   });
 
   syncDrawerMode();
+
+  // Only now may the compact CSS hide the directory behind the drawer: the
+  // toggle is bound and the popover mode is synced. Before this point (slow
+  // or failed bundle, or this step throwing) the sidebar stays reachable as
+  // the static no-JS block. The router swaps <html> attributes, so this is
+  // re-added on every page load.
+  document.documentElement.classList.add('js-ready');
 }

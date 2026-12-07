@@ -224,11 +224,14 @@
     border-inline-end: 0;
   }
 
-  .js .sidebar {
+  /* Gated on js-ready, not the boot script's js class: the directory must
+     stay reachable as the static block until initSidebar has armed the
+     drawer, so a slow or failed bundle never hides it behind a dead toggle. */
+  .js-ready .sidebar {
     display: none;
   }
 
-  .js .sidebar[popover] {
+  .js-ready .sidebar[popover] {
     --drawer-shift: -100%;
     position: fixed;
     inset-block: 0;
@@ -252,16 +255,16 @@
     transform: translateX(var(--drawer-shift));
   }
 
-  :root[dir='rtl'] .js .sidebar[popover] {
+  :root[dir='rtl'] .js-ready .sidebar[popover] {
     --drawer-shift: 100%;
   }
 
-  .js .sidebar[popover]:popover-open {
+  .js-ready .sidebar[popover]:popover-open {
     display: flex;
     transform: translateX(0);
   }
 
-  .js .sidebar[popover]::backdrop {
+  .js-ready .sidebar[popover]::backdrop {
     background: rgb(0 0 0 / 0.42);
     opacity: 0;
     /* Traps drags that start on the dimmed area so they cannot scroll
@@ -270,22 +273,22 @@
     overscroll-behavior: contain;
   }
 
-  .js .sidebar[popover]:popover-open::backdrop {
+  .js-ready .sidebar[popover]:popover-open::backdrop {
     opacity: 1;
   }
 
-  .js .sidebar[popover] .sidebar-head {
+  .js-ready .sidebar[popover] .sidebar-head {
     align-items: center;
   }
 
-  .js .sidebar[popover] .sidebar-close {
+  .js-ready .sidebar[popover] .sidebar-close {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     min-block-size: 2.25rem;
   }
 
-  .js .sidebar-toggle {
+  .js-ready .sidebar-toggle {
     display: inline-flex;
   }
 }
@@ -295,14 +298,14 @@ html.drawer-open {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .js .sidebar[popover] {
+  .js-ready .sidebar[popover] {
     transition:
       transform 220ms ease,
       overlay 220ms allow-discrete,
       display 220ms allow-discrete;
   }
 
-  .js .sidebar[popover]::backdrop {
+  .js-ready .sidebar[popover]::backdrop {
     transition:
       opacity 220ms ease,
       overlay 220ms allow-discrete,
@@ -310,10 +313,10 @@ html.drawer-open {
   }
 
   @starting-style {
-    .js .sidebar[popover]:popover-open {
+    .js-ready .sidebar[popover]:popover-open {
       transform: translateX(var(--drawer-shift));
     }
-    .js .sidebar[popover]:popover-open::backdrop {
+    .js-ready .sidebar[popover]:popover-open::backdrop {
       opacity: 0;
     }
   }
