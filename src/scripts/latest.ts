@@ -5,6 +5,18 @@ import { toSearchKey } from '../lib/search.ts';
 // `hidden="until-found"` is only meaningful in browsers that fire beforematch.
 const supportsUntilFound = 'onbeforematch' in HTMLElement.prototype;
 
+// The router replaces <body> on each navigation, so every listener a page
+// instance registers is scoped to one AbortController that is aborted on
+// astro:before-swap. Without this, the window-level pageshow listener below
+// would accumulate once per home visit, and its closure over the page's
+// rows would retain every visited home page's DOM for the session.
+let activeController: AbortController | null = null;
+
+document.addEventListener('astro:before-swap', () => {
+  activeController?.abort();
+  activeController = null;
+});
+
 interface RowEntry {
   row: HTMLElement;
   title: HTMLElement | null;
@@ -40,6 +52,11 @@ export function initLatest(): void {
   const emptyState = document.querySelector<HTMLElement>('#empty-state');
   const clearButton = document.querySelector<HTMLButtonElement>('#clear-search');
   if (!input || !list || !count || !emptyState || !clearButton) return;
+
+  activeController?.abort();
+  const controller = new AbortController();
+  activeController = controller;
+  const { signal } = controller;
 
   const locale = localeOf(document.documentElement.lang);
   const rows: RowEntry[] = [...list.querySelectorAll<HTMLElement>('.row')].map((row) => {
@@ -89,46 +106,66 @@ export function initLatest(): void {
     clearButton.hidden = !raw;
   };
 
-  input.addEventListener('input', (event) => {
-    if (event instanceof InputEvent && !event.isComposing) apply();
-  });
-  input.addEventListener('compositionend', apply);
+  input.addEventListener(
+    'input',
+    (event) => {
+      if (event instanceof InputEvent && !event.isComposing) apply();
+    },
+    { signal },
+  );
+  input.addEventListener('compositionend', apply, { signal });
 
-  input.addEventListener('keydown', (event) => {
-    if (!(event instanceof KeyboardEvent) || event.isComposing) return;
-    if (event.key === 'Escape' && input.value) {
-      event.preventDefault();
+  input.addEventListener(
+    'keydown',
+    (event) => {
+      if (!(event instanceof KeyboardEvent) || event.isComposing) return;
+      if (event.key === 'Escape' && input.value) {
+        event.preventDefault();
+        input.value = '';
+        apply();
+      }
+    },
+    { signal },
+  );
+
+  clearButton.addEventListener(
+    'click',
+    () => {
       input.value = '';
       apply();
-    }
-  });
+      input.focus();
+    },
+    { signal },
+  );
 
-  clearButton.addEventListener('click', () => {
-    input.value = '';
-    apply();
-    input.focus();
-  });
-
-  list.addEventListener('beforematch', (event) => {
-    if (!(event.target instanceof HTMLElement) || !event.target.matches('.row')) return;
-    if (!input.value) return;
-    input.value = '';
-    apply();
-  });
+  list.addEventListener(
+    'beforematch',
+    (event) => {
+      if (!(event.target instanceof HTMLElement) || !event.target.matches('.row')) return;
+      if (!input.value) return;
+      input.value = '';
+      apply();
+    },
+    { signal },
+  );
 
   list.addEventListener(
     'error',
     (event) => {
       if (event.target instanceof HTMLImageElement) event.target.remove();
     },
-    true,
+    { capture: true, signal },
   );
 
   // A bfcache restore keeps the rows but can drop the marks, so re-apply.
-  window.addEventListener('pageshow', () => {
-    highlighted = null;
-    apply();
-  });
+  window.addEventListener(
+    'pageshow',
+    () => {
+      highlighted = null;
+      apply();
+    },
+    { signal },
+  );
 
   apply();
 }
