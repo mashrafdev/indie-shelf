@@ -48,6 +48,14 @@ test('canonicalPaths lists account homes and blog pages, never redirect stubs (#
   assert.ok(!paths.some((path) => path.startsWith('/ar/')));
 });
 
+test('canonicalPaths includes directory pages but never directory fragments (#66)', () => {
+  const paths = canonicalPaths(snapshot);
+
+  assert.ok(paths.includes('/a/personal/blogs/'));
+  assert.ok(paths.includes('/a/work/blogs/'));
+  assert.ok(!paths.some((path) => path.includes('/directory/')));
+});
+
 test('buildSitemapXml emits absolute localized URLs with hreflang alternates (#19)', () => {
   const xml = buildSitemapXml(snapshot, 'https://indieshelf.example/');
 

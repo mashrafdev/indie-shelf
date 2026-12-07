@@ -1,4 +1,4 @@
-import { accountBlogPath, accountPath } from './accounts.ts';
+import { accountBlogPath, accountDirectoryPath, accountPath } from './accounts.ts';
 import { getBlogEntries } from './blogs.ts';
 import { LOCALES, localizePath, type Locale } from './i18n.ts';
 import type { AccountsSnapshot } from './types.ts';
@@ -12,15 +12,16 @@ import type { AccountsSnapshot } from './types.ts';
  */
 
 /**
- * Locale-neutral canonical paths for every indexable route. When the
- * per-account directory route (`/a/<account>/blogs/`, issue #66) lands,
- * add its `accountPath(id, '/blogs/')` here and it is sitemapped in both
- * locales automatically.
+ * Locale-neutral canonical paths for every indexable route: account
+ * homes, per-account directory pages (`/a/<account>/blogs/`, issue #66),
+ * and blog pages. The `/directory/` fragment routes are partials fetched
+ * by the sidebar, never indexable pages, so they stay out.
  */
 export function canonicalPaths(snapshot: AccountsSnapshot): string[] {
   const paths: string[] = [];
   for (const account of snapshot.accounts) {
     paths.push(accountPath(account.id));
+    paths.push(accountDirectoryPath(account.id));
     for (const blog of getBlogEntries(account)) {
       paths.push(accountBlogPath(account.id, blog.id));
     }
