@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import { defineConfig, fontProviders } from 'astro/config';
 import { requireValidAccounts } from './src/lib/boundaries.ts';
+import { cloudflareRedirects } from './src/lib/redirects.ts';
 
 const accounts = requireValidAccounts(
   JSON.parse(readFileSync(new URL('./src/data/accounts.json', import.meta.url), 'utf8')),
@@ -21,7 +23,16 @@ export default defineConfig({
       prefixDefaultLocale: false,
     },
   },
-  integrations: [],
+  integrations: [
+    {
+      name: 'indie-shelf-redirects',
+      hooks: {
+        'astro:build:done': async ({ dir }) => {
+          await writeFile(new URL('_redirects', dir), cloudflareRedirects(accounts.defaultId));
+        },
+      },
+    },
+  ],
   fonts: [
     {
       provider: fontProviders.local(),
