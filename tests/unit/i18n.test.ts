@@ -76,3 +76,57 @@ test('page descriptions are localized and name the account', () => {
     /أحدث القصص/,
   );
 });
+
+test('home descriptions pluralize the blog count at CLDR boundaries (#45)', () => {
+  const account = { id: 'personal', name: 'Personal' };
+  const blogs = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      title: `Blog ${index + 1}`,
+      siteUrl: `https://blog${index + 1}.example/`,
+      feedUrl: `https://blog${index + 1}.example/feed`,
+      icon: '',
+    }));
+  const description = (locale: 'en' | 'ar', count: number) =>
+    buildPageModel(
+      { generatedAt: '2026-12-05T00:00:00.000Z', blogs: blogs(count), posts: [] },
+      locale,
+      account,
+    ).description;
+
+  assert.equal(
+    description('en', 1),
+    'The latest stories from 1 personal blog in Personal, refreshed twice a day.',
+  );
+  assert.equal(
+    description('en', 2),
+    'The latest stories from 2 personal blogs in Personal, refreshed twice a day.',
+  );
+  assert.equal(
+    description('en', 3),
+    'The latest stories from 3 personal blogs in Personal, refreshed twice a day.',
+  );
+  assert.equal(
+    description('en', 11),
+    'The latest stories from 11 personal blogs in Personal, refreshed twice a day.',
+  );
+
+  assert.match(description('ar', 1), /مدونة شخصية واحدة/);
+  assert.match(description('ar', 2), /مدونتين شخصيتين/);
+  assert.match(description('ar', 3), /3 مدونات شخصية/);
+  assert.match(description('ar', 10), /10 مدونات شخصية/);
+  assert.match(description('ar', 11), /11 مدونة شخصية/);
+  assert.match(description('ar', 100), /100 مدونة شخصية/);
+});
+
+test('filtered blog counts pluralize on the total (#45)', () => {
+  assert.equal(tn('en', 'sidebar.countFiltered', 1, { shown: '1' }), '1 of 1 blog');
+  assert.equal(tn('en', 'sidebar.countFiltered', 2, { shown: '1' }), '1 of 2 blogs');
+  assert.equal(tn('en', 'sidebar.countFiltered', 40, { shown: '3' }), '3 of 40 blogs');
+
+  assert.equal(tn('ar', 'sidebar.countFiltered', 1, { shown: '1' }), '1 من مدونة واحدة');
+  assert.equal(tn('ar', 'sidebar.countFiltered', 2, { shown: '1' }), '1 من مدونتين');
+  assert.equal(tn('ar', 'sidebar.countFiltered', 3, { shown: '1' }), '1 من 3 مدونات');
+  assert.equal(tn('ar', 'sidebar.countFiltered', 10, { shown: '2' }), '2 من 10 مدونات');
+  assert.equal(tn('ar', 'sidebar.countFiltered', 11, { shown: '9' }), '9 من 11 مدونة');
+  assert.equal(tn('ar', 'sidebar.countFiltered', 100, { shown: '9' }), '9 من 100 مدونة');
+});

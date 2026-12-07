@@ -7,6 +7,7 @@ declare global {
     __embedXss?: boolean;
     __imgError?: boolean;
     __initialColorScheme?: string | null;
+    __initialThemeColors?: string[];
     __i18nMarker?: string;
     __pageLoads?: number;
     __readerXss?: boolean;

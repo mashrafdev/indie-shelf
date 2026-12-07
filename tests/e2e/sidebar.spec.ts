@@ -372,8 +372,8 @@ test.describe('compact drawer', () => {
       .poll(() => sidebar.evaluate((element) => element.hasAttribute('popover')))
       .toBe(false);
     await expect
-      .poll(() => sidebar.evaluate((element) => element.hasAttribute('role')))
-      .toBe(false);
+      .poll(() => sidebar.evaluate((element) => element.getAttribute('role')))
+      .toBe('complementary');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(toggle).toBeHidden();
     await expect(page.locator('#main-content')).toHaveJSProperty('inert', false);

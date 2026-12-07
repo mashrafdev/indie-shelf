@@ -143,6 +143,152 @@ test.describe('no-JavaScript account switcher', () => {
   });
 });
 
+test.describe('no-JavaScript dead controls (#62)', () => {
+  test('search, filter, and theme controls are hidden without JavaScript', async ({ page }) => {
+    await page.goto(latestUrl(), { waitUntil: 'domcontentloaded' });
+
+    await expect(page.locator('#q')).toBeHidden();
+    await expect(page.locator('#blog-filter')).toBeHidden();
+    await expect(page.locator('#theme-toggle')).toBeHidden();
+
+    // The static counts and links that work without JavaScript stay.
+    await expect(page.locator('#count')).toBeVisible();
+    await expect(page.locator('#blog-count')).toBeVisible();
+    await expect(page.locator('#blog-list .blog-link').first()).toBeVisible();
+    await expect(page.locator('#lang-switch')).toBeVisible();
+  });
+
+  test.describe('compact layout', () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test('the dead controls stay hidden on mobile', async ({ page }) => {
+      await page.goto(latestUrl(), { waitUntil: 'domcontentloaded' });
+
+      await expect(page.locator('#q')).toBeHidden();
+      await expect(page.locator('#blog-filter')).toBeHidden();
+      await expect(page.locator('#theme-toggle')).toBeHidden();
+      await expect(page.locator('#blog-sidebar')).toBeVisible();
+    });
+  });
+});
+
+test.describe('broken thumbnails without JavaScript (#63)', () => {
+  test('a failed thumbnail degrades to the placeholder surface, not a broken-image box', async ({
+    page,
+  }) => {
+    await page.route('**/*', (route) =>
+      route.request().resourceType() === 'image'
+        ? route.fulfill({ status: 404, contentType: 'text/plain', body: 'missing' })
+        : route.continue(),
+    );
+
+    await page.goto(latestUrl(), { waitUntil: 'domcontentloaded' });
+
+    const thumb = page.locator('#post-list img.thumb').first();
+    await expect(thumb).toBeAttached();
+    await expect
+      .poll(() =>
+        thumb.evaluate((image) => {
+          const img = image as HTMLImageElement;
+          return img.complete && img.naturalWidth === 0;
+        }),
+      )
+      .toBe(true);
+
+    const overlay = await thumb.evaluate((image) => {
+      const style = getComputedStyle(image, '::after');
+      return { content: style.content, background: style.backgroundColor, position: style.position };
+    });
+    expect(overlay.position).toBe('absolute');
+    expect(overlay.background).toBe('rgb(229, 223, 209)');
+
+    // The broken-image glyph sits at the box center; the placeholder
+    // overlay must cover it, so the center pixel is the placeholder color.
+    const shot = await thumb.screenshot();
+    const centerPixel = await page.evaluate(async (base64) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${base64}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('no 2d context');
+      context.drawImage(image, 0, 0);
+      const [r, g, b] = context.getImageData(
+        Math.floor(canvas.width / 2),
+        Math.floor(canvas.height / 2),
+        1,
+        1,
+      ).data;
+      return [r, g, b];
+    }, shot.toString('base64'));
+    expect(Math.abs(centerPixel[0] - 229)).toBeLessThanOrEqual(3);
+    expect(Math.abs(centerPixel[1] - 223)).toBeLessThanOrEqual(3);
+    expect(Math.abs(centerPixel[2] - 209)).toBeLessThanOrEqual(3);
+  });
+});
+
+test.describe('account menu focus without JavaScript (#64)', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('tabbing past the open menu lands on a visible blog link', async ({ page }) => {
+    await page.goto(latestUrl(), { waitUntil: 'domcontentloaded' });
+
+    await page.locator('#account-switch summary').click();
+    await expect(page.locator('#account-menu')).toBeVisible();
+
+    // Tab until focus reaches the blog directory, checking every stop:
+    // no focused element may sit underneath the still-open menu. (The
+    // blog filter is hidden without JavaScript, so the first blog link
+    // is the landing spot once #62 lands.)
+    const obscuredStops: string[] = [];
+    let focusedBlogId = '';
+    for (let step = 0; step < 12 && !focusedBlogId; step += 1) {
+      await page.keyboard.press('Tab');
+      const stop = await page.evaluate(() => {
+        const active = document.activeElement as HTMLElement | null;
+        if (!active || active === document.body) return { key: '', blogId: '', obscured: false };
+        const rect = active.getBoundingClientRect();
+        const atCenter = document.elementFromPoint(
+          rect.left + rect.width / 2,
+          rect.top + rect.height / 2,
+        );
+        return {
+          key: active.id || active.dataset?.blogId || active.className,
+          blogId: active.dataset?.blogId ?? '',
+          obscured: !(atCenter === active || active.contains(atCenter)),
+        };
+      });
+      if (stop.obscured) obscuredStops.push(stop.key);
+      focusedBlogId = stop.blogId;
+    }
+    expect(focusedBlogId).not.toBe('');
+    expect(obscuredStops).toEqual([]);
+
+    const geometry = await page.evaluate(() => {
+      const active = document.activeElement as HTMLElement;
+      const menu = document.querySelector('#account-menu') as HTMLElement;
+      const rect = active.getBoundingClientRect();
+      const menuRect = menu.getBoundingClientRect();
+      const atCenter = document.elementFromPoint(
+        rect.left + rect.width / 2,
+        rect.top + rect.height / 2,
+      );
+      return {
+        linkTop: rect.top,
+        menuBottom: menuRect.bottom,
+        centerHitsLink: atCenter === active || active.contains(atCenter),
+        menuOpen: (document.querySelector('#account-switch') as HTMLDetailsElement).open,
+      };
+    });
+
+    expect(geometry.menuOpen).toBe(true);
+    expect(geometry.linkTop).toBeGreaterThanOrEqual(geometry.menuBottom - 1);
+    expect(geometry.centerHitsLink).toBe(true);
+  });
+});
+
 test.describe('directory while the main bundle is unavailable', () => {
   test.use({ javaScriptEnabled: true, viewport: { width: 390, height: 844 } });
 

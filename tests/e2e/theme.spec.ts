@@ -130,6 +130,59 @@ test.describe('theme with a dark system preference', () => {
   });
 });
 
+test.describe('theme-color metas (#49)', () => {
+  test.use({ colorScheme: 'light' });
+
+  const lightMeta = (page: Page) =>
+    page.locator('meta[name="theme-color"][media="(prefers-color-scheme: light)"]');
+  const darkMeta = (page: Page) =>
+    page.locator('meta[name="theme-color"][media="(prefers-color-scheme: dark)"]');
+
+  test('emits media-scoped theme-color metas matching the theme backgrounds', async ({
+    page,
+  }) => {
+    await gotoLatest(page);
+
+    await expect(lightMeta(page)).toHaveAttribute('content', '#f4f1e7');
+    await expect(darkMeta(page)).toHaveAttribute('content', '#11130e');
+  });
+
+  test('an explicit override retints both theme-color metas', async ({ page }) => {
+    await gotoLatest(page);
+
+    await page.locator('#theme-toggle').click();
+
+    await expect(lightMeta(page)).toHaveAttribute('content', '#11130e');
+    await expect(darkMeta(page)).toHaveAttribute('content', '#11130e');
+
+    await page.locator('#theme-toggle').click();
+
+    await expect(lightMeta(page)).toHaveAttribute('content', '#f4f1e7');
+    await expect(darkMeta(page)).toHaveAttribute('content', '#11130e');
+  });
+
+  test('applies a stored override to theme-color before the page body runs', async ({
+    page,
+  }) => {
+    await page.addInitScript((key) => {
+      localStorage.setItem(key, 'dark');
+      document.addEventListener('DOMContentLoaded', () => {
+        window.__initialThemeColors = [
+          ...document.querySelectorAll('meta[name="theme-color"]'),
+        ].map((meta) => (meta as HTMLMetaElement).content);
+      });
+    }, THEME_KEY);
+
+    await gotoLatest(page);
+
+    expect(await page.evaluate(() => window.__initialThemeColors)).toEqual([
+      '#11130e',
+      '#11130e',
+    ]);
+    await expect(lightMeta(page)).toHaveAttribute('content', '#11130e');
+  });
+});
+
 test.describe('theme sync events', () => {
   test.use({ colorScheme: 'light' });
 
