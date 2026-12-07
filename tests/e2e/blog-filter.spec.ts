@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures.ts';
 import type { Page } from '@playwright/test';
-import { blogUrl, firstWord, gotoBlog, gotoLatest, hostOf, toSearchKey } from './support.ts';
+import { blogUrl, firstWord, gotoBlog, gotoLatest, toSearchKey } from './support.ts';
 
 const blogKeys = (page: Page): Promise<string[]> =>
   page
@@ -12,13 +12,25 @@ const expectedBlogMatches = (keys: string[], term: string): number => {
   return keys.filter((key) => key.includes(needle)).length;
 };
 
+// The visible name is the title source; the search key ends with the host.
+const firstBlogTitle = (page: Page): Promise<string> =>
+  page
+    .locator('#blog-list .blog-link .blog-name')
+    .first()
+    .textContent()
+    .then((text) => (text ?? '').trim());
+
+const firstBlogHost = async (page: Page): Promise<string> => {
+  const [firstKey = ''] = await blogKeys(page);
+  return firstKey.slice(firstKey.lastIndexOf(' ') + 1);
+};
+
 test.describe('blog directory filter', () => {
   test('filters blogs by name and reports the visible count', async ({ page }) => {
     await gotoLatest(page);
 
     const keys = await blogKeys(page);
-    const firstLink = page.locator('#blog-list .blog-link').first();
-    const title = await firstLink.getAttribute('data-blog-title');
+    const title = await firstBlogTitle(page);
     const term = firstWord(title);
     const matches = expectedBlogMatches(keys, term);
 
@@ -33,9 +45,7 @@ test.describe('blog directory filter', () => {
     await gotoLatest(page);
 
     const keys = await blogKeys(page);
-    const firstLink = page.locator('#blog-list .blog-link').first();
-    const siteUrl = await firstLink.getAttribute('data-site-url');
-    const term = hostOf(siteUrl ?? '');
+    const term = await firstBlogHost(page);
     expect(term).not.toBe('');
 
     const matches = expectedBlogMatches(keys, term);
@@ -85,7 +95,7 @@ test.describe('blog directory filter', () => {
     await gotoLatest(page);
 
     const firstLink = page.locator('#blog-list .blog-link').first();
-    const title = await firstLink.getAttribute('data-blog-title');
+    const title = await firstBlogTitle(page);
 
     await page.locator('#blog-filter').fill(firstWord(title));
     await expect(page.locator('#blog-list > li:not([hidden])')).not.toHaveCount(0);
@@ -97,5 +107,24 @@ test.describe('blog directory filter', () => {
     await expect(page.locator('#post-list .row').first()).toBeVisible();
 
     await expect(page.locator('#blog-filter')).toHaveValue('');
+  });
+
+  // The directory repeats on every page, so entries carry only what the
+  // runtime reads: the title is the visible name, the host rides in the
+  // search key, and the icon box is sized by CSS alone.
+  test('directory entries carry no redundant attributes', async ({ page }) => {
+    await gotoLatest(page);
+
+    const links = page.locator('#blog-list .blog-link');
+    await expect(links.first()).not.toHaveAttribute('data-blog-title');
+    await expect(links.first()).not.toHaveAttribute('data-site-url');
+
+    // Assert on the served HTML so every entry is covered; the seed
+    // fixture has no icons, so the icon check guards real-data builds.
+    const response = await page.request.get(page.url());
+    const html = await response.text();
+    expect(html).not.toContain('data-blog-title=');
+    expect(html).not.toContain('data-site-url=');
+    expect(html).not.toMatch(/<img class="blog-icon"[^>]*\b(?:width|height)=/);
   });
 });

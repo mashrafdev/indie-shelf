@@ -53,8 +53,6 @@ const countLabel = tn(locale, 'sidebar.countBlogs', blogs.length);
               href={blogHref(blog.id)}
               aria-current={blog.id === selectedId ? 'true' : undefined}
               data-blog-id={blog.id}
-              data-blog-title={blog.title}
-              data-site-url={blog.siteUrl}
             >
               <span class="blog-icon-wrap" aria-hidden="true">
                 {blog.icon && (
@@ -62,8 +60,6 @@ const countLabel = tn(locale, 'sidebar.countBlogs', blogs.length);
                     class="blog-icon"
                     src={blog.icon}
                     alt=""
-                    width="18"
-                    height="18"
                     loading="lazy"
                     decoding="async"
                   />
