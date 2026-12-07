@@ -36,6 +36,7 @@ import {
   isValidMedia,
   isValidMimeType,
   isValidSizes,
+  parseSrcset,
   resolveImageSource,
   sanitizeSrcset,
 } from '../src/lib/srcset.ts';
@@ -671,7 +672,15 @@ const isBadImage = (value: unknown): boolean => {
   if (typeof value !== 'string' || !value) return true;
   if (/favicon/i.test(value)) return true;
   if (/(?:feedburner\.com\/~r\/|google-analytics|doubleclick)/i.test(value)) return true;
-  if (/(?:^|[/_.-])(?:spacer|blank|tracking|1x1)(?:[/_.-]|$)/i.test(value)) return true;
+  // Segment-bounded tracker names (#40): "pixel.gif" and "/beacon/" match,
+  // while photo names like PXL_20261201.jpg and words like "account" do not.
+  if (
+    /(?:^|[/_.?&=-])(?:spacer|blank|tracking|1x1|pixel|beacon|count|counter)(?:[/_.?&=-]|$)/i.test(
+      value,
+    )
+  ) {
+    return true;
+  }
   try {
     const url = new URL(value);
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return true;
@@ -696,27 +705,63 @@ const cleanImage = (value: unknown): string | null => {
   }
 };
 
+const declaredDimension = (value: string): number | null => {
+  const match = value.trim().match(/^(\d{1,5})(?:px)?$/i);
+  return match ? Number.parseInt(match[1] ?? '', 10) : null;
+};
+
+// Thumbnail selection (#40): tracking pixels (declared ≤2px or tracker
+// names) never win, and among usable candidates the largest declared
+// image beats the first. Candidates without declared dimensions score 0,
+// so ordinary feeds keep first-image behavior.
 const firstImg = (baseUrl: string, ...htmls: unknown[]): string | null => {
+  const candidates: Array<{ url: string; score: number }> = [];
+
+  const consider = (candidate: string, score: number): void => {
+    const url = httpUrl(candidate, baseUrl);
+    if (!url || isBadImage(url)) return;
+    candidates.push({ url, score });
+  };
+
   for (const html of htmls) {
     if (!html || typeof html !== 'string') continue;
     for (const match of decodeEntities(html).matchAll(/<(?:img|source)\b[^>]*>/gi)) {
       const element = match[0];
       const attr = (name: string): string =>
         element.match(new RegExp(`(?:^|\\s)${name}\\s*=\\s*["']([^"']+)["']`, 'i'))?.[1] || '';
-      const srcset = attr('srcset') || attr('data-srcset');
-      const candidates = [
-        attr('src'),
-        attr('data-src'),
-        attr('data-original'),
-        srcset.split(',')[0]?.trim().split(/\s+/)[0],
-      ];
-      for (const candidate of candidates) {
-        const url = httpUrl(candidate, baseUrl);
-        if (url && !isBadImage(url)) return url;
+
+      const width = declaredDimension(attr('width'));
+      const height = declaredDimension(attr('height'));
+      // A declared 1x1 (or any ≤2px side) is a tracking pixel, whatever
+      // its URL is called.
+      if ((width !== null && width <= 2) || (height !== null && height <= 2)) continue;
+
+      const elementScore =
+        width !== null && height !== null ? width * height : width !== null ? width * width : 0;
+
+      consider(attr('src'), elementScore);
+      consider(attr('data-src'), elementScore);
+      consider(attr('data-original'), elementScore);
+
+      for (const candidate of parseSrcset(attr('srcset') || attr('data-srcset'))) {
+        const widthDescriptor = candidate.descriptor.match(/^(\d+)w$/);
+        const densityDescriptor = candidate.descriptor.match(/^(\d+(?:\.\d+)?)x$/);
+        const score = widthDescriptor
+          ? Number(widthDescriptor[1]) ** 2
+          : densityDescriptor
+            ? Number(densityDescriptor[1]) * 10_000
+            : elementScore;
+        consider(candidate.url, score);
       }
     }
+    if (candidates.length) break;
   }
-  return null;
+
+  let best: { url: string; score: number } | null = null;
+  for (const candidate of candidates) {
+    if (!best || candidate.score > best.score) best = candidate;
+  }
+  return best?.url ?? null;
 };
 
 const truncate = (value: string, length = MAX_DESC): string => {
@@ -1054,6 +1099,15 @@ export function sanitizeArticle(content: unknown, base: string): string {
           (url) => articleUrl(url, base),
         );
         if (!src || isBadImage(src)) return { tagName: 'span', attribs: {} };
+        // Declared tracking pixels are not article content (#40).
+        const declaredWidth = declaredDimension(attribs.width || '');
+        const declaredHeight = declaredDimension(attribs.height || '');
+        if (
+          (declaredWidth !== null && declaredWidth <= 2) ||
+          (declaredHeight !== null && declaredHeight <= 2)
+        ) {
+          return { tagName: 'span', attribs: {} };
+        }
         const next: Record<string, string> = {
           src,
           loading: 'lazy',
