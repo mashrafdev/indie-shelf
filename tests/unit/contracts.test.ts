@@ -94,6 +94,11 @@ test('snapshot guard leaves valid data unchanged and falls back for invalid data
   });
 });
 
+test('production headers pin HTTPS with HSTS', () => {
+  const headers = readFileSync(new URL('../../public/_headers', import.meta.url), 'utf8');
+  assert.match(headers, /Strict-Transport-Security:\s*max-age=31536000/);
+});
+
 test('article guard keeps only string bodies', () => {
   const items = readArticleItems({
     items: {

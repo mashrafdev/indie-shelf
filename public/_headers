@@ -5,3 +5,4 @@
 # The rest of the site is small and changes on each deploy; keep revalidation.
 /*
   X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
