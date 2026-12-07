@@ -97,6 +97,7 @@ export const en = {
   'footer.fontAfter': ', SIL OFL 1.1.',
 
   'reader.article': 'Article',
+  'reader.articleText': 'Article text',
   'reader.eyebrow': 'Reading',
   'reader.close': 'Close article',
   'reader.loading': 'Loading the full article…',

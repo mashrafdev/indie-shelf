@@ -90,6 +90,7 @@ export const ar = {
   'footer.fontAfter': '، رخصة SIL OFL 1.1.',
 
   'reader.article': 'مقالة',
+  'reader.articleText': 'نص المقال',
   'reader.eyebrow': 'قراءة',
   'reader.close': 'إغلاق المقالة',
   'reader.loading': 'جارٍ تحميل المقالة كاملة…',

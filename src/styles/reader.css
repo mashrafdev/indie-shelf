@@ -128,6 +128,11 @@
   text-wrap: pretty;
 }
 
+.reader-body:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
 .reader-body :where(h1, h2, h3, h4, h5, h6) {
   margin: 1.5em 0 0.45em;
   font-weight: 500;

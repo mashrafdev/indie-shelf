@@ -159,6 +159,64 @@ test.describe('article reader', () => {
     ).toBeGreaterThan(0);
   });
 
+  test('lets keyboard users scroll a long linkless article', async ({ page }) => {
+    await gotoLatest(page);
+
+    const row = firstReaderRow(page);
+    const info = await rowLinkInfo(row);
+    const paragraphs = Array.from(
+      { length: 80 },
+      (_, index) =>
+        `<p>Paragraph ${index + 1}. This linkless article exists so keyboard scrolling can be verified without any focusable links inside the text. The quick brown fox jumps over the lazy dog while the reader keeps scrolling.</p>`,
+    ).join('');
+    await mockArticles(page, info.blogId, {
+      [urlKey(info.href)]: `${paragraphs}<p>End of the keyboard scroll test article.</p>`,
+    });
+
+    await row.locator('a.title').click();
+    await expect(page.locator('#reader')).toHaveJSProperty('open', true);
+    await expect(page.locator('#reader-status')).toHaveText('Full article loaded.');
+    await expect(page.locator('#reader-body')).toContainText(
+      'End of the keyboard scroll test article.',
+    );
+    await expect(page.locator('#reader-body a')).toHaveCount(0);
+
+    const body = page.locator('#reader-body');
+    const overflow = await body.evaluate((element) => ({
+      scrollHeight: element.scrollHeight,
+      clientHeight: element.clientHeight,
+      scrollTop: element.scrollTop,
+    }));
+    expect(overflow.scrollHeight).toBeGreaterThan(overflow.clientHeight);
+    expect(overflow.scrollTop).toBe(0);
+
+    // Keyboard only from here: Tab until the scroll region takes focus.
+    let focused = false;
+    for (let attempt = 0; attempt < 10 && !focused; attempt += 1) {
+      await page.keyboard.press('Tab');
+      focused = await page.evaluate(() => document.activeElement?.id === 'reader-body');
+    }
+    expect(focused).toBe(true);
+    await expect(body).toBeFocused();
+
+    await page.keyboard.press('PageDown');
+    await expect.poll(async () => body.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    const afterPageDown = await body.evaluate((element) => element.scrollTop);
+
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect
+      .poll(async () => body.evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(afterPageDown);
+
+    await expect(body).toHaveAttribute('tabindex', '0');
+    await expect(body).toHaveAttribute('role', 'region');
+    const ariaLabel = await body.getAttribute('aria-label');
+    expect(ariaLabel?.trim()).toBeTruthy();
+    await expect(body).toHaveAccessibleName(/article/i);
+  });
+
   test('shows a link placeholder where an embed was removed', async ({ page }) => {
     await gotoLatest(page);
 
