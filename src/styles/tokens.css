@@ -23,7 +23,14 @@
   --scrollbar-thumb: light-dark(#b8b2a1, #4a5040);
   --scrollbar-track: light-dark(#ece7da, #171a14);
   --app-bar-height: 3.5rem;
-  --font-ui: var(--font-ibm-plex-mono);
+  /* IBM Plex Mono has no Arabic glyphs, so the Arabic families ride along
+     in the default stack: per-glyph fallback picks them for Arabic
+     content on English pages instead of a UA-chosen font at mono
+     metrics. Latin text keeps Plex Mono. */
+  --font-arabic:
+    'Noto Naskh Arabic', 'Noto Sans Arabic', 'Geeza Pro', 'Segoe UI', Tahoma, system-ui,
+    sans-serif;
+  --font-ui: var(--font-ibm-plex-mono), var(--font-arabic);
   accent-color: var(--link);
 
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
@@ -42,8 +49,16 @@
 
 /* Arabic needs a joining-aware font; IBM Plex Mono has no Arabic glyphs. */
 :root[lang='ar'] {
-  --font-ui:
-    'Noto Naskh Arabic', 'Noto Sans Arabic', 'Geeza Pro', 'Segoe UI', Tahoma, system-ui, sans-serif;
+  --font-ui: var(--font-arabic);
+}
+
+/* Arabic content tagged lang="ar" (#47) takes the Arabic stack directly,
+   so it never inherits mono letter-spacing, which breaks joining. The
+   declaration lands on the element itself, so it wins over the
+   letter-spacing its Latin-styled ancestors set. */
+:lang(ar) {
+  font-family: var(--font-arabic);
+  letter-spacing: normal;
 }
 
 /* Letter-spacing and uppercasing break Arabic joining and add no signal. */
