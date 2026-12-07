@@ -77,6 +77,15 @@
   display: none;
 }
 
+/* Skip layout and paint for offscreen directory entries (#67). The intrinsic
+   block size is the measured median entry height (the link min-block-size);
+   the auto keyword lets the browser remember taller wrapped entries after
+   their first render. */
+.blog-list > li {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 2.25rem;
+}
+
 .blog-link {
   position: relative;
   display: flex;

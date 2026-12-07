@@ -50,6 +50,10 @@
   sticky app bar.
 - Print: the open reader article paginates in full (PDF page count and end-of-article text),
   app chrome stays off the page, and dark themes still print on a light background.
+- Long-list rendering: offscreen post rows and directory entries skip rendering via
+  `content-visibility`, the home list scrolls to the bottom and back with a stable height, search
+  filtering and `beforematch` reveal keep working, and the drawer still reveals a selected blog
+  deep in the directory.
 - Locales: English at `/a/<account>/`, Arabic at `/ar/a/<account>/`, `lang`/`dir`, translated labels,
   locale-prefixed links, the language switch across a `ClientRouter` navigation, Arabic plural counts,
   and the RTL drawer opening from the right edge.

@@ -87,6 +87,22 @@
   display: none;
 }
 
+/* Skip layout and paint for offscreen rows so long lists scroll without
+   rendering every row (#67). Scoped to visible rows: filtered rows rely on
+   hidden="until-found" (content-visibility: hidden) for find-in-page, and an
+   author content-visibility would override that. The intrinsic block size is
+   the measured median row height; the auto keyword lets the browser remember
+   each row's true height after its first render. */
+.row:not([hidden]) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 7.5rem;
+}
+
+/* Blog-variant rows have no source line, so they run shorter. */
+#blog-items .row:not([hidden]) {
+  contain-intrinsic-block-size: auto 7rem;
+}
+
 .row-inner {
   display: flex;
   align-items: flex-start;
