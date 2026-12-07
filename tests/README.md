@@ -48,6 +48,8 @@
   accessibility hooks on both pages.
 - Accessibility: landmarks and labels on both pages, and the skip-link landing clearing the
   sticky app bar.
+- Print: the open reader article paginates in full (PDF page count and end-of-article text),
+  app chrome stays off the page, and dark themes still print on a light background.
 - Locales: English at `/a/<account>/`, Arabic at `/ar/a/<account>/`, `lang`/`dir`, translated labels,
   locale-prefixed links, the language switch across a `ClientRouter` navigation, Arabic plural counts,
   and the RTL drawer opening from the right edge.

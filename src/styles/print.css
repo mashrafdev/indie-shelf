@@ -1,0 +1,102 @@
+/* Print -------------------------------------------------------------- */
+
+@page {
+  margin: 2cm;
+}
+
+@media print {
+  /* Print on paper-white with light tokens, whatever the screen theme. */
+  :root,
+  :root:has(> head > meta[name='color-scheme']) {
+    color-scheme: light;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  /* Interactive chrome never prints. */
+  .app-bar,
+  .sidebar,
+  .site-footer,
+  .skip-link,
+  .filter-panel,
+  .detail-toolbar,
+  .reader-close,
+  .reader-original,
+  .row-arrow {
+    display: none;
+  }
+
+  /* An open article replaces the page behind it. */
+  body:has(.reader[open]) .page {
+    display: none;
+  }
+
+  .page {
+    max-inline-size: none;
+    padding-inline: 0;
+  }
+
+  .layout {
+    display: block;
+    padding-block-start: 0;
+  }
+
+  .row {
+    break-inside: avoid;
+  }
+
+  /* Reading sheet ---------------------------------------------------- */
+
+  .reader {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    max-inline-size: none;
+    max-block-size: none;
+    background: #fff;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: visible;
+    transform: none;
+  }
+
+  .reader[open] {
+    display: block;
+  }
+
+  .reader::backdrop {
+    display: none;
+  }
+
+  .reader-panel {
+    display: block;
+    block-size: auto;
+    overflow: visible;
+  }
+
+  .reader-head {
+    padding-inline: 0;
+  }
+
+  .reader-body {
+    block-size: auto;
+    max-block-size: none;
+    padding-inline: 0;
+    overflow: visible;
+  }
+
+  .reader-body :where(h1, h2, h3, h4, h5, h6) {
+    break-after: avoid;
+  }
+
+  .reader-body :where(img, figure, pre, table, blockquote) {
+    break-inside: avoid;
+  }
+
+  .reader-foot {
+    padding-inline: 0;
+  }
+}
