@@ -70,6 +70,18 @@ const shareImage = ogImage ?? absoluteUrl(DEFAULT_OG_IMAGE_PATH);
       // <html>; re-apply both before page-load so the first paint is correct.
       document.addEventListener('astro:after-swap', applyBootState);
     </script>
+    <!--
+      Umami analytics (cookieless). The tracker hooks pushState/replaceState
+      and popstate itself, so ClientRouter navigations are counted without a
+      rerun attribute. The CSP allows this origin in script-src and
+      connect-src via src/lib/headers.ts.
+    -->
+    <script
+      is:inline
+      defer
+      src="https://cloud.umami.is/script.js"
+      data-website-id="b56895c2-49b2-4abe-b9de-2fa506915e51"
+    ></script>
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />

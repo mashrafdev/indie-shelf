@@ -53,24 +53,33 @@ export function frameSrcDirective(): string {
   return `frame-src ${EMBED_FRAME_HOSTS.join(' ')}`;
 }
 
+/**
+ * Third-party origins the pages load code/beacons from. Umami's tracker is a
+ * remote script (`script-src`) that POSTs pageviews to `/api/send` on the same
+ * host (`connect-src`). Keep these in sync with BaseLayout's analytics tag.
+ */
+export const ANALYTICS_ORIGINS: readonly string[] = ['https://cloud.umami.is'];
+
 const hashSources = (hashes: string[]): string => hashes.map((hash) => `'${hash}'`).join(' ');
 
 /**
  * The site CSP. Inline scripts and styles are pinned by hash; inline
  * event handlers and style attributes are denied outright (the markup
  * carries none). Remote blog images and https media stay loadable because
- * they are the site's core content.
+ * they are the site's core content. The analytics origin is allowed for the
+ * tracker script and its beacon endpoint only.
  */
 export function buildCsp({ scriptHashes, styleHashes }: InlineHashes): string {
+  const origins = ANALYTICS_ORIGINS.join(' ');
   return [
     `default-src 'self'`,
-    `script-src 'self'${scriptHashes.length ? ` ${hashSources(scriptHashes)}` : ''}`,
+    `script-src 'self' ${origins}${scriptHashes.length ? ` ${hashSources(scriptHashes)}` : ''}`,
     `script-src-attr 'none'`,
     `style-src 'self'${styleHashes.length ? ` ${hashSources(styleHashes)}` : ''}`,
     `style-src-attr 'none'`,
     `img-src 'self' data: https: http:`,
     `font-src 'self'`,
-    `connect-src 'self'`,
+    `connect-src 'self' ${origins}`,
     frameSrcDirective(),
     `media-src 'self' https:`,
     `object-src 'none'`,

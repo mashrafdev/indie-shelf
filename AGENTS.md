@@ -189,6 +189,11 @@ pnpm run format:check     # prettier --check .
   `error` listener plus an init sweep for pre-bundle failures), not inline handlers: the CSP is
   generated at build time into `dist/_headers` with inline script/style hashes (`src/lib/headers.ts`)
   and denies inline handlers and style attributes. Static security headers live in `public/_headers`.
+- Analytics is Umami cloud: one static tag in `BaseLayout.astro`; its origin is allowlisted for
+  `script-src` and `connect-src` via `ANALYTICS_ORIGINS` in `src/lib/headers.ts`. Never add
+  `data-astro-rerun` to that tag — Umami already hooks `pushState`/`popstate`, so re-running it on
+  every ClientRouter swap would double-count pageviews. E2E stubs the remote script in
+  `tests/e2e/fixtures.ts`; we do not use an Astro integration for this.
 - `pnpm run dev` and `build:cached` leave an existing fetched snapshot alone; only `seed` or the
   test pre-hooks overwrite it.
 - `PRD.md` and `audit/` exist only during a phased effort, driven by a maintainer-local

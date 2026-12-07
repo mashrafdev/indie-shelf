@@ -34,8 +34,9 @@
 - The `readSnapshot`/`readArticleBody` boundary guards and the default-account snapshot contract lock.
 - Embed allowlisting: provider validation, YouTube nocookie rewriting, autoplay stripping, enforced
   sandbox/media attributes, and placeholder fallback in both sanitizers.
-- Security headers: CSP hash collection and assembly, `frame-src` derivation from the embed
-  allowlist, the SVG-icon sandbox rule, and the static header contract.
+- Security headers: CSP hash collection and assembly, the analytics origin (Umami) allowed only in
+  `script-src`/`connect-src`, `frame-src` derivation from the embed allowlist, the SVG-icon sandbox
+  rule, and the static header contract.
 - i18n helpers: locale detection and direction, message interpolation, CLDR plurals (including the
   home description and filtered-count boundaries), number and date formatting, path localization,
   and localized page descriptions.

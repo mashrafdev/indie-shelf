@@ -24,7 +24,9 @@ function generatedCsp(): string {
 async function applyCsp(page: Page, csp: string): Promise<void> {
   await page.route('**/*', async (route) => {
     if (route.request().resourceType() !== 'document') {
-      await route.continue();
+      // Fall back to remaining routes (e.g. the analytics stub in fixtures),
+      // then the network, instead of swallowing them.
+      await route.fallback();
       return;
     }
     const response = await route.fetch();
@@ -67,13 +69,13 @@ test.describe('content security policy', () => {
     expect(headers.indexOf('/icons/*.svg')).toBeGreaterThan(headers.indexOf('/*'));
 
     expect(csp).toContain("default-src 'self'");
-    expect(csp).toMatch(/script-src 'self' 'sha256-[A-Za-z0-9+/=]+'/);
+    expect(csp).toMatch(/script-src 'self' https:\/\/cloud\.umami\.is 'sha256-[A-Za-z0-9+/=]+'/);
     expect(csp).toMatch(/style-src 'self' 'sha256-[A-Za-z0-9+/=]+'/);
     expect(csp).toContain("script-src-attr 'none'");
     expect(csp).toContain("style-src-attr 'none'");
     expect(csp).toContain("img-src 'self' data: https: http:");
     expect(csp).toContain("font-src 'self'");
-    expect(csp).toContain("connect-src 'self'");
+    expect(csp).toContain("connect-src 'self' https://cloud.umami.is");
     expect(csp).toContain(
       'frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://bandcamp.com https://open.spotify.com https://w.soundcloud.com',
     );
@@ -102,6 +104,10 @@ test.describe('content security policy', () => {
 
     // Inline image handlers are gone, so script-src-attr 'none' cannot break rows.
     expect(home).not.toContain('onerror=');
+
+    // The analytics tracker is emitted once per page with the configured site id.
+    expect(home).toContain('src="https://cloud.umami.is/script.js"');
+    expect(home).toContain('data-website-id="b56895c2-49b2-4abe-b9de-2fa506915e51"');
   });
 
   test('the site works under the generated CSP with zero violations', async ({ page }) => {
@@ -117,6 +123,14 @@ test.describe('content security policy', () => {
     // The inline boot script ran under its hash: js class + stored theme.
     await expect(page.locator('html')).toHaveClass(/js/);
     await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
+
+    // The analytics script is allowed by script-src: the fixtures stub ran.
+    const analytics = page.locator('script[src="https://cloud.umami.is/script.js"]');
+    await expect(analytics).toHaveAttribute(
+      'data-website-id',
+      'b56895c2-49b2-4abe-b9de-2fa506915e51',
+    );
+    await expect.poll(() => page.evaluate(() => 'umami' in window)).toBe(true);
 
     await page.locator('#theme-toggle').click();
     await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
@@ -164,6 +178,11 @@ test.describe('content security policy', () => {
     await page.locator('#blog-list .blog-link').first().click();
     await expect(page.locator('#blog-title')).toBeVisible();
     expect(new URL(page.url()).pathname).toContain('/blog/');
+
+    // A swap keeps the tracker alive without re-running it: the tracker hooks
+    // history itself, so data-astro-rerun would double-count pageviews.
+    await expect(analytics).not.toHaveAttribute('data-astro-rerun', 'true');
+    await expect.poll(() => page.evaluate(() => 'umami' in window)).toBe(true);
 
     // The compact drawer opens as a popover.
     await page.setViewportSize({ width: 390, height: 844 });
