@@ -24,7 +24,9 @@ Workers as static assets.
 Toolchain is pinned in `mise.toml` (Node `26.14.0`, pnpm `12.26.0`); `engines` in `package.json`
 declares the same minimums and `pnpm-workspace.yaml` sets `engineStrict: true`, so installs fail
 on a mismatch.
-Use pnpm only.
+Use pnpm only. TypeScript stays on 6.0.x: typescript-eslint 8.74 supports `<6.1.0` and crashes
+under 7.0 (`ERR_INTERNAL_ASSERTION`); do not accept a TypeScript 7 bump until typescript-eslint
+supports it.
 
 ```sh
 mise install
