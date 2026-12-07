@@ -74,6 +74,19 @@ test.describe('blog page', () => {
     expect(response.status()).toBe(404);
   });
 
+  test('post rows never render dead # links (#36)', async ({ page }) => {
+    const blog = sampleBlogWithItems();
+    await gotoBlog(page, blog.id);
+    await expect(page.locator('#blog-items a.title[href="#"]')).toHaveCount(0);
+    await expect(page.locator('#blog-items a[href=""]')).toHaveCount(0);
+
+    await page.goto(latestUrl(), { waitUntil: 'domcontentloaded' });
+    await page.locator('#post-list .row').first().waitFor({ state: 'attached' });
+    await expect(page.locator('#post-list a.title[href="#"]')).toHaveCount(0);
+    await expect(page.locator('#post-list a.row-source[href="#"]')).toHaveCount(0);
+    await expect(page.locator('#post-list a[href=""]')).toHaveCount(0);
+  });
+
   test('back link points to the account home', { tag: '@red' }, async ({ page }) => {
     const blog = sampleBlogWithItems();
     await gotoBlog(page, blog.id);

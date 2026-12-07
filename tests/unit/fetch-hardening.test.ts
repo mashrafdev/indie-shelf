@@ -226,7 +226,7 @@ test('snapshot guard and row models drop private-host images (#74)', () => {
     image: 'http://localhost/proxy/hello.jpg',
     items: [],
   };
-  const [row] = preparePosts([post], blogIndex, 0);
+  const [row] = preparePosts([post], blogIndex);
   assert.equal(row?.imageUrl, '');
 });
 

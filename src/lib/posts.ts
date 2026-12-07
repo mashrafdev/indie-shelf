@@ -28,30 +28,41 @@ export function sanitizedPostImage(post: FeedSnapshot): string {
 export function preparePosts(
   posts: FeedSnapshot[] | null | undefined,
   blogIndex: BlogIndex,
-  lcpIndex: number,
   locale: Locale = 'en',
 ): PreparedPost[] {
-  return (Array.isArray(posts) ? posts : []).map((post, index) => {
+  // Rows whose post link is not a safe http(s) URL are dropped, matching
+  // the blog page, instead of rendering dead href="#" title links (#36).
+  const rows = (Array.isArray(posts) ? posts : []).flatMap((post): PreparedPost[] => {
     const siteUrl = safeHttpUrl(post.siteUrl);
+    const postUrl = safeHttpUrl(post.link, siteUrl);
+    if (!postUrl) return [];
+
     const blogId = blogIndex.idForPost(post);
     const blog = blogIndex.byId.get(blogId);
 
-    return {
-      blogId,
-      title: post.title,
-      postUrl: safeHttpUrl(post.link, siteUrl) || '#',
-      date: post.date,
-      dateLabel: formatPostDate(post.date, locale),
-      desc: post.desc,
-      imageUrl: sanitizedPostImage(post),
-      siteHref: siteUrl || '#',
-      host: blog?.host || hostOf(siteUrl),
-      sourceName: post.site,
-      sourceInitial: initialOf(blog?.title || post.site),
-      sourceIcon: blog?.icon || '',
-      isLcp: index === lcpIndex,
-    };
+    return [
+      {
+        blogId,
+        title: post.title,
+        postUrl,
+        date: post.date,
+        dateLabel: formatPostDate(post.date, locale),
+        desc: post.desc,
+        imageUrl: sanitizedPostImage(post),
+        siteHref: siteUrl,
+        host: blog?.host || hostOf(siteUrl),
+        sourceName: post.site,
+        sourceInitial: initialOf(blog?.title || post.site),
+        sourceIcon: blog?.icon || '',
+        isLcp: false,
+      },
+    ];
   });
+
+  const lcpIndex = findLcpIndex(rows.map((row) => ({ image: row.imageUrl })));
+  for (const [index, row] of rows.entries()) row.isLcp = index === lcpIndex;
+
+  return rows;
 }
 
 export function prepareBlogItems(

@@ -2,7 +2,7 @@ import type { AccountSummary, Blog, FeedSnapshot, PageModel, SnapshotInput } fro
 import { createBlogIndex, getBlogEntries } from './blogs.ts';
 import { comparePosts, formatGeneratedDate } from './dates.ts';
 import { formatNumber, t, tn, type Locale } from './i18n.ts';
-import { findLcpIndex, preparePosts, sanitizedPostImage } from './posts.ts';
+import { preparePosts } from './posts.ts';
 import { safeHttpUrl } from './urls.ts';
 
 /** Title and description for one account's blog page. */
@@ -21,6 +21,7 @@ export function buildPageModel(
   const feedPosts = data?.posts;
   const unordered: FeedSnapshot[] = Array.isArray(feedPosts) ? feedPosts : [];
   // Canonical home order (issue #24), independent of snapshot producer order.
+  // LCP promotion happens inside preparePosts on sanitized rows (#27, #36).
   const now = new Date();
   const posts = [...unordered].sort((a, b) =>
     comparePosts(
@@ -29,15 +30,12 @@ export function buildPageModel(
       now,
     ),
   );
-  // LCP follows render validation (issue #27): a rejected first image
-  // string must not consume the promotion slot.
-  const lcpIndex = findLcpIndex(posts.map((post) => ({ image: sanitizedPostImage(post) })));
   const count = formatNumber(locale, blogs.length);
   const accountName = account.name.trim();
 
   return {
     title: t(locale, 'account.home.title', { account: accountName }),
-    posts: preparePosts(posts, blogIndex, lcpIndex, locale),
+    posts: preparePosts(posts, blogIndex, locale),
     blogs,
     description: t(locale, 'account.home.description', {
       count,

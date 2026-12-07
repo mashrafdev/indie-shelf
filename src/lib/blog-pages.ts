@@ -35,7 +35,7 @@ function prepareRows(items: FeedItem[], blog: Blog, locale: Locale): BlogRow[] {
 
   return prepareBlogItems(items, blog, locale).map((row) => ({
     ...row,
-    siteHref: siteUrl || '#',
+    siteHref: siteUrl,
     sourceName: blog.title,
     sourceInitial: initialOf(blog.title),
     sourceIcon: blog.icon,

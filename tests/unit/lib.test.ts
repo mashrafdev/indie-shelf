@@ -52,13 +52,13 @@ const makeFeedPost = (feedUrl: string, items: FeedItem[]): FeedSnapshot => ({
 });
 
 test('preparePosts output has no items property', () => {
-  const [row] = preparePosts([makePost()], blogIndex(), 0);
+  const [row] = preparePosts([makePost()], blogIndex());
 
   assert.equal(Object.hasOwn(row, 'items'), false);
 });
 
 test('preparePosts keeps the fields the latest row renders', () => {
-  const [row] = preparePosts([makePost()], blogIndex(), 0);
+  const [row] = preparePosts([makePost()], blogIndex());
 
   assert.equal(row.title, 'Hello world');
   assert.equal(row.postUrl, 'https://example.com/hello');
@@ -491,6 +491,36 @@ test('home LCP promotion skips a first image rejected at render (#27)', async ()
 });
 
 test('preparePosts carries the blog host for latest search (#25)', () => {
-  const [row] = preparePosts([makePost()], blogIndex(), 0);
+  const [row] = preparePosts([makePost()], blogIndex());
   assert.equal(row.host, 'example.com');
+});
+
+// #36: home rows with unsafe post links are dropped, matching the blog page,
+// instead of rendering dead href="#" title links.
+test('preparePosts drops posts whose link is not a safe http(s) URL (#36)', () => {
+  const rows = preparePosts(
+    [
+      makePost({ title: 'Bad link', link: 'javascript:alert(1)' }),
+      makePost({ title: 'Data link', link: 'data:text/html,<p>x</p>' }),
+      makePost({ title: 'Good link', link: 'https://example.com/good' }),
+    ],
+    blogIndex(),
+  );
+
+  assert.deepEqual(
+    rows.map((row) => row.title),
+    ['Good link'],
+  );
+  assert.equal(rows[0].postUrl, 'https://example.com/good');
+});
+
+test('preparePosts never emits a dead # href for post or site links (#36)', () => {
+  const rows = preparePosts(
+    [makePost({ siteUrl: 'javascript:alert(1)', link: 'https://example.com/good' })],
+    blogIndex(),
+  );
+
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].postUrl, 'https://example.com/good');
+  assert.equal(rows[0].siteHref, '');
 });
