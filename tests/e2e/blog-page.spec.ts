@@ -74,6 +74,24 @@ test.describe('blog page', () => {
     expect(response.status()).toBe(404);
   });
 
+  test('blog header links are never empty or nameless (#41)', async ({ page }) => {
+    const blog = sampleBlogWithItems();
+    await gotoBlog(page, blog.id);
+
+    const headerLinks = page.locator('.blog-detail-header a');
+    const count = await headerLinks.count();
+    expect(count).toBeGreaterThan(0);
+    for (let index = 0; index < count; index += 1) {
+      const link = headerLinks.nth(index);
+      const href = await link.getAttribute('href');
+      expect(href, `header link ${index} href`).toBeTruthy();
+      expect(href).not.toBe('#');
+      await expect(link).toHaveAccessibleName(/.+/);
+    }
+    await expect(page.locator('#blog-site-link')).toHaveAttribute('href', blog.siteUrl);
+    await expect(page.locator('#blog-feed-link')).toHaveAttribute('href', blog.feedUrl);
+  });
+
   test('post rows never render dead # links (#36)', async ({ page }) => {
     const blog = sampleBlogWithItems();
     await gotoBlog(page, blog.id);

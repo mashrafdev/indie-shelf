@@ -34,16 +34,22 @@ const countLabel = tn(locale, 'blog.itemCount', itemCount);
     <p class="blog-detail-meta">
       <span>
         {t(locale, 'blog.siteLabel')}
-        <a id="blog-site-link" href={siteUrl}>
-          {hostOf(siteUrl) || t(locale, 'blog.siteFallback')}
-        </a>
+        {siteUrl ? (
+          <a id="blog-site-link" href={siteUrl}>
+            {hostOf(siteUrl) || t(locale, 'blog.siteFallback')}
+          </a>
+        ) : (
+          <span id="blog-site-link">{blog.host || t(locale, 'blog.siteFallbackHost')}</span>
+        )}
       </span>
-      <span>
-        {t(locale, 'blog.feedLabel')}
-        <a class="blog-feed-url" id="blog-feed-link" href={feedUrl} dir="ltr">
-          {feedUrl}
-        </a>
-      </span>
+      {feedUrl && (
+        <span>
+          {t(locale, 'blog.feedLabel')}
+          <a class="blog-feed-url" id="blog-feed-link" href={feedUrl} dir="ltr">
+            {feedUrl}
+          </a>
+        </span>
+      )}
     </p>
   </header>
 
