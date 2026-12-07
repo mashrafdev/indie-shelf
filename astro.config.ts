@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { defineConfig, fontProviders } from 'astro/config';
 import { requireValidAccounts } from './src/lib/boundaries.ts';
+import { assembleHeaders, buildCsp, collectInlineHashes } from './src/lib/headers.ts';
 import { cloudflareRedirects } from './src/lib/redirects.ts';
 
 const accounts = requireValidAccounts(
@@ -29,6 +30,23 @@ export default defineConfig({
       hooks: {
         'astro:build:done': async ({ dir }) => {
           await writeFile(new URL('_redirects', dir), cloudflareRedirects(accounts.defaultId));
+        },
+      },
+    },
+    {
+      name: 'indie-shelf-headers',
+      hooks: {
+        // Pin the CSP to the inline scripts/styles this build emitted, so
+        // script-src and style-src need no 'unsafe-inline'.
+        'astro:build:done': async ({ dir }) => {
+          const entries = await readdir(dir, { recursive: true });
+          const htmlFiles = entries.filter((entry) => entry.endsWith('.html')).sort();
+          const documents = await Promise.all(
+            htmlFiles.map((file) => readFile(new URL(file, dir), 'utf8')),
+          );
+          const base = await readFile(new URL('_headers', dir), 'utf8');
+          const csp = buildCsp(collectInlineHashes(documents));
+          await writeFile(new URL('_headers', dir), assembleHeaders(base, csp));
         },
       },
     },

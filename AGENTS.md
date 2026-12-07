@@ -167,7 +167,10 @@ pnpm run format:check     # prettier --check .
 - Playwright's text matcher skips `NOSCRIPT` roots; target `.sidebar noscript p` for the no-JS note.
 - A fetched snapshot may reference icons that no longer exist; a few icon 404s in a cached build
   are data staleness, not a regression.
-- Inline `onerror="this.remove()"` on remote images is intentional; CSP hardening is out of scope.
+- Broken remote images are removed by `src/scripts/images.ts` (one delegated capture-phase
+  `error` listener plus an init sweep for pre-bundle failures), not inline handlers: the CSP is
+  generated at build time into `dist/_headers` with inline script/style hashes (`src/lib/headers.ts`)
+  and denies inline handlers and style attributes. Static security headers live in `public/_headers`.
 - `pnpm run dev` and `build:cached` leave an existing fetched snapshot alone; only `seed` or the
   test pre-hooks overwrite it.
 - `PRD.md` and `audit/` exist only during a phased effort (local `phased-work` skill). They are

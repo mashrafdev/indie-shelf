@@ -334,13 +334,6 @@ export function initReader(): void {
       destination.focus({ preventScroll: true });
     }
   });
-  target.body.addEventListener(
-    'error',
-    (event) => {
-      if (event.target instanceof HTMLImageElement) event.target.remove();
-    },
-    true,
-  );
 
   // `closedby="any"` is not supported everywhere yet. Require the press and
   // the release to happen outside the panel, so selecting text inside the

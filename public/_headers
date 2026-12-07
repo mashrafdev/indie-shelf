@@ -3,6 +3,11 @@
   Cache-Control: public, max-age=31556952, immutable
 
 # The rest of the site is small and changes on each deploy; keep revalidation.
+# The Content-Security-Policy is generated at build time (inline hashes) and
+# merged into this rule by src/lib/headers.ts; do not add one here.
 /*
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()

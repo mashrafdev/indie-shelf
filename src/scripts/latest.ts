@@ -149,13 +149,6 @@ export function initLatest(): void {
     { signal },
   );
 
-  list.addEventListener(
-    'error',
-    (event) => {
-      if (event.target instanceof HTMLImageElement) event.target.remove();
-    },
-    { capture: true, signal },
-  );
 
   // A bfcache restore keeps the rows but can drop the marks, so re-apply.
   window.addEventListener(

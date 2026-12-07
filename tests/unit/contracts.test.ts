@@ -99,6 +99,21 @@ test('production headers pin HTTPS with HSTS', () => {
   assert.match(headers, /Strict-Transport-Security:\s*max-age=31536000/);
 });
 
+test('production headers deny framing and limit referrers and permissions', () => {
+  const headers = readFileSync(new URL('../../public/_headers', import.meta.url), 'utf8');
+  assert.match(headers, /X-Content-Type-Options:\s*nosniff/);
+  assert.match(headers, /X-Frame-Options:\s*DENY/);
+  assert.match(headers, /Referrer-Policy:\s*strict-origin-when-cross-origin/);
+  assert.match(headers, /Permissions-Policy:[^\n]*camera=\(\)/);
+  assert.match(headers, /Permissions-Policy:[^\n]*microphone=\(\)/);
+  assert.match(headers, /Permissions-Policy:[^\n]*geolocation=\(\)/);
+  assert.match(headers, /Permissions-Policy:[^\n]*payment=\(\)/);
+  assert.match(headers, /Permissions-Policy:[^\n]*usb=\(\)/);
+  // The CSP is generated at build time with inline hashes; the static file
+  // must not carry a second policy that Cloudflare would join with it.
+  assert.ok(!/^\s+Content-Security-Policy:/m.test(headers));
+});
+
 test('article guard keeps only string bodies', () => {
   const items = readArticleItems({
     items: {

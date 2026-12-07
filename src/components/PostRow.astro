@@ -29,7 +29,6 @@ const showSource = variant !== 'blog';
                   height="16"
                   loading="lazy"
                   decoding="async"
-                  onerror="this.remove()"
                 />
               )}
               <span class="row-avatar-initial">{post.sourceInitial}</span>
@@ -69,7 +68,6 @@ const showSource = variant !== 'blog';
         loading={post.isLcp ? undefined : 'lazy'}
         decoding="async"
         referrerpolicy="no-referrer"
-        onerror="this.remove()"
       />
     )}
     <span class="row-arrow" aria-hidden="true">
