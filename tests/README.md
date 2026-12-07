@@ -11,7 +11,11 @@
 
 - The trimmed `preparePosts` latest-row model, including the absence of the feed `items` array.
 - `prepareBlogItems` mapping, unsafe-link rejection, LCP promotion, and empty blogs.
-- `highlightParts` matching and the text-only fallback.
+- `highlightParts` matching (including normalized and tokenized queries) and the text-only fallback.
+- Search keys and tokenized AND matching, canonical post ordering tie-breaks, and home LCP selection
+  after render validation.
+- Cloudflare `_redirects` generation (root/legacy redirects and canonical trailing-slash rules),
+  sitemap/robots generation from the route model, blog share-image selection, and Blog JSON-LD.
 - `blogItemsFromData` grouping and duplicate-feed merging.
 - Account config parsing, account/blog/article path builders, sequential fetch policy, output writing,
   and the accounts snapshot guard.
@@ -31,14 +35,16 @@
 - Account homes and blog routes: `/a/<account>/` and `/a/<account>/blog/<id>/` in both locales,
   per-account title/description/canonical, server-rendered items, the back link, unknown-ID 404s,
   and the retired `?blog=` and `/feeds/<id>.json` surfaces.
-- The collection switcher: account list, current marker, bypass-free links, keyboard and dismiss
-  gestures, RTL placement, theme continuity, and no-JS operation.
+- The collection switcher: account list, current marker, bypass-free links, shared-blog targets
+  with account-home fallback, keyboard and dismiss gestures, RTL placement, theme continuity, and
+  no-JS operation.
 - URL contract: `/` and `/ar/` redirect to the default account, legacy `/blog/<id>/` links redirect,
   and no account content is served at an unprefixed URL.
 - Navigation: sidebar links, server-rendered `aria-current`, no full document reload, title and
   canonical updates, heading focus, browser Back, and the absence of a `?blog=` query.
-- Latest-post search: title/blog matching, counts, empty state, clear button, Escape, `beforematch`,
-  `<mark>` highlights, `hidden="until-found"` rows, and image cleanup.
+- Latest-post search: title/blog/host matching, multi-word tokenized matching, counts, empty state,
+  clear button, Escape, `beforematch`, `<mark>` highlights (including normalized matches),
+  `hidden="until-found"` rows, and image cleanup.
 - Blog directory filtering by name and host, counts, empty state, Escape, selected-blog stability,
   and the reset that follows a navigation.
 - Compact drawer: popover mode, focus movement, inert background, Escape/close/backdrop dismissal,
@@ -67,6 +73,9 @@
 - Content Security Policy: the generated `dist/_headers` contract, theme/search/reader/drawer
   behavior under the injected CSP with zero violations, and broken-image removal without inline
   handlers.
+- Routing/SEO surfaces: localized 404 pages with recovery links in both locales, the generated
+  `sitemap.xml`/`robots.txt`, `_redirects` canonicalization rules, and `og:image`/twitter/Blog
+  JSON-LD share metadata on blog pages.
 
 Tests read the generated `src/data/accounts.json` through `tests/e2e/support.ts`. `pnpm run test:unit`
 and every E2E entry point run `pnpm run seed` first, so expectations follow the deterministic demo
