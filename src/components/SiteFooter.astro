@@ -5,6 +5,13 @@ import type { SiteFooterProps } from '../lib/types.ts';
 interface Props extends SiteFooterProps {}
 
 const { generatedLabel, locale } = Astro.props;
+
+// The credit names the typeface the locale's UI is actually set in:
+// IBM Plex Mono for English, the Arabic stack's primary font for Arabic.
+const fontHref =
+  locale === 'ar'
+    ? 'https://github.com/google/fonts/tree/main/ofl/notonaskharabic'
+    : 'https://github.com/google/fonts/tree/main/ofl/ibmplexmono';
 ---
 
 <footer class="site-footer">
@@ -21,7 +28,9 @@ const { generatedLabel, locale } = Astro.props;
     <p class="footer-credit">
       {generatedLabel && <>{t(locale, 'footer.updated', { date: generatedLabel })} </>}
       {t(locale, 'footer.fontBefore')}
-      <a href="https://github.com/google/fonts/tree/main/ofl/ibmplexmono">IBM Plex Mono</a>
+      <a href={fontHref} lang={locale === 'ar' ? 'en' : undefined}>
+        {t(locale, 'footer.fontName')}
+      </a>
       {t(locale, 'footer.fontAfter')}
     </p>
   </div>

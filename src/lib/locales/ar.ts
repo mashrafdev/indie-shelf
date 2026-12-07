@@ -120,6 +120,7 @@ export const ar = {
   'footer.note': 'غرفة قراءة يومية للويب المستقل. تُحفظ المقالات بواسطة قارئ Miniflux مستضاف ذاتيًا.',
   'footer.updated': 'آخر تحديث {date}.',
   'footer.fontBefore': 'مضبوط بخط ',
+  'footer.fontName': 'Noto Naskh Arabic',
   'footer.fontAfter': '، رخصة SIL OFL 1.1.',
 
   'reader.article': 'مقالة',

@@ -126,6 +126,7 @@ export const en = {
     'A daily reading room for the independent web. Posts are stored by a self-hosted Miniflux reader.',
   'footer.updated': 'Updated {date}.',
   'footer.fontBefore': 'Set in ',
+  'footer.fontName': 'IBM Plex Mono',
   'footer.fontAfter': ', SIL OFL 1.1.',
 
   'reader.article': 'Article',
