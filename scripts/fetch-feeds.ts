@@ -662,6 +662,19 @@ function iconExtension(buffer: Buffer): string | null {
   return null;
 }
 
+const ACTIVE_SVG_PATTERN =
+  /<script\b|<foreignObject\b|<iframe\b|<object\b|<embed\b|<form\b|\son[a-z]+\s*=|javascript:|vbscript:|data\s*:\s*text\/html/i;
+
+/**
+ * SVG icons are served as same-origin files, so active SVG content must never
+ * reach disk. Reject icons carrying scriptable markup; benign SVGs are kept
+ * byte-for-byte so legitimate artwork is not mangled.
+ */
+export function sanitizeSvgIcon(buffer: Buffer): Buffer | null {
+  const text = buffer.toString('utf8');
+  return ACTIVE_SVG_PATTERN.test(text) ? null : buffer;
+}
+
 function writeIconFile(feed: MinifluxFeed, buffer: Buffer, extension: string): string {
   mkdirSync(ICONS_DIR, { recursive: true });
   const id = String(feed.id).replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -687,7 +700,9 @@ async function fetchIcon(
 
     const extension = iconExtension(buffer);
     if (!extension) return '';
-    return writeIconFile(feed, buffer, extension);
+    const safeBuffer = extension === 'svg' ? sanitizeSvgIcon(buffer) : buffer;
+    if (!safeBuffer) return '';
+    return writeIconFile(feed, safeBuffer, extension);
   } catch (error) {
     const status = isHttpError(error) ? error.status : undefined;
     if (status !== 404) {

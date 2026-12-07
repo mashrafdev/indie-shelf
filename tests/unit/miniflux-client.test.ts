@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
 import test from 'node:test';
-import { fetchAccount, minifluxGet, normalizeServer } from '../../scripts/fetch-feeds.ts';
+import {
+  fetchAccount,
+  minifluxGet,
+  normalizeServer,
+  sanitizeSvgIcon,
+} from '../../scripts/fetch-feeds.ts';
 
 async function withServer(
   handler: Parameters<typeof createServer>[0],
@@ -205,6 +210,22 @@ test('fetchAccount counts a malformed entries payload separately from empty feed
     console.log = originalLog;
   }
   assert.ok(logs.some((line) => /MALFORMED FEED/.test(line) && /Broken/.test(line)));
+});
+
+test('sanitizeSvgIcon rejects active SVG content and keeps benign icons', () => {
+  const benign = Buffer.from(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>',
+  );
+  assert.equal(sanitizeSvgIcon(benign), benign);
+
+  for (const active of [
+    '<svg><script>alert(1)</script></svg>',
+    '<svg onload="alert(1)"></svg>',
+    '<svg><a href="javascript:alert(1)"><circle r="4"/></a></svg>',
+    '<svg><foreignObject><body>hi</body></foreignObject></svg>',
+  ]) {
+    assert.equal(sanitizeSvgIcon(Buffer.from(active)), null, active);
+  }
 });
 
 test('minifluxGet follows a same-origin redirect', async () => {
