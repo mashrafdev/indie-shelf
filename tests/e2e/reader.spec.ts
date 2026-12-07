@@ -597,6 +597,77 @@ test.describe('reader blank-article fallback (#30)', () => {
     await expect(page.locator('#reader-original')).toHaveAttribute('href', info.href);
   });
 
+  test('preserves responsive image markup with validated candidates (#31)', async ({ page }) => {
+    await gotoLatest(page);
+    const row = firstReaderRow(page);
+    const info = await rowLinkInfo(row);
+    await mockArticles(page, info.blogId, {
+      [urlKey(info.href)]: [
+        '<p>Responsive.</p>',
+        '<img src="https://example.com/small.png" srcset="https://example.com/small.png 480w, javascript:alert(1) 800w, https://example.com/large.png 1024w" sizes="(max-width: 600px) 100vw, 50vw" alt="photo">',
+        '<picture><source media="(min-width: 800px)" srcset="https://example.com/wide.png 1200w" type="image/png"><img src="https://example.com/narrow.png" alt="art"></picture>',
+      ].join(''),
+    });
+    await page.route('https://example.com/*.png', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body: onePixelPng }),
+    );
+
+    await row.locator('a.title').click();
+
+    const responsive = page.locator('#reader-body img[alt="photo"]');
+    await expect(responsive).toHaveAttribute('src', 'https://example.com/small.png');
+    await expect(responsive).toHaveAttribute(
+      'srcset',
+      'https://example.com/small.png 480w, https://example.com/large.png 1024w',
+    );
+    await expect(responsive).toHaveAttribute('sizes', '(max-width: 600px) 100vw, 50vw');
+
+    const source = page.locator('#reader-body picture > source');
+    await expect(source).toHaveCount(1);
+    await expect(source).toHaveAttribute('srcset', 'https://example.com/wide.png 1200w');
+    await expect(source).toHaveAttribute('media', '(min-width: 800px)');
+    await expect(page.locator('#reader-body picture > img')).toHaveAttribute(
+      'src',
+      'https://example.com/narrow.png',
+    );
+    await expect(page.locator('#reader-status')).toHaveText('Full article loaded.');
+  });
+
+  test('promotes lazy-load data-src images (#32)', async ({ page }) => {
+    await gotoLatest(page);
+    const row = firstReaderRow(page);
+    const info = await rowLinkInfo(row);
+    await mockArticles(page, info.blogId, {
+      [urlKey(info.href)]: [
+        '<p>Lazy.</p>',
+        '<img data-src="https://example.com/real.png" alt="data only">',
+        '<img src="https://example.com/placeholder.png" data-src="https://example.com/real2.png" alt="placeholder swap">',
+        '<img data-srcset="https://example.com/a.png 480w, https://example.com/b.png 1024w" sizes="100vw" alt="srcset only">',
+      ].join(''),
+    });
+    await page.route('https://example.com/*.png', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body: onePixelPng }),
+    );
+
+    await row.locator('a.title').click();
+
+    await expect(page.locator('#reader-body img[alt="data only"]')).toHaveAttribute(
+      'src',
+      'https://example.com/real.png',
+    );
+    await expect(page.locator('#reader-body img[alt="placeholder swap"]')).toHaveAttribute(
+      'src',
+      'https://example.com/real2.png',
+    );
+    const srcsetOnly = page.locator('#reader-body img[alt="srcset only"]');
+    await expect(srcsetOnly).toHaveAttribute('src', 'https://example.com/a.png');
+    await expect(srcsetOnly).toHaveAttribute(
+      'srcset',
+      'https://example.com/a.png 480w, https://example.com/b.png 1024w',
+    );
+    await expect(page.locator('#reader-status')).toHaveText('Full article loaded.');
+  });
+
   test('still loads an article whose only content is a working image', async ({ page }) => {
     await gotoLatest(page);
     const row = firstReaderRow(page);

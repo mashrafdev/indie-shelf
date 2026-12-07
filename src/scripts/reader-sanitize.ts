@@ -4,6 +4,13 @@ import {
   resolveEmbedSrc,
   resolveMediaSrc,
 } from '../lib/embeds.ts';
+import {
+  isValidMedia,
+  isValidMimeType,
+  isValidSizes,
+  resolveImageSource,
+  sanitizeSrcset,
+} from '../lib/srcset.ts';
 import { isPrivateHost } from '../lib/urls.ts';
 
 const READER_TAGS = new Set([
@@ -42,12 +49,14 @@ const READER_TAGS = new Set([
   'mark',
   'ol',
   'p',
+  'picture',
   'pre',
   'q',
   's',
   'samp',
   'section',
   'small',
+  'source',
   'span',
   'strong',
   'sub',
@@ -89,7 +98,6 @@ const READER_BLOCKED_TAGS = new Set([
   'option',
   'script',
   'select',
-  'source',
   'style',
   'svg',
   'template',
@@ -100,7 +108,8 @@ const READER_BLOCKED_TAGS = new Set([
 
 const READER_ATTRS: Record<string, Set<string>> = {
   a: new Set(['href', 'title']),
-  img: new Set(['src', 'alt', 'title', 'width', 'height']),
+  img: new Set(['src', 'srcset', 'sizes', 'alt', 'title', 'width', 'height']),
+  source: new Set(['srcset', 'sizes', 'media', 'type']),
   time: new Set(['datetime']),
   ol: new Set(['start']),
   th: new Set(['colspan', 'rowspan', 'scope']),
@@ -277,6 +286,23 @@ export function sanitizeReaderHtml(html: unknown, base: string): DocumentFragmen
         continue;
       }
 
+      // Lazy-load data-* attributes are read before the allowlist pass
+      // below removes them (#32).
+      const rawImage =
+        tag === 'img' || tag === 'source'
+          ? {
+              src: node.getAttribute('src'),
+              srcset: node.getAttribute('srcset'),
+              sizes: node.getAttribute('sizes'),
+              media: node.getAttribute('media'),
+              type: node.getAttribute('type'),
+              dataSrc: node.getAttribute('data-src'),
+              dataOriginal: node.getAttribute('data-original'),
+              dataLazySrc: node.getAttribute('data-lazy-src'),
+              dataSrcset: node.getAttribute('data-srcset'),
+            }
+          : null;
+
       const allowed = READER_ATTRS[tag] || new Set<string>();
       for (const attribute of [...node.attributes]) {
         const name = attribute.name.toLowerCase();
@@ -317,22 +343,56 @@ export function sanitizeReaderHtml(html: unknown, base: string): DocumentFragmen
           node.removeAttribute('target');
           node.removeAttribute('rel');
         }
-      } else if (tag === 'img') {
-        const src = readerUrl(node.getAttribute('src'), base);
-        let privateHost: boolean;
-        try {
-          privateHost = !src || isPrivateHost(new URL(src).hostname);
-        } catch {
-          privateHost = true;
-        }
-        if (!src || privateHost) {
+      } else if (tag === 'img' && rawImage) {
+        // Validate responsive candidates and promote lazy-load sources,
+        // mirroring the build layer (#31, #32). Private-host candidates
+        // are rejected inside the validator (#74), so a private src
+        // resolves to nothing and the image is dropped.
+        const { src, srcset } = resolveImageSource(rawImage, (url) => {
+          const resolved = readerUrl(url, base);
+          if (!resolved) return '';
+          try {
+            return isPrivateHost(new URL(resolved).hostname) ? '' : resolved;
+          } catch {
+            return '';
+          }
+        });
+        if (!src) {
           node.remove();
           continue;
         }
         node.setAttribute('src', src);
+        if (srcset) node.setAttribute('srcset', srcset);
+        else node.removeAttribute('srcset');
+        if (srcset && isValidSizes(rawImage.sizes))
+          node.setAttribute('sizes', rawImage.sizes ?? '');
+        else node.removeAttribute('sizes');
         node.setAttribute('loading', 'lazy');
         node.setAttribute('decoding', 'async');
         node.setAttribute('referrerpolicy', 'no-referrer');
+      } else if (tag === 'source' && rawImage) {
+        // <source> reaches here only inside <picture>: media elements
+        // were rebuilt above. Keep validated candidates only (#31).
+        const srcset = sanitizeSrcset(rawImage.srcset || rawImage.dataSrcset, (url) => {
+          const resolved = readerUrl(url, base);
+          if (!resolved) return '';
+          try {
+            return isPrivateHost(new URL(resolved).hostname) ? '' : resolved;
+          } catch {
+            return '';
+          }
+        });
+        if (!srcset) {
+          node.remove();
+          continue;
+        }
+        node.setAttribute('srcset', srcset);
+        if (isValidSizes(rawImage.sizes)) node.setAttribute('sizes', rawImage.sizes ?? '');
+        else node.removeAttribute('sizes');
+        if (isValidMedia(rawImage.media)) node.setAttribute('media', rawImage.media ?? '');
+        else node.removeAttribute('media');
+        if (isValidMimeType(rawImage.type)) node.setAttribute('type', rawImage.type ?? '');
+        else node.removeAttribute('type');
       }
 
       clean(node);

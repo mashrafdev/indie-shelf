@@ -32,6 +32,13 @@ import {
   resolveEmbedSrc,
   resolveMediaSrc,
 } from '../src/lib/embeds.ts';
+import {
+  isValidMedia,
+  isValidMimeType,
+  isValidSizes,
+  resolveImageSource,
+  sanitizeSrcset,
+} from '../src/lib/srcset.ts';
 import type { BlogDirectoryEntry, FeedSnapshot } from '../src/lib/types.ts';
 import {
   acquireFetchOutputLock,
@@ -762,12 +769,14 @@ const ARTICLE_TAGS = [
   'mark',
   'ol',
   'p',
+  'picture',
   'pre',
   'q',
   's',
   'samp',
   'section',
   'small',
+  'source',
   'span',
   'strong',
   'sub',
@@ -802,7 +811,19 @@ const ARTICLE_ATTRS: Record<string, string[]> = {
     'width',
     'height',
   ],
-  img: ['src', 'alt', 'title', 'width', 'height', 'loading', 'decoding', 'referrerpolicy'],
+  img: [
+    'src',
+    'srcset',
+    'sizes',
+    'alt',
+    'title',
+    'width',
+    'height',
+    'loading',
+    'decoding',
+    'referrerpolicy',
+  ],
+  source: ['srcset', 'sizes', 'media', 'type'],
   time: ['datetime'],
   ol: ['start'],
   th: ['colspan', 'rowspan', 'scope'],
@@ -981,7 +1002,21 @@ export function sanitizeArticle(content: unknown, base: string): string {
         return { tagName, attribs: next };
       },
       img(tagName, attribs) {
-        const src = articleUrl(attribs.src, base);
+        // Responsive candidates are validated one by one and lazy-load
+        // data-* sources are promoted, mirroring the browser layer
+        // (#31, #32). transformTags sees the raw attributes, so the
+        // data-* values are still available here.
+        const { src, srcset } = resolveImageSource(
+          {
+            src: attribs.src,
+            srcset: attribs.srcset,
+            dataSrc: attribs['data-src'],
+            dataOriginal: attribs['data-original'],
+            dataLazySrc: attribs['data-lazy-src'],
+            dataSrcset: attribs['data-srcset'],
+          },
+          (url) => articleUrl(url, base),
+        );
         if (!src || isBadImage(src)) return { tagName: 'span', attribs: {} };
         const next: Record<string, string> = {
           src,
@@ -989,10 +1024,26 @@ export function sanitizeArticle(content: unknown, base: string): string {
           decoding: 'async',
           referrerpolicy: 'no-referrer',
         };
+        if (srcset) next.srcset = srcset;
+        if (srcset && isValidSizes(attribs.sizes)) next.sizes = attribs.sizes;
         if (attribs.alt) next.alt = attribs.alt;
         if (attribs.title) next.title = attribs.title;
         if (/^\d{1,5}$/.test(attribs.width || '')) next.width = attribs.width;
         if (/^\d{1,5}$/.test(attribs.height || '')) next.height = attribs.height;
+        return { tagName, attribs: next };
+      },
+      source(tagName, attribs) {
+        // <source> reaches here only inside <picture>: media elements
+        // were already rewritten by replaceEmbeds. Keep validated
+        // responsive candidates; drop the element otherwise (#31).
+        const srcset = sanitizeSrcset(attribs.srcset || attribs['data-srcset'], (url) =>
+          articleUrl(url, base),
+        );
+        if (!srcset) return { tagName: 'span', attribs: {} };
+        const next: Record<string, string> = { srcset };
+        if (isValidSizes(attribs.sizes)) next.sizes = attribs.sizes;
+        if (isValidMedia(attribs.media)) next.media = attribs.media;
+        if (isValidMimeType(attribs.type)) next.type = attribs.type;
         return { tagName, attribs: next };
       },
     },
