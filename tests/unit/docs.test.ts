@@ -79,15 +79,40 @@ test('every workflow secret is documented in README or AGENTS', () => {
 });
 
 test('AGENTS toolchain, src/lib, and CI claims match reality', () => {
-  assert.ok(!agents.includes('enforced by `engines`'), 'engines only warns; it does not enforce');
-  assert.match(agents, /warns on a mismatch/);
+  assert.match(agents, /engineStrict/);
+  assert.ok(!agents.includes('warns on a mismatch'), 'engines are enforced via engine-strict');
 
   assert.ok(!agents.includes('pure build-time logic'), 'src/lib is not build-time only');
   assert.match(agents, /shared by build and browser/);
 
-  assert.ok(
-    !agents.includes('Verification order matches CI'),
-    'CI does not run the test suites, so the orders do not match',
-  );
-  assert.match(agents, /CI currently runs/);
+  assert.match(agents, /CI runs the same order/);
+  assert.ok(!agents.includes('CI currently runs no test suites'));
+});
+
+test('engines are enforced via pnpm-workspace engineStrict (#82)', () => {
+  // pnpm 12 reads engineStrict from pnpm-workspace.yaml; the npm-style
+  // engine-strict=true in .npmrc is ignored (verified 2026-12-07).
+  const workspace = read('pnpm-workspace.yaml');
+  assert.match(workspace, /^engineStrict: true$/m);
+});
+
+test('workflow actions are SHA-pinned and checkout credentials do not persist (#76)', () => {
+  const uses = [...deployWorkflow.matchAll(/uses:\s*([^\s#]+)/g)].map((match) => match[1]);
+  assert.ok(uses.length > 0, 'workflow should use actions');
+  for (const ref of uses) {
+    assert.match(ref ?? '', /@[0-9a-f]{40}$/, `${ref} must be pinned to a full commit SHA`);
+  }
+  assert.match(deployWorkflow, /persist-credentials:\s*false/);
+});
+
+test('CI gates deploys on unit and e2e suites (#82)', () => {
+  assert.match(deployWorkflow, /pnpm run test:unit/);
+  assert.match(deployWorkflow, /pnpm run test:e2e/);
+  assert.match(deployWorkflow, /playwright install/);
+  // Deploy is a separate job that needs the verify job and never runs on PRs.
+  assert.match(deployWorkflow, /needs:\s*verify/);
+  assert.match(deployWorkflow, /github\.event_name != 'pull_request'/);
+  const verifyAt = deployWorkflow.indexOf('test:unit');
+  const deployAt = deployWorkflow.indexOf('wrangler deploy');
+  assert.ok(verifyAt >= 0 && deployAt > verifyAt, 'tests must run before deploy');
 });

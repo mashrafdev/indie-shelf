@@ -18,7 +18,9 @@ Workers as static assets.
 ## Setup
 
 Toolchain is pinned in `mise.toml` (Node `26.14.0`, pnpm `12.26.0`); `engines` in `package.json`
-declares the same minimums and pnpm warns on a mismatch (it does not enforce them). Use pnpm only.
+declares the same minimums and `pnpm-workspace.yaml` sets `engineStrict: true`, so installs fail
+on a mismatch.
+Use pnpm only.
 
 ```sh
 mise install
@@ -54,8 +56,8 @@ pnpm run format:check     # prettier --check .
   `node --test --test-name-pattern=... tests/unit/i18n.test.ts` works, but run `pnpm run seed` first
   because the `pnpm run test:*` wrappers seed automatically.
 - Local verification order: `lint` → `format:check` → `typecheck` → `test:unit` →
-  `test:e2e`/`build`. CI currently runs `lint` → `format:check` → `typecheck` → `build` only; it
-  does not run the test suites.
+  `test:e2e`/`build`. CI runs the same order in its `verify` job (including both test suites);
+  the `deploy` job needs `verify` and never runs on pull requests.
 
 ## Generated data (most common trap)
 
@@ -150,9 +152,11 @@ pnpm run format:check     # prettier --check .
 - The origin is hardcoded in three places: `astro.config.ts` `site`,
   `tests/e2e/render.spec.ts`, and `tests/e2e/accounts.spec.ts` (`PRODUCTION_ORIGIN`). Update all
   three together when a custom domain is attached.
-- GitHub Actions runs lint → format:check → typecheck → `pnpm run build` → `wrangler deploy` on push
-  to `main`, every 6 hours, and on manual `workflow_dispatch`. CI currently runs no test suites;
-  run `test:unit`/`test:e2e` locally. Required secrets: `MINIFLUX_SERVER`, `MINIFLUX_ACCOUNTS` (or
+- GitHub Actions runs a `verify` job (lint → format:check → typecheck → `test:unit` → `test:e2e`
+  on the seed fixture, no secrets needed) on push to `main`, on pull requests, every 6 hours, and
+  on manual `workflow_dispatch`; the `deploy` job needs `verify`, is skipped on pull requests, and
+  runs `pnpm run build` → `wrangler deploy`. Actions are pinned to full SHAs and checkout does not
+  persist credentials. Required secrets: `MINIFLUX_SERVER`, `MINIFLUX_ACCOUNTS` (or
   `MINIFLUX_TOKEN`, with optional `MINIFLUX_ACCOUNT_NAME`), `CLOUDFLARE_API_TOKEN`,
   `CLOUDFLARE_ACCOUNT_ID`.
 - A secondary account that fails to fetch is logged (token redacted) and omitted; a failed default
