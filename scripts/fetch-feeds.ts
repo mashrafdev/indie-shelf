@@ -1686,7 +1686,8 @@ export async function fetchAccount(config: AccountConfig, serverUrl: string): Pr
       desc: latest.desc,
       image: cleanImage(latest.image),
       // The feed snapshot stays small; full article HTML lives in
-      // public/articles/<account>/<blog-id>.json and is fetched only on demand.
+      // per-article files under public/articles/<account>/<blog-id>/
+      // and is fetched only when an article opens (#69).
       items: items.map(({ title: itemTitle, link, date, desc, image }) => ({
         title: itemTitle,
         link,

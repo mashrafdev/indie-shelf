@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -149,25 +150,34 @@ test('writes namespaced articles and the accounts snapshot', () => {
 
     assert.deepEqual(written, { articleFiles: 4 });
 
+    // One file per article under <account>/<blogId>/<hash>.json (#69).
+    const hashOf = (key: string) =>
+      createHash('sha256').update(key, 'utf8').digest('hex').slice(0, 32);
     for (const path of [
-      'personal/shared-blog.json',
-      'personal/personal-only.json',
-      'work/shared-blog.json',
-      'work/work-only.json',
+      `personal/shared-blog/${hashOf('https://shared-blog.example/post')}.json`,
+      `personal/personal-only/${hashOf('https://personal-only.example/post')}.json`,
+      `work/shared-blog/${hashOf('https://shared-blog.example/post')}.json`,
+      `work/work-only/${hashOf('https://work-only.example/post')}.json`,
     ]) {
       assert.ok(existsSync(join(articlesDir, path)), `expected ${path}`);
     }
 
     assert.equal(existsSync(join(articlesDir, 'shared-blog.json')), false);
-    assert.deepEqual(readdirSync(join(articlesDir, 'work')).sort(), [
-      'shared-blog.json',
-      'work-only.json',
-    ]);
+    assert.equal(existsSync(join(articlesDir, 'work', 'shared-blog.json')), false);
+    assert.deepEqual(readdirSync(join(articlesDir, 'work')).sort(), ['shared-blog', 'work-only']);
 
-    const article = JSON.parse(readFileSync(join(articlesDir, 'work', 'shared-blog.json'), 'utf8'));
-    assert.deepEqual(article, {
-      items: { 'https://shared-blog.example/post': '<p>shared-blog</p>' },
-    });
+    const article = JSON.parse(
+      readFileSync(
+        join(
+          articlesDir,
+          'work',
+          'shared-blog',
+          `${hashOf('https://shared-blog.example/post')}.json`,
+        ),
+        'utf8',
+      ),
+    );
+    assert.deepEqual(article, { html: '<p>shared-blog</p>' });
 
     const accountsSnapshot = JSON.parse(readFileSync(join(dataDir, 'accounts.json'), 'utf8'));
     assert.equal(accountsSnapshot.defaultId, 'personal');

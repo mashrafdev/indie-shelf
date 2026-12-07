@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures.ts';
 import type { Locator, Page } from '@playwright/test';
 import {
+  articleHash,
   blogUrl,
   defaultAccountId,
   escapeHtml,
@@ -499,7 +500,9 @@ test.describe('article reader on a blog page', () => {
     });
 
     const articleRequest = page.waitForRequest((request) =>
-      new URL(request.url()).pathname.endsWith(`/articles/${defaultAccountId}/${blog.id}.json`),
+      new RegExp(`/articles/${defaultAccountId}/${blog.id}/[0-9a-f]{32}\\.json$`).test(
+        new URL(request.url()).pathname,
+      ),
     );
     await row.locator('a.title').click();
 
@@ -754,6 +757,57 @@ test.describe('reader blank-article fallback (#30)', () => {
     expect(await badQ.getAttribute('cite')).toBeNull();
     const goodQ = page.locator('#reader-body q', { hasText: 'good q cite' });
     await expect(goodQ).toHaveAttribute('cite', 'https://example.com/q');
+  });
+
+  test('fetches only the opened article file, one per article (#69)', async ({ page }) => {
+    const blog = sampleBlogWithItems();
+    await gotoBlog(page, blog.id);
+
+    const rows = page.locator('#blog-items .row[data-blog-id]:has(a.title[href^="http"])');
+    const first = await rowInfo(rows.nth(0));
+    const second = await rowInfo(rows.nth(1));
+    expect(second.href).not.toBe(first.href);
+
+    const filler = `<p>${'archive filler '.repeat(400)}</p>`;
+    await mockArticles(page, blog.id, {
+      [urlKey(first.href)]: '<p>First per-article body.</p>',
+      [urlKey(second.href)]: '<p>Second per-article body.</p>',
+      'https://example.com/never-opened': filler,
+    });
+
+    const requested: string[] = [];
+    const payloads: number[] = [];
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url());
+      if (pathname.startsWith('/articles/')) requested.push(pathname);
+    });
+    page.on('response', (response) => {
+      const { pathname } = new URL(response.url());
+      if (!pathname.startsWith('/articles/')) return;
+      void response
+        .body()
+        .then((body) => payloads.push(body.length))
+        .catch(() => undefined);
+    });
+
+    await rows.nth(0).locator('a.title').click();
+    await expect(page.locator('#reader-body')).toContainText('First per-article body.');
+    expect(requested).toEqual([
+      `/articles/${defaultAccountId}/${blog.id}/${articleHash(urlKey(first.href))}.json`,
+    ]);
+
+    await page.locator('#reader-close').click();
+    await expect(page.locator('#reader')).toHaveJSProperty('open', false);
+
+    await rows.nth(1).locator('a.title').click();
+    await expect(page.locator('#reader-body')).toContainText('Second per-article body.');
+    expect(requested).toEqual([
+      `/articles/${defaultAccountId}/${blog.id}/${articleHash(urlKey(first.href))}.json`,
+      `/articles/${defaultAccountId}/${blog.id}/${articleHash(urlKey(second.href))}.json`,
+    ]);
+    // Each open transferred a single small article, not the blog archive.
+    expect(payloads.length).toBeGreaterThanOrEqual(2);
+    for (const payload of payloads) expect(payload).toBeLessThan(1000);
   });
 
   test('still loads an article whose only content is a working image', async ({ page }) => {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { readArticleItems, readSnapshot } from '../../src/lib/boundaries.ts';
+import { readArticleBody, readSnapshot } from '../../src/lib/boundaries.ts';
 
 const accountsFixture: {
   generatedAt: string;
@@ -115,15 +115,9 @@ test('production headers deny framing and limit referrers and permissions', () =
 });
 
 test('article guard keeps only string bodies', () => {
-  const items = readArticleItems({
-    items: {
-      'https://example.com/a': '<p>Stored body</p>',
-      'https://example.com/b': 42,
-      'https://example.com/c': null,
-    },
-  });
-
-  assert.deepEqual([...items.entries()], [['https://example.com/a', '<p>Stored body</p>']]);
-  assert.equal(readArticleItems(null).size, 0);
-  assert.equal(readArticleItems({ items: 'not-an-object' }).size, 0);
+  assert.equal(readArticleBody({ html: '<p>Stored body</p>' }), '<p>Stored body</p>');
+  assert.equal(readArticleBody({ html: 42 }), null);
+  assert.equal(readArticleBody({ html: null }), null);
+  assert.equal(readArticleBody(null), null);
+  assert.equal(readArticleBody({ items: { a: '<p>x</p>' } }), null);
 });

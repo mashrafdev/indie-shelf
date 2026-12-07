@@ -19,7 +19,7 @@
 - `blogItemsFromData` grouping and duplicate-feed merging.
 - Account config parsing, account/blog/article path builders, sequential fetch policy, output writing,
   and the accounts snapshot guard.
-- The `readSnapshot`/`readArticleItems` boundary guards and the default-account snapshot contract lock.
+- The `readSnapshot`/`readArticleBody` boundary guards and the default-account snapshot contract lock.
 - Embed allowlisting: provider validation, YouTube nocookie rewriting, autoplay stripping, enforced
   sandbox/media attributes, and placeholder fallback in both sanitizers.
 - Security headers: CSP hash collection and assembly, `frame-src` derivation from the embed

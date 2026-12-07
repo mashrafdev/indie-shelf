@@ -1,5 +1,5 @@
-import { articlePath } from '../lib/accounts.ts';
-import { readArticleItems } from '../lib/boundaries.ts';
+import { articleKeyHash, articlePath } from '../lib/accounts.ts';
+import { readArticleBody } from '../lib/boundaries.ts';
 import { localeOf, t } from '../lib/i18n.ts';
 import { safeHttpUrl, urlKey } from '../lib/urls.ts';
 import { sanitizeReaderHtml } from './reader-sanitize.ts';
@@ -63,8 +63,8 @@ function hasVisibleContent(root: ParentNode): boolean {
   return root.querySelector(MEDIA_SELECTOR) !== null;
 }
 
-// Per-account and per-blog article files are cached across navigations.
-const articleCache = new Map<string, Promise<Map<string, string> | null>>();
+// Per-article files are cached by path across navigations (#69).
+const articleCache = new Map<string, Promise<string | null>>();
 const initializedReaders = new WeakSet<HTMLDialogElement>();
 
 let nodes: ReaderNodes | null = null;
@@ -280,28 +280,46 @@ function showContent(
   void appendFragment(nodes, fragment, token);
 }
 
-function loadArticles(account: string, blogId: string): Promise<Map<string, string> | null> {
-  const cacheKey = `${account}/${blogId}`;
-  const cached = articleCache.get(cacheKey);
+function fetchArticleFile(path: string): Promise<string | null> {
+  const cached = articleCache.get(path);
   if (cached) return cached;
-
-  const path = articlePath(account, blogId);
 
   const promise = fetch(new URL(path, document.baseURI), {
     headers: { accept: 'application/json' },
   })
     .then((response) => {
+      // A 404 is a definitive "not stored"; other failures may be
+      // transient, so they clear the cache for a later retry.
+      if (response.status === 404) return null;
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return response.json();
     })
-    .then((data: unknown) => readArticleItems(data))
+    .then((data: unknown) => readArticleBody(data))
     .catch(() => {
-      articleCache.delete(cacheKey);
+      articleCache.delete(path);
       return null;
     });
 
-  articleCache.set(cacheKey, promise);
+  articleCache.set(path, promise);
   return promise;
+}
+
+// Fetch only the opened article's file (#69). Stored keys keep their URL
+// fragment (fragment-distinct posts stay distinct); when the exact key
+// misses, retry with the hashless key so links carrying an extra
+// fragment still find their article.
+async function loadArticle(
+  account: string,
+  blogId: string,
+  original: string,
+): Promise<string | null> {
+  const key = urlKey(original, document.baseURI);
+  const html = await fetchArticleFile(articlePath(account, blogId, await articleKeyHash(key)));
+  if (html !== null) return html;
+
+  const hashlessKey = key.split('#')[0] || key;
+  if (hashlessKey === key) return null;
+  return fetchArticleFile(articlePath(account, blogId, await articleKeyHash(hashlessKey)));
 }
 
 function openReader(
@@ -345,12 +363,8 @@ function openReader(
     return;
   }
 
-  loadArticles(target.account, blogId).then((articles) => {
+  loadArticle(target.account, blogId, original).then((html) => {
     if (token !== requestToken || !target.reader.open) return;
-    const key = urlKey(original, document.baseURI);
-    const hashlessKey = key.split('#')[0] || key;
-    const html =
-      articles?.get(key) ?? (hashlessKey !== key ? articles?.get(hashlessKey) : undefined);
     if (!html) {
       showFallback(summary, t(locale, 'reader.missingReason'));
       return;

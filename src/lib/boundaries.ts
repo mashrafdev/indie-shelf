@@ -181,13 +181,10 @@ export function loadAccountsSnapshotText(text: string): AccountsSnapshot {
   return requireValidAccounts(parsed);
 }
 
-/** Read `/articles/<id>.json`; non-string bodies are dropped, not rendered. */ export function readArticleItems(
-  value: unknown,
-): Map<string, string> {
-  const record = isRecord(value) && isRecord(value.items) ? value.items : {};
-  const items = new Map<string, string>();
-  for (const [key, entry] of Object.entries(record)) {
-    if (typeof entry === 'string') items.set(key, entry);
-  }
-  return items;
+/**
+ * Read one per-article file (`/articles/<id>/<blogId>/<hash>.json`, #69);
+ * anything but a string `html` body reads as missing, never rendered.
+ */
+export function readArticleBody(value: unknown): string | null {
+  return isRecord(value) && typeof value.html === 'string' ? value.html : null;
 }

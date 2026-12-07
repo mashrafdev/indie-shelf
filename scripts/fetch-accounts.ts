@@ -3,6 +3,7 @@
  * the sequential fetch policy and the output tree can be unit-tested with fake
  * accounts and no network access.
  */
+import { createHash } from 'node:crypto';
 import {
   closeSync,
   mkdirSync,
@@ -15,8 +16,13 @@ import {
   writeSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import type { AccountConfig } from '../src/lib/accounts.ts';
+import { ARTICLE_HASH_LENGTH, type AccountConfig } from '../src/lib/accounts.ts';
 import type { BlogDirectoryEntry, FeedSnapshot } from '../src/lib/types.ts';
+
+/** Per-article file name hash (#69); the browser computes the same digest. */
+export function articleFileHash(key: string): string {
+  return createHash('sha256').update(key, 'utf8').digest('hex').slice(0, ARTICLE_HASH_LENGTH);
+}
 
 export interface AccountArticle {
   blogId: string;
@@ -184,11 +190,15 @@ export function writeAccountOutputs(
       const accountDir = join(tmpDir, result.id);
       mkdirSync(accountDir, { recursive: true });
 
+      // One file per article (#69): the reader fetches only the opened
+      // article instead of the blog's whole archive.
       for (const article of result.articles) {
-        writeJsonAtomic(join(accountDir, `${article.blogId}.json`), {
-          items: article.items,
-        });
-        articleFiles += 1;
+        for (const [key, html] of Object.entries(article.items)) {
+          writeJsonAtomic(join(accountDir, article.blogId, `${articleFileHash(key)}.json`), {
+            html,
+          });
+          articleFiles += 1;
+        }
       }
     }
 

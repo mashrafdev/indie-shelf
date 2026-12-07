@@ -138,9 +138,9 @@ export interface HighlightPart {
   match: boolean;
 }
 
-/** Stored article bodies, keyed by URL without the hash. */
+/** One stored article body per file, fetched only when opened (#69). */
 export interface ArticleFile {
-  items: Record<string, string>;
+  html: string;
 }
 
 export type IconName =

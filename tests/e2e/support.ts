@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { Page, Locator, Route } from '@playwright/test';
 import { readAccounts } from '../../src/lib/boundaries.ts';
@@ -141,6 +142,10 @@ export function firstReaderRow(page: Page): Locator {
   return page.locator('#post-list .row[data-blog-id]:has(a.title[href^="http"])').first();
 }
 
+/** Per-article file hash (#69), mirroring the build and browser digests. */
+export const articleHash = (key: string): string =>
+  createHash('sha256').update(key, 'utf8').digest('hex').slice(0, 32);
+
 export async function mockArticles(
   page: Page,
   blogId: string,
@@ -148,18 +153,32 @@ export async function mockArticles(
   options: { status?: number } = {},
 ): Promise<void> {
   const { status = 200 } = options;
+  const byHash = new Map(
+    Object.entries(items).map(([key, html]) => [articleHash(key), html] as const),
+  );
 
   await page.route(
-    `**/articles/${encodeURIComponent(defaultAccountId)}/${blogId}.json`,
+    `**/articles/${encodeURIComponent(defaultAccountId)}/${blogId}/*.json`,
     async (route: Route) => {
       if (status !== 200) {
         await route.fulfill({ status, contentType: 'text/plain', body: 'article error' });
         return;
       }
+      const pathname = new URL(route.request().url()).pathname;
+      const hash =
+        pathname
+          .split('/')
+          .pop()
+          ?.replace(/\.json$/, '') ?? '';
+      const html = byHash.get(hash);
+      if (html === undefined) {
+        await route.fulfill({ status: 404, contentType: 'text/plain', body: 'no article' });
+        return;
+      }
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ items }),
+        body: JSON.stringify({ html }),
       });
     },
   );

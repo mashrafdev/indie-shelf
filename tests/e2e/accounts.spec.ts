@@ -399,7 +399,9 @@ test.describe('account isolation and navigation', () => {
     await page.locator(`#blog-items .row[data-blog-id="${blog.id}"] a.title`).first().click();
 
     const loaded = await request;
-    expect(new URL(loaded.url()).pathname).toBe(accountArticlePath(work.id, blog.id));
+    expect(new URL(loaded.url()).pathname).toBe(
+      accountArticlePath(work.id, blog.id, urlKey(info.href)),
+    );
     await expect(page.locator('#reader-body')).toContainText('Namespaced article body.');
   });
 
@@ -428,7 +430,7 @@ test.describe('account isolation and navigation', () => {
 
     await expect(page.locator('#reader-body')).toContainText('Work account article.');
     await expect(page.locator('#reader-body')).not.toContainText('Personal account article.');
-    expect(requested).not.toContain(accountArticlePath(personal.id, shared.id));
+    expect(requested).not.toContain(accountArticlePath(personal.id, shared.id, urlKey(info.href)));
   });
 
   test('keeps modifier-clicks and non-blog rows direct', { tag: '@red' }, async ({ page }) => {

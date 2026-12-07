@@ -126,9 +126,9 @@ pnpm run format:check     # prettier --check .
   must read current nodes from module state, because `ClientRouter` replaces `<body>`.
 - `sidebar.ts` and `reader.ts` read the locale from the live `document.documentElement.lang`, since
   a swap can change it.
-- The reader takes its account from `#reader[data-account]`, fetches
-  `/articles/<account>/<blog-id>.json` (cached per account + blog), and sanitizes HTML twice: at
-  build and in the browser.
+- The reader takes its account from `#reader[data-account]`, fetches the opened article's
+  `/articles/<account>/<blog-id>/<sha256-prefix>.json` file (cached per article), and sanitizes
+  HTML twice: at build and in the browser.
 - The article sheet and compact drawer are navigation surfaces, not routes: neither may push a
   history entry.
 - `BaseLayout` keeps the inline `applyBootState()` script (`js` class + stored theme) before paint

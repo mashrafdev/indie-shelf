@@ -134,7 +134,7 @@ const blogIndex: BlogIndex = {
 };
 
 const articleFile: ArticleFile = {
-  items: { 'https://example.com/hello': '<p>Hello</p>' },
+  html: '<p>Hello</p>',
 };
 
 const highlightPart: HighlightPart = { text: 'Hello', match: true };
@@ -197,7 +197,7 @@ expectType<string>(preparedPost.dateLabel);
 expectType<string>(preparedPost.sourceName);
 expectType<boolean>(preparedPost.isLcp);
 expectType<string>(blogRow.siteHref);
-expectType<string>(articleFile.items['https://example.com/hello'] ?? '');
+expectType<string>(articleFile.html);
 expectType<boolean>(highlightPart.match);
 expectType<PostRowModel>(preparedPost);
 

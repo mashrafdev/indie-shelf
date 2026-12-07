@@ -131,11 +131,30 @@ export function accountDirectoryFragmentPath(id: string): string {
   return accountPath(id, '/directory/');
 }
 
-/** `/articles/<id>/<blogId>.json` */
-export function articlePath(id: string, blogId: string): string {
+/** Hex characters of the SHA-256 article-key hash used in file names (#69). */
+export const ARTICLE_HASH_LENGTH = 32;
+
+/**
+ * Hash of one article key (its full URL, fragment included so
+ * fragment-distinct posts stay distinct). The build computes the same
+ * digest with node:crypto; both truncate to ARTICLE_HASH_LENGTH.
+ */
+export async function articleKeyHash(key: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+  return [...new Uint8Array(digest)]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('')
+    .slice(0, ARTICLE_HASH_LENGTH);
+}
+
+/** `/articles/<id>/<blogId>/<hash>.json` — one file per article (#69). */
+export function articlePath(id: string, blogId: string, hash: string): string {
   assertAccountId(id);
   assertBlogId(blogId);
-  return `/articles/${id}/${encodeURIComponent(blogId)}.json`;
+  if (!new RegExp(`^[0-9a-f]{${ARTICLE_HASH_LENGTH}}$`).test(hash)) {
+    throw new Error('Invalid article hash.');
+  }
+  return `/articles/${id}/${encodeURIComponent(blogId)}/${hash}.json`;
 }
 
 function assertAccountId(id: string): void {

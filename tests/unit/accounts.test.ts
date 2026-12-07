@@ -101,15 +101,19 @@ test('builds account and article paths', () => {
   assert.equal(accountPath('work', 'blog/example'), '/a/work/blog/example/');
 
   assert.equal(accountBlogPath('work', 'example-com'), '/a/work/blog/example-com/');
-  assert.equal(articlePath('work', 'example-com'), '/articles/work/example-com.json');
+  assert.equal(
+    articlePath('work', 'example-com', 'a'.repeat(32)),
+    `/articles/work/example-com/${'a'.repeat(32)}.json`,
+  );
   assert.equal(accountDirectoryPath('work'), '/a/work/blogs/');
   assert.equal(accountDirectoryFragmentPath('work'), '/a/work/directory/');
 
   assert.throws(() => accountPath('Work'), /account id/i);
   assert.throws(() => accountBlogPath('work', ''), /blog id/i);
-  assert.throws(() => articlePath('work', ''), /blog id/i);
+  assert.throws(() => articlePath('work', '', 'a'.repeat(32)), /blog id/i);
   assert.throws(() => accountBlogPath('Work', 'example-com'), /account id/i);
-  assert.throws(() => articlePath('Work', 'example-com'), /account id/i);
+  assert.throws(() => articlePath('Work', 'example-com', 'a'.repeat(32)), /account id/i);
+  assert.throws(() => articlePath('work', 'example-com', 'not-a-hash'), /article hash/i);
 });
 
 test('validates account ids', () => {
