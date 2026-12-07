@@ -6,9 +6,10 @@ interface Props extends PostRowProps {}
 
 const { post, variant = 'latest' } = Astro.props;
 const showSource = variant !== 'blog';
+const searchHost = 'host' in post ? post.host : '';
 ---
 
-<li class="row" data-blog-id={post.blogId}>
+<li class="row" data-blog-id={post.blogId} data-host={searchHost || undefined}>
   <div class="row-inner">
     <div class="body">
       <h2>

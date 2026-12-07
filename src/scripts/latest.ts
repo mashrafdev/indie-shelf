@@ -70,7 +70,7 @@ export function initLatest(): void {
       source,
       titleText,
       sourceText,
-      key: toSearchKey(`${titleText} ${sourceText}`),
+      key: toSearchKey(`${titleText} ${sourceText} ${row.dataset.host ?? ''}`),
     };
   });
 

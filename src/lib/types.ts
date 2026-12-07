@@ -103,6 +103,8 @@ export interface RowBase {
 /** Home-page row model from `preparePosts`. Never carries feed `items`. */
 export interface PreparedPost extends RowBase {
   siteHref: string;
+  /** Blog host, part of the latest-search key (issue #25). */
+  host: string;
   sourceName: string;
   sourceInitial: string;
   sourceIcon: string;

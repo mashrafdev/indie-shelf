@@ -9,7 +9,7 @@ import type {
 import { formatPostDate } from './dates.ts';
 import { t, type Locale } from './i18n.ts';
 import { initialOf } from './search.ts';
-import { safeHttpUrl, safeImageUrl } from './urls.ts';
+import { hostOf, safeHttpUrl, safeImageUrl } from './urls.ts';
 
 // Promote an image only when it is close to the top of the feed; otherwise let
 // every thumbnail load lazily.
@@ -40,6 +40,7 @@ export function preparePosts(
       desc: post.desc,
       imageUrl: post.image ? safeImageUrl(post.image, siteUrl) : '',
       siteHref: siteUrl || '#',
+      host: blog?.host || hostOf(siteUrl),
       sourceName: post.site,
       sourceInitial: initialOf(blog?.title || post.site),
       sourceIcon: blog?.icon || '',

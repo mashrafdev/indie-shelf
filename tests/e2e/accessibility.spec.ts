@@ -8,7 +8,7 @@ test.describe('accessibility smoke checks', () => {
     await expect(page.getByRole('main')).toHaveAttribute('id', 'main-content');
     await expect(page.getByRole('navigation', { name: 'All blogs' })).toBeVisible();
     await expect(page.getByRole('search', { name: 'Search posts' })).toBeVisible();
-    await expect(page.getByLabel('Search posts by title or blog name')).toBeVisible();
+    await expect(page.getByLabel('Search posts by title, blog name, or host')).toBeVisible();
     await expect(page.getByLabel('Filter blogs by name or site')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Latest posts' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Blogs' })).toBeVisible();
