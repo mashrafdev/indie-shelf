@@ -8,7 +8,15 @@ interface Props extends AccountBlogProps {}
 
 export const getStaticPaths = () => accountBlogPaths(readAccounts(accountsData), 'ar');
 
-const { account, accounts, data, blog, rows } = Astro.props;
+const { account, accounts, blogIdsByAccount, data, blog, rows } = Astro.props;
 ---
 
-<BlogPage locale="ar" blog={blog} rows={rows} account={account} accounts={accounts} data={data} />
+<BlogPage
+  locale="ar"
+  blog={blog}
+  rows={rows}
+  account={account}
+  accounts={accounts}
+  blogIdsByAccount={blogIdsByAccount}
+  data={data}
+/>

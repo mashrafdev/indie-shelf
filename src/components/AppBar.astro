@@ -1,12 +1,21 @@
 ---
 import Icon from './Icon.astro';
-import { accountPath } from '../lib/accounts.ts';
+import { accountPath, accountSwitchPath } from '../lib/accounts.ts';
+import { langForContent } from '../lib/content-lang.ts';
 import { localizePath, LOCALE_INFO, t } from '../lib/i18n.ts';
 import type { AppBarProps } from '../lib/types.ts';
 
 interface Props extends AppBarProps {}
 
-const { generatedLabel, locale, path, account, accounts } = Astro.props;
+const {
+  generatedLabel,
+  locale,
+  path,
+  account,
+  accounts,
+  blogId = null,
+  blogIdsByAccount,
+} = Astro.props;
 const homeHref = localizePath(locale, accountPath(account.id));
 const alternateLocale = locale === 'ar' ? 'en' : 'ar';
 const alternateHref = localizePath(alternateLocale, path);
@@ -41,7 +50,11 @@ const alternateName = LOCALE_INFO[alternateLocale].nativeName;
             <Icon name="layers" class="account-switch-icon" />
             <span class="account-switch-copy">
               <span class="account-switch-eyebrow">{t(locale, 'account.switchEyebrow')}</span>
-              <span class="account-switch-name" dir="auto">
+              <span
+                class="account-switch-name"
+                dir="auto"
+                lang={langForContent(account.name, locale)}
+              >
                 {account.name}
               </span>
             </span>
@@ -52,11 +65,15 @@ const alternateName = LOCALE_INFO[alternateLocale].nativeName;
               <li>
                 <a
                   class="account-link"
-                  href={localizePath(locale, accountPath(entry.id))}
+                  href={localizePath(locale, accountSwitchPath(entry.id, blogId, blogIdsByAccount))}
                   data-account-id={entry.id}
                   aria-current={entry.id === account.id ? 'true' : undefined}
                 >
-                  <span class="account-link-name" dir="auto">
+                  <span
+                    class="account-link-name"
+                    dir="auto"
+                    lang={langForContent(entry.name, locale)}
+                  >
                     {entry.name}
                   </span>
                 </a>

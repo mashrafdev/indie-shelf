@@ -2,6 +2,12 @@
   box-sizing: border-box;
 }
 
+html {
+  /* Fragment and focus scrolling (skip link, in-page anchors) must land
+     below the sticky app bar instead of underneath it. */
+  scroll-padding-top: calc(var(--app-bar-height) + 1rem);
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -173,7 +179,7 @@ button {
   padding-inline: 2.25rem 0.8rem;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 0.55rem;
 }
 
@@ -192,6 +198,15 @@ button {
   font-size: 0.74rem;
 }
 
+/* Search, filter, and theme switching are JS-only: without the boot
+   script's js class they would render enabled but dead, so hide them
+   and let the static counts and links carry the no-JS page (#62).
+   The sidebar toggle already follows this pattern via js-ready. */
+:root:not(.js) .search-field,
+:root:not(.js) .theme-toggle {
+  display: none;
+}
+
 @media (max-width: 40em) {
   .page {
     padding-inline: 0.85rem;
@@ -208,10 +223,9 @@ button {
     min-inline-size: 2.75rem;
   }
 
-  .blog-link {
-    min-block-size: 2.75rem;
-    padding-block: 0.5rem;
-  }
+  /* The .blog-link enlargement lives in sidebar.css after the base
+     .blog-link rule; from here it lost the cascade to that later
+     sheet and directory links stayed at 36px on touch (#57). */
 
   .search-field-compact input[type='search'] {
     min-block-size: 2.75rem;
@@ -229,5 +243,28 @@ button {
   .row-avatar,
   .footer-mark {
     forced-color-adjust: none;
+  }
+}
+
+/* Reduced motion: page swaps become instant and the shared
+   micro-transitions stop. The drawer and reader already gate their
+   own motion; this covers the ClientRouter view transitions and the
+   button/row/chevron/arrow transitions defined across the area
+   sheets, so !important keeps the guard winning regardless of the
+   import order in global.css. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
+  .button,
+  .brand-mark,
+  .account-switch-chevron,
+  .blog-link,
+  .row,
+  .row-arrow svg {
+    transition: none !important;
   }
 }

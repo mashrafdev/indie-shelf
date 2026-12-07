@@ -1,9 +1,11 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { Page, Route } from '@playwright/test';
 import { getBlogEntries } from '../../src/lib/blogs.ts';
 import { localizePath } from '../../src/lib/i18n.ts';
 import type { Locale } from '../../src/lib/i18n.ts';
 import type { Blog, BlogDirectoryEntry, FeedItem, FeedSnapshot } from '../../src/lib/types.ts';
+import { waitForDirectory } from './support.ts';
 
 /** One account in the generated demo fixture. */
 export interface AccountFixture {
@@ -43,8 +45,11 @@ export const accountHomePath = (id: string, locale: Locale = 'en'): string =>
 export const accountBlogPath = (id: string, blogId: string, locale: Locale = 'en'): string =>
   localizePath(locale, `/a/${encodeURIComponent(id)}/blog/${encodeURIComponent(blogId)}/`);
 
-export const accountArticlePath = (id: string, blogId: string): string =>
-  `/articles/${encodeURIComponent(id)}/${encodeURIComponent(blogId)}.json`;
+export const articleHash = (key: string): string =>
+  createHash('sha256').update(key, 'utf8').digest('hex').slice(0, 32);
+
+export const accountArticlePath = (id: string, blogId: string, key: string): string =>
+  `/articles/${encodeURIComponent(id)}/${encodeURIComponent(blogId)}/${articleHash(key)}.json`;
 
 export function accountCounts(account: AccountFixture): {
   blogs: number;
@@ -110,6 +115,8 @@ export async function gotoAccountHome(
 ): Promise<void> {
   await page.goto(accountHomePath(id, locale), { waitUntil: 'domcontentloaded' });
   await page.locator('#post-list .row').first().waitFor({ state: 'attached' });
+  const viewport = page.viewportSize();
+  if (!viewport || viewport.width > 1024) await waitForDirectory(page);
 }
 
 export async function gotoAccountBlog(
@@ -120,6 +127,8 @@ export async function gotoAccountBlog(
 ): Promise<void> {
   await page.goto(accountBlogPath(id, blogId, locale), { waitUntil: 'domcontentloaded' });
   await page.locator('#blog-items .row').first().waitFor({ state: 'attached' });
+  const viewport = page.viewportSize();
+  if (!viewport || viewport.width > 1024) await waitForDirectory(page);
 }
 
 export async function mockAccountArticles(
@@ -131,15 +140,30 @@ export async function mockAccountArticles(
 ): Promise<void> {
   const { status = 200 } = options;
 
-  await page.route(`**/articles/${accountId}/${blogId}.json`, async (route: Route) => {
+  const byHash = new Map(
+    Object.entries(items).map(([key, html]) => [articleHash(key), html] as const),
+  );
+
+  await page.route(`**/articles/${accountId}/${blogId}/*.json`, async (route: Route) => {
     if (status !== 200) {
       await route.fulfill({ status, contentType: 'text/plain', body: 'article error' });
+      return;
+    }
+    const pathname = new URL(route.request().url()).pathname;
+    const hash =
+      pathname
+        .split('/')
+        .pop()
+        ?.replace(/\.json$/, '') ?? '';
+    const html = byHash.get(hash);
+    if (html === undefined) {
+      await route.fulfill({ status: 404, contentType: 'text/plain', body: 'no article' });
       return;
     }
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ items }),
+      body: JSON.stringify({ html }),
     });
   });
 }

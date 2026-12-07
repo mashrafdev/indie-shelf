@@ -8,27 +8,42 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import { accountPath } from '../lib/accounts.ts';
 import { getBlogEntries } from '../lib/blogs.ts';
 import { formatGeneratedDate } from '../lib/dates.ts';
-import { t, type Locale } from '../lib/i18n.ts';
-import { buildBlogPageMeta } from '../lib/page.ts';
+import { localizePath, t, type Locale } from '../lib/i18n.ts';
+import { blogShareImage, buildBlogJsonLd, buildBlogPageMeta } from '../lib/page.ts';
 import type { AccountSummary, Blog, BlogRow, Snapshot } from '../lib/types.ts';
 
 interface Props {
   locale: Locale;
   account: AccountSummary;
   accounts: AccountSummary[];
+  blogIdsByAccount?: Record<string, string[]>;
   data: Snapshot;
   blog: Blog;
   rows: BlogRow[];
 }
 
-const { locale, blog, rows, account, accounts, data } = Astro.props;
+const { locale, blog, rows, account, accounts, blogIdsByAccount, data } = Astro.props;
 const blogs = getBlogEntries(data);
 const generatedLabel = formatGeneratedDate(data.generatedAt, locale);
 const path = accountPath(account.id, `/blog/${encodeURIComponent(blog.id)}/`);
 const { title, description } = buildBlogPageMeta(blog, rows.length, locale, account);
+const site = Astro.site ? Astro.site.href : new URL('/', Astro.url).href;
+const canonicalUrl = new URL(localizePath(locale, path), site).href;
+const ogImage = blogShareImage(blog, rows, site);
+// Escape `<` so feed titles can never close the JSON-LD script block.
+const jsonLd = JSON.stringify(
+  buildBlogJsonLd({ blog, rows, locale, account, canonicalUrl, imageUrl: ogImage, description }),
+).replace(/</g, '\\u003c');
 ---
 
-<BaseLayout title={title} description={description} locale={locale} path={path}>
+<BaseLayout
+  title={title}
+  description={description}
+  locale={locale}
+  path={path}
+  ogImage={ogImage}
+  jsonLd={jsonLd}
+>
   <a class="skip-link" href="#main-content">
     {t(locale, 'app.skip')}
   </a>
@@ -39,6 +54,8 @@ const { title, description } = buildBlogPageMeta(blog, rows.length, locale, acco
     path={path}
     account={account}
     accounts={accounts}
+    blogId={blog.id}
+    blogIdsByAccount={blogIdsByAccount}
   />
 
   <div class="page">

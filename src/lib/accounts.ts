@@ -42,7 +42,9 @@ export function parseAccountConfig(env: AccountEnv): AccountConfig[] {
   try {
     parsed = JSON.parse(raw);
   } catch {
-    throw new Error('MINIFLUX_ACCOUNTS must be valid JSON.');
+    throw new Error(
+      'MINIFLUX_ACCOUNTS must be valid JSON. Check for trailing commas, unescaped quotes, or a truncated value.',
+    );
   }
 
   if (!Array.isArray(parsed) || parsed.length === 0) {
@@ -69,6 +71,11 @@ export function parseAccountConfig(env: AccountEnv): AccountConfig[] {
     if (!token) {
       throw new Error(`MINIFLUX_ACCOUNTS[${index}] (${id}) needs a non-empty token.`);
     }
+    if (hasUnsafeTokenCharacters(token)) {
+      throw new Error(
+        `MINIFLUX_ACCOUNTS[${index}] (${id}) has a token with whitespace or control characters.`,
+      );
+    }
 
     const name = typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim() : id;
 
@@ -81,9 +88,20 @@ function singleAccount(env: AccountEnv): AccountConfig {
   if (!token) {
     throw new Error('Set MINIFLUX_ACCOUNTS or MINIFLUX_TOKEN.');
   }
+  if (hasUnsafeTokenCharacters(token)) {
+    throw new Error('MINIFLUX_TOKEN contains whitespace or control characters.');
+  }
 
   const name = env.MINIFLUX_ACCOUNT_NAME?.trim() || DEFAULT_ACCOUNT_NAME;
   return { id: DEFAULT_ACCOUNT_ID, name, token };
+}
+
+function hasUnsafeTokenCharacters(token: string): boolean {
+  for (const char of token) {
+    const code = char.codePointAt(0) || 0;
+    if (code <= 32 || code === 127) return true;
+  }
+  return false;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -103,11 +121,40 @@ export function accountBlogPath(id: string, blogId: string): string {
   return accountPath(id, `/blog/${encodeURIComponent(blogId)}/`);
 }
 
-/** `/articles/<id>/<blogId>.json` */
-export function articlePath(id: string, blogId: string): string {
+/** `/a/<id>/blogs/` — the server-rendered directory page. */
+export function accountDirectoryPath(id: string): string {
+  return accountPath(id, '/blogs/');
+}
+
+/** `/a/<id>/directory/` — the lazy directory fragment for one account. */
+export function accountDirectoryFragmentPath(id: string): string {
+  return accountPath(id, '/directory/');
+}
+
+/** Hex characters of the SHA-256 article-key hash used in file names (#69). */
+export const ARTICLE_HASH_LENGTH = 32;
+
+/**
+ * Hash of one article key (its full URL, fragment included so
+ * fragment-distinct posts stay distinct). The build computes the same
+ * digest with node:crypto; both truncate to ARTICLE_HASH_LENGTH.
+ */
+export async function articleKeyHash(key: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+  return [...new Uint8Array(digest)]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('')
+    .slice(0, ARTICLE_HASH_LENGTH);
+}
+
+/** `/articles/<id>/<blogId>/<hash>.json` — one file per article (#69). */
+export function articlePath(id: string, blogId: string, hash: string): string {
   assertAccountId(id);
   assertBlogId(blogId);
-  return `/articles/${id}/${encodeURIComponent(blogId)}.json`;
+  if (!new RegExp(`^[0-9a-f]{${ARTICLE_HASH_LENGTH}}$`).test(hash)) {
+    throw new Error('Invalid article hash.');
+  }
+  return `/articles/${id}/${encodeURIComponent(blogId)}/${hash}.json`;
 }
 
 function assertAccountId(id: string): void {
@@ -144,4 +191,20 @@ export function accountSummaries(snapshot: {
   accounts: NamedAccount[];
 }): { id: string; name: string }[] {
   return snapshot.accounts.map(({ id, name }) => ({ id, name }));
+}
+
+/**
+ * Where the account switcher points for one target account (issue #18):
+ * the same blog in the target account when that blog id exists there,
+ * otherwise the target account's home.
+ */
+export function accountSwitchPath(
+  targetId: string,
+  blogId: string | null | undefined,
+  blogIdsByAccount: Readonly<Record<string, readonly string[]>> | undefined,
+): string {
+  if (blogId && blogIdsByAccount?.[targetId]?.includes(blogId)) {
+    return accountBlogPath(targetId, blogId);
+  }
+  return accountPath(targetId);
 }

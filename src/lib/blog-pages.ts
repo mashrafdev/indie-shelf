@@ -22,6 +22,8 @@ export interface AccountHomeProps {
 export interface AccountBlogProps {
   account: AccountSummary;
   accounts: AccountSummary[];
+  /** Blog ids per account id, so the switcher can keep shared blogs (#18). */
+  blogIdsByAccount: Record<string, string[]>;
   /** The selected account's blogs and posts, plus the snapshot timestamp. */
   data: Snapshot;
   blog: Blog;
@@ -33,7 +35,7 @@ function prepareRows(items: FeedItem[], blog: Blog, locale: Locale): BlogRow[] {
 
   return prepareBlogItems(items, blog, locale).map((row) => ({
     ...row,
-    siteHref: siteUrl || '#',
+    siteHref: siteUrl,
     sourceName: blog.title,
     sourceInitial: initialOf(blog.title),
     sourceIcon: blog.icon,
@@ -71,6 +73,12 @@ export function accountBlogPaths(
   locale: Locale,
 ): Array<{ params: { account: string; id: string }; props: AccountBlogProps }> {
   const accounts = snapshot.accounts.map(summaryOf);
+  const blogIdsByAccount = Object.fromEntries(
+    snapshot.accounts.map((account) => [
+      account.id,
+      getBlogEntries(account).map((blog) => blog.id),
+    ]),
+  );
 
   return snapshot.accounts.flatMap((account) => {
     const accountSummary = summaryOf(account);
@@ -81,6 +89,7 @@ export function accountBlogPaths(
       props: {
         account: accountSummary,
         accounts,
+        blogIdsByAccount,
         data: {
           generatedAt: snapshot.generatedAt,
           blogs: account.blogs,

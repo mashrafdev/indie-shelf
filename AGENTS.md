@@ -13,11 +13,17 @@ Workers as static assets.
   (Arabic); `/` and `/ar/` redirect to the default account.
 - No runtime Miniflux calls, no runtime dependencies, no hand-written router, no state library.
   Tokens are build-time only and the site is read-only.
-- All HTML is server-rendered per page; browser modules only add interaction.
+- All HTML is server-rendered per page; browser modules only add interaction. The one exception is
+  the blog directory: pages ship only the sidebar shell and fetch one shared directory fragment per
+  account + locale (`/a/<account>/directory/`, `/ar/a/<account>/directory/`), because embedding the
+  full directory in every page dominated HTML weight (#66). The directory page
+  (`/a/<account>/blogs/`) server-renders the full list for no-JS readers.
 
 ## Setup
 
-Toolchain is pinned in `mise.toml` (Node `26.14.0`, pnpm `12.26.0`) and enforced by `engines`.
+Toolchain is pinned in `mise.toml` (Node `26.14.0`, pnpm `12.26.0`); `engines` in `package.json`
+declares the same minimums and `pnpm-workspace.yaml` sets `engineStrict: true`, so installs fail
+on a mismatch.
 Use pnpm only.
 
 ```sh
@@ -53,7 +59,9 @@ pnpm run format:check     # prettier --check .
 - Focused run: `pnpm exec playwright test tests/e2e/reader.spec.ts -g "opens reader"`. Direct
   `node --test --test-name-pattern=... tests/unit/i18n.test.ts` works, but run `pnpm run seed` first
   because the `pnpm run test:*` wrappers seed automatically.
-- Verification order matches CI: `lint` → `format:check` → `typecheck` → tests/build.
+- Local verification order: `lint` → `format:check` → `typecheck` → `test:unit` →
+  `test:e2e`/`build`. CI runs the same order in its `verify` job (including both test suites);
+  the `deploy` job needs `verify` and never runs on pull requests.
 
 ## Generated data (most common trap)
 
@@ -73,11 +81,17 @@ pnpm run format:check     # prettier --check .
 ## Where things live
 
 - `src/pages/a/[account]/…` and `src/pages/ar/a/[account]/…` are thin locale wrappers over the
-  shared `HomePage.astro` / `BlogPage.astro`. `src/pages/blog/[id].astro` and
-  `src/pages/ar/blog/[id].astro` are generated legacy redirect pages.
-- `src/lib/` is pure build-time logic: URL/account contracts (`accounts.ts`), snapshot guards
-  (`boundaries.ts`), blog/post page models (`blogs.ts`, `posts.ts`, `blog-pages.ts`, `page.ts`),
-  i18n (`i18n.ts`, `locales/`).
+  shared `HomePage.astro` / `BlogPage.astro` / `DirectoryPage.astro`. The `directory.astro`
+  partial pages emit the shared `BlogList.astro` fragment the sidebar shell fetches.
+  `src/pages/blog/[id].astro` and `src/pages/ar/blog/[id].astro` are generated legacy redirect
+  pages.
+- `src/lib/` holds pure logic shared by build and browser code: URL/account contracts
+  (`accounts.ts`), snapshot guards (`boundaries.ts`), blog/post page models (`blogs.ts`,
+  `posts.ts`, `blog-pages.ts`, `page.ts`), i18n (`i18n.ts`, `locales/`), search and highlighting
+  (`search.ts`, `highlight.ts`), dates, redirects, and URL helpers (`dates.ts`, `redirects.ts`,
+  `urls.ts`). Modules imported by `src/scripts/` (`accounts.ts`, `boundaries.ts`, `i18n.ts`,
+  `search.ts`, `highlight.ts`, `urls.ts`) ship in the browser bundle; the rest run only at build
+  time.
 - `src/scripts/main.ts` is the single browser entry; it re-arms `theme`, `account`, `sidebar`,
   `latest`, `reader` after every `ClientRouter` page load.
 - `src/styles/global.css` is the only stylesheet entry; it imports the area CSS files in fixed
@@ -100,16 +114,21 @@ pnpm run format:check     # prettier --check .
   Move CSS verbatim when relocating; do not restyle while moving.
 - Use `PostRow.astro` for every post row (`variant="latest"` includes the source line,
   `variant="blog"` does not).
-- Keep selection server-rendered from the URL (`aria-current`), not mirrored in client state.
+- Keep selection derived from the URL (`aria-current`), not mirrored in client state. The shared
+  directory fragment cannot bake in a per-page selection, so `sidebar.ts` sets `aria-current` from
+  `location.pathname` after inserting the fragment (and after every swap); the directory page's
+  full list needs no selection. The parsed fragment node is cached in module state and re-appended
+  after `ClientRouter` swaps — never refetch or re-parse it per navigation, and keep the filter
+  reset-on-navigation behavior when touching that code.
 - DOM IDs/classes are a contract between `.astro` markup and `src/scripts/*`. Renaming one requires
   updating the owning module and E2E tests together.
 - `main.ts` initializes each body once via a `WeakSet`; document-level listeners are bound once and
   must read current nodes from module state, because `ClientRouter` replaces `<body>`.
 - `sidebar.ts` and `reader.ts` read the locale from the live `document.documentElement.lang`, since
   a swap can change it.
-- The reader takes its account from `#reader[data-account]`, fetches
-  `/articles/<account>/<blog-id>.json` (cached per account + blog), and sanitizes HTML twice: at
-  build and in the browser.
+- The reader takes its account from `#reader[data-account]`, fetches the opened article's
+  `/articles/<account>/<blog-id>/<sha256-prefix>.json` file (cached per article), and sanitizes
+  HTML twice: at build and in the browser.
 - The article sheet and compact drawer are navigation surfaces, not routes: neither may push a
   history entry.
 - `BaseLayout` keeps the inline `applyBootState()` script (`js` class + stored theme) before paint
@@ -144,9 +163,13 @@ pnpm run format:check     # prettier --check .
 - The origin is hardcoded in three places: `astro.config.ts` `site`,
   `tests/e2e/render.spec.ts`, and `tests/e2e/accounts.spec.ts` (`PRODUCTION_ORIGIN`). Update all
   three together when a custom domain is attached.
-- GitHub Actions runs lint → format:check → typecheck → `pnpm run build` → `wrangler deploy` on push
-  to `main` and every 6 hours. Required secrets: `MINIFLUX_SERVER`, `MINIFLUX_ACCOUNTS` (or
-  `MINIFLUX_TOKEN`), `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
+- GitHub Actions runs a `verify` job (lint → format:check → typecheck → `test:unit` → `test:e2e`
+  on the seed fixture, no secrets needed) on push to `main`, on pull requests, every 6 hours, and
+  on manual `workflow_dispatch`; the `deploy` job needs `verify`, is skipped on pull requests, and
+  runs `pnpm run build` → `wrangler deploy`. Actions are pinned to full SHAs and checkout does not
+  persist credentials. Required secrets: `MINIFLUX_SERVER`, `MINIFLUX_ACCOUNTS` (or
+  `MINIFLUX_TOKEN`, with optional `MINIFLUX_ACCOUNT_NAME`), `CLOUDFLARE_API_TOKEN`,
+  `CLOUDFLARE_ACCOUNT_ID`.
 - A secondary account that fails to fetch is logged (token redacted) and omitted; a failed default
   account stops the build.
 
@@ -159,8 +182,13 @@ pnpm run format:check     # prettier --check .
 - Playwright's text matcher skips `NOSCRIPT` roots; target `.sidebar noscript p` for the no-JS note.
 - A fetched snapshot may reference icons that no longer exist; a few icon 404s in a cached build
   are data staleness, not a regression.
-- Inline `onerror="this.remove()"` on remote images is intentional; CSP hardening is out of scope.
+- Broken remote images are removed by `src/scripts/images.ts` (one delegated capture-phase
+  `error` listener plus an init sweep for pre-bundle failures), not inline handlers: the CSP is
+  generated at build time into `dist/_headers` with inline script/style hashes (`src/lib/headers.ts`)
+  and denies inline handlers and style attributes. Static security headers live in `public/_headers`.
 - `pnpm run dev` and `build:cached` leave an existing fetched snapshot alone; only `seed` or the
   test pre-hooks overwrite it.
-- `PRD.md` and `audit/` exist only during a phased effort (local `phased-work` skill). They are
-  gitignored and removed at retirement; a missing workspace is normal.
+- `PRD.md` and `audit/` exist only during a phased effort, driven by a maintainer-local
+  `phased-work` skill that is not in this repository (a fresh clone has no `.opencode/`). They are
+  gitignored and removed at retirement; a missing workspace is normal. `tests/README.md` summarizes
+  the PRD/`@red` lifecycle for contributors without the skill.

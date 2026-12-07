@@ -1,6 +1,9 @@
 const THEME_KEY = 'indie-shelf-theme';
 const LEGACY_THEME_KEY = 'webring-daily-theme';
 
+// Browser-chrome tints matching the --bg token per theme (#49).
+const THEME_COLORS: Record<Theme, string> = { light: '#f4f1e7', dark: '#11130e' };
+
 type Theme = 'light' | 'dark';
 
 let themeOverride: Theme | null = null;
@@ -40,6 +43,17 @@ function applyTheme(): void {
   // The router can replace the head meta, so resolve it on every apply.
   const colorSchemeMeta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
   if (colorSchemeMeta) colorSchemeMeta.content = themeOverride || 'light dark';
+
+  // Mirror the resolved theme into browser chrome: with an override both
+  // media-scoped metas carry its color; without one they return to their
+  // media defaults and the system scheme picks.
+  for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    if (themeOverride) {
+      meta.content = THEME_COLORS[themeOverride];
+    } else {
+      meta.content = meta.media.includes('dark') ? THEME_COLORS.dark : THEME_COLORS.light;
+    }
+  }
 }
 
 function syncTheme(): void {

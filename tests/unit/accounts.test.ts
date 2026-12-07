@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   accountBlogPath,
+  accountDirectoryFragmentPath,
+  accountDirectoryPath,
   accountPath,
   accountSummaries,
   articlePath,
@@ -11,7 +13,7 @@ import {
   isAccountId,
   parseAccountConfig,
 } from '../../src/lib/accounts.ts';
-import { readAccounts } from '../../src/lib/boundaries.ts';
+import { readAccounts, requireValidAccounts } from '../../src/lib/boundaries.ts';
 
 const accountEnv = (accounts: unknown): Record<string, string> => ({
   MINIFLUX_ACCOUNTS: JSON.stringify(accounts),
@@ -62,6 +64,11 @@ test('rejects invalid account configuration', () => {
     ['missing token', accountEnv([{ id: 'work', name: 'Work' }])],
     ['blank token', accountEnv([{ id: 'work', name: 'Work', token: '   ' }])],
     ['non-string token', accountEnv([{ id: 'work', name: 'Work', token: 42 }])],
+    ['token with whitespace', accountEnv([{ id: 'work', name: 'Work', token: `${token} next` }])],
+    [
+      'token with control character',
+      accountEnv([{ id: 'work', name: 'Work', token: `${token}\nnext` }]),
+    ],
     ['invalid id', accountEnv([{ id: 'Work', name: 'Work', token }])],
     ['long id', accountEnv([{ id: 'a'.repeat(33), name: 'Long', token }])],
     [
@@ -94,13 +101,19 @@ test('builds account and article paths', () => {
   assert.equal(accountPath('work', 'blog/example'), '/a/work/blog/example/');
 
   assert.equal(accountBlogPath('work', 'example-com'), '/a/work/blog/example-com/');
-  assert.equal(articlePath('work', 'example-com'), '/articles/work/example-com.json');
+  assert.equal(
+    articlePath('work', 'example-com', 'a'.repeat(32)),
+    `/articles/work/example-com/${'a'.repeat(32)}.json`,
+  );
+  assert.equal(accountDirectoryPath('work'), '/a/work/blogs/');
+  assert.equal(accountDirectoryFragmentPath('work'), '/a/work/directory/');
 
   assert.throws(() => accountPath('Work'), /account id/i);
   assert.throws(() => accountBlogPath('work', ''), /blog id/i);
-  assert.throws(() => articlePath('work', ''), /blog id/i);
+  assert.throws(() => articlePath('work', '', 'a'.repeat(32)), /blog id/i);
   assert.throws(() => accountBlogPath('Work', 'example-com'), /account id/i);
-  assert.throws(() => articlePath('Work', 'example-com'), /account id/i);
+  assert.throws(() => articlePath('Work', 'example-com', 'a'.repeat(32)), /account id/i);
+  assert.throws(() => articlePath('work', 'example-com', 'not-a-hash'), /article hash/i);
 });
 
 test('validates account ids', () => {
@@ -234,6 +247,101 @@ test('narrows the combined accounts snapshot', () => {
   });
 });
 
+test('requireValidAccounts fails loudly when no account survives validation', () => {
+  assert.throws(() => requireValidAccounts([]), /no valid accounts/i);
+  assert.throws(() => requireValidAccounts({}), /no valid accounts/i);
+  assert.throws(
+    () => requireValidAccounts({ defaultId: 'personal', accounts: [] }),
+    /no valid accounts/i,
+  );
+
+  const missingDefault = requireValidAccounts({
+    accounts: [{ id: 'work', name: 'Work', blogs: [], posts: [] }],
+  });
+  assert.equal(missingDefault.defaultId, 'work');
+
+  const ghostDefault = requireValidAccounts({
+    defaultId: 'ghost',
+    accounts: [{ id: 'work', name: 'Work', blogs: [], posts: [] }],
+  });
+  assert.equal(ghostDefault.defaultId, 'work');
+
+  const invalidDefault = requireValidAccounts({
+    defaultId: 'personal',
+    accounts: [
+      { id: 'Personal', name: 'Personal', blogs: [], posts: [] },
+      { id: 'work', name: 'Work', blogs: [], posts: [] },
+    ],
+  });
+  assert.equal(invalidDefault.defaultId, 'work');
+});
+
+test('snapshot guard neutralizes unsafe URL schemes but keeps valid URLs and local icons', () => {
+  const snapshot = readAccounts({
+    defaultId: 'personal',
+    accounts: [
+      {
+        id: 'personal',
+        name: 'Personal',
+        blogs: [
+          {
+            title: 'Bad',
+            siteUrl: 'javascript:alert(1)',
+            feedUrl: 'javascript:alert(2)',
+            icon: 'javascript:alert(3)',
+          },
+          {
+            title: 'Good',
+            siteUrl: 'https://example.com/',
+            feedUrl: 'https://example.com/feed.xml',
+            icon: '/icons/feed-1.png',
+          },
+        ],
+        posts: [
+          {
+            site: 'Bad',
+            siteUrl: 'javascript:alert(1)',
+            feedUrl: 'data:text/html;base64,x',
+            title: 'Post',
+            link: 'javascript:alert(4)',
+            date: null,
+            desc: '',
+            image: 'javascript:alert(5)',
+            items: [
+              {
+                title: 'Item',
+                link: 'vbscript:msgbox(1)',
+                date: null,
+                desc: '',
+                image: 'https://example.com/image.png',
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+
+  assert.deepEqual(snapshot.accounts[0]?.blogs[0], {
+    title: 'Bad',
+    siteUrl: '',
+    feedUrl: '',
+    icon: '',
+  });
+  assert.deepEqual(snapshot.accounts[0]?.blogs[1], {
+    title: 'Good',
+    siteUrl: 'https://example.com/',
+    feedUrl: 'https://example.com/feed.xml',
+    icon: '/icons/feed-1.png',
+  });
+  assert.equal(snapshot.accounts[0]?.posts[0]?.siteUrl, '');
+  assert.equal(snapshot.accounts[0]?.posts[0]?.feedUrl, '');
+  assert.equal(snapshot.accounts[0]?.posts[0]?.link, '');
+  assert.equal(snapshot.accounts[0]?.posts[0]?.image, null);
+  assert.equal(snapshot.accounts[0]?.posts[0]?.items[0]?.link, '');
+  assert.equal(snapshot.accounts[0]?.posts[0]?.items[0]?.image, 'https://example.com/image.png');
+});
+
 test('seeded demo snapshot has a valid default and content', () => {
   const accounts = readAccounts(
     JSON.parse(readFileSync(new URL('../../src/data/accounts.json', import.meta.url), 'utf8')),
@@ -247,4 +355,78 @@ test('seeded demo snapshot has a valid default and content', () => {
   assert.ok(Date.parse(accounts.generatedAt));
   assert.ok(accounts.accounts.every((account) => account.blogs.length > 0));
   assert.ok(accounts.accounts.every((account) => account.posts.length > 0));
+});
+
+test('snapshot text loader names the remedy for corrupt or empty snapshots (#14)', async () => {
+  const boundaries = (await import('../../src/lib/boundaries.ts')) as Record<string, unknown>;
+  assert.equal(
+    typeof boundaries.loadAccountsSnapshotText,
+    'function',
+    'loadAccountsSnapshotText export is missing',
+  );
+  assert.equal(
+    typeof boundaries.accountsSnapshotMissingError,
+    'function',
+    'accountsSnapshotMissingError export is missing',
+  );
+  const loadAccountsSnapshotText = boundaries.loadAccountsSnapshotText as (
+    text: string,
+  ) => ReturnType<typeof readAccounts>;
+  const accountsSnapshotMissingError = boundaries.accountsSnapshotMissingError as () => Error;
+
+  for (const corrupt of ['{not json', 'null', '{}', '{"accounts":[]}']) {
+    assert.throws(
+      () => loadAccountsSnapshotText(corrupt),
+      (error: unknown) => {
+        assert.ok(error instanceof Error);
+        assert.match(error.message, /src\/data\/accounts\.json/);
+        assert.match(error.message, /pnpm run (fetch|seed)/);
+        return true;
+      },
+      corrupt,
+    );
+  }
+
+  const missing = accountsSnapshotMissingError();
+  assert.match(missing.message, /src\/data\/accounts\.json/);
+  assert.match(missing.message, /pnpm run fetch/);
+  assert.match(missing.message, /pnpm run seed/);
+
+  const valid = loadAccountsSnapshotText(
+    JSON.stringify({
+      generatedAt: '2026-12-05T00:00:00.000Z',
+      defaultId: 'work',
+      accounts: [{ id: 'work', name: 'Work', blogs: [], posts: [] }],
+    }),
+  );
+  assert.equal(valid.defaultId, 'work');
+});
+
+test('account JSON errors hint at common syntax mistakes (#13)', () => {
+  assert.throws(
+    () => parseAccountConfig({ MINIFLUX_ACCOUNTS: '[{"id":"work","token":"tok",}]' }),
+    (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.match(error.message, /MINIFLUX_ACCOUNTS must be valid JSON/);
+      assert.match(error.message, /trailing comma/i);
+      assert.ok(!error.message.includes('tok'));
+      return true;
+    },
+  );
+});
+
+test('account switch targets keep a shared blog, else fall back home (#18)', async () => {
+  const { accountSwitchPath } = await import('../../src/lib/accounts.ts');
+  const blogIdsByAccount = {
+    personal: ['notes01-example', 'shared-example'],
+    work: ['shared-example', 'work-notes-example'],
+  };
+
+  assert.equal(
+    accountSwitchPath('work', 'shared-example', blogIdsByAccount),
+    '/a/work/blog/shared-example/',
+  );
+  assert.equal(accountSwitchPath('work', 'notes01-example', blogIdsByAccount), '/a/work/');
+  assert.equal(accountSwitchPath('work', null, blogIdsByAccount), '/a/work/');
+  assert.equal(accountSwitchPath('work', 'shared-example', undefined), '/a/work/');
 });

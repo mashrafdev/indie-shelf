@@ -51,7 +51,7 @@ const countLabel = tn(locale, 'home.count', posts.length);
 
   <ul class="list" id="post-list" role="list" aria-label={t(locale, 'home.listLabel')}>
     {posts.map((post) => (
-      <PostRow post={post} />
+      <PostRow post={post} locale={locale} />
     ))}
   </ul>
   <p class="empty-state" id="empty-state" hidden>

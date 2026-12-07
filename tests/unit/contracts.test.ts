@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { readArticleItems, readSnapshot } from '../../src/lib/boundaries.ts';
+import { readArticleBody, readSnapshot } from '../../src/lib/boundaries.ts';
 
 const accountsFixture: {
   generatedAt: string;
@@ -94,16 +94,30 @@ test('snapshot guard leaves valid data unchanged and falls back for invalid data
   });
 });
 
-test('article guard keeps only string bodies', () => {
-  const items = readArticleItems({
-    items: {
-      'https://example.com/a': '<p>Stored body</p>',
-      'https://example.com/b': 42,
-      'https://example.com/c': null,
-    },
-  });
+test('production headers pin HTTPS with HSTS', () => {
+  const headers = readFileSync(new URL('../../public/_headers', import.meta.url), 'utf8');
+  assert.match(headers, /Strict-Transport-Security:\s*max-age=31536000/);
+});
 
-  assert.deepEqual([...items.entries()], [['https://example.com/a', '<p>Stored body</p>']]);
-  assert.equal(readArticleItems(null).size, 0);
-  assert.equal(readArticleItems({ items: 'not-an-object' }).size, 0);
+test('production headers deny framing and limit referrers and permissions', () => {
+  const headers = readFileSync(new URL('../../public/_headers', import.meta.url), 'utf8');
+  assert.match(headers, /X-Content-Type-Options:\s*nosniff/);
+  assert.match(headers, /X-Frame-Options:\s*DENY/);
+  assert.match(headers, /Referrer-Policy:\s*strict-origin-when-cross-origin/);
+  assert.match(headers, /Permissions-Policy:[^\n]*camera=\(\)/);
+  assert.match(headers, /Permissions-Policy:[^\n]*microphone=\(\)/);
+  assert.match(headers, /Permissions-Policy:[^\n]*geolocation=\(\)/);
+  assert.match(headers, /Permissions-Policy:[^\n]*payment=\(\)/);
+  assert.match(headers, /Permissions-Policy:[^\n]*usb=\(\)/);
+  // The CSP is generated at build time with inline hashes; the static file
+  // must not carry a second policy that Cloudflare would join with it.
+  assert.ok(!/^\s+Content-Security-Policy:/m.test(headers));
+});
+
+test('article guard keeps only string bodies', () => {
+  assert.equal(readArticleBody({ html: '<p>Stored body</p>' }), '<p>Stored body</p>');
+  assert.equal(readArticleBody({ html: 42 }), null);
+  assert.equal(readArticleBody({ html: null }), null);
+  assert.equal(readArticleBody(null), null);
+  assert.equal(readArticleBody({ items: { a: '<p>x</p>' } }), null);
 });

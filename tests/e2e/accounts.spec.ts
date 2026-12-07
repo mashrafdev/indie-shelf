@@ -14,7 +14,7 @@ import {
   sampleAccountBlog,
   sharedBlog,
 } from './account-support.ts';
-import { firstWord, hostOf, toSearchKey, urlKey } from './support.ts';
+import { firstWord, hostOf, toSearchKey, urlKey, waitForDirectory } from './support.ts';
 
 const PRODUCTION_ORIGIN = 'https://indieshelf.mashrafdev.workers.dev';
 
@@ -297,12 +297,13 @@ test.describe('account isolation and navigation', () => {
     if (!blog) throw new Error('Work account has no blog');
 
     await expectPage(page, accountHomePath(work.id));
-    const link = page.locator(`#blog-list .blog-link[data-blog-id="${blog.id}"]`);
-    await expect(link).toHaveAttribute('href', accountBlogPath(work.id, blog.id));
+    await waitForDirectory(page);
+    const link = page.locator(`#blog-list .blog-link[href="${accountBlogPath(work.id, blog.id)}"]`);
     await link.click();
 
     await expect(page).toHaveURL(accountBlogPath(work.id, blog.id));
     await expect(page.locator('#blog-title')).toHaveText(blog.title);
+    await waitForDirectory(page);
 
     const hrefs = await page
       .locator('#blog-list .blog-link')
@@ -331,6 +332,34 @@ test.describe('account isolation and navigation', () => {
       await expect(page).toHaveURL(accountHomePath(work.id, locale));
       await expect(page.locator('#post-list .row')).toHaveCount(accountCounts(work).posts);
     }
+  });
+
+  test('keeps a shared blog when switching accounts (#18)', async ({ page }) => {
+    const work = accountById('work');
+    const blog = sharedBlog();
+
+    await expectPage(page, accountBlogPath(defaultAccount.id, blog.id));
+    const target = page.locator(`.account-link[data-account-id="${work.id}"]`);
+    await expect(target).toHaveAttribute('href', accountBlogPath(work.id, blog.id));
+
+    await page.locator('#account-switch summary').click();
+    await target.click();
+
+    await expect(page).toHaveURL(accountBlogPath(work.id, blog.id));
+    await expect(page.locator('#blog-title')).toHaveText(blog.title);
+  });
+
+  test('falls back to the account home for unshared blogs (#18)', async ({ page }) => {
+    const work = accountById('work');
+    const workBlogIds = new Set(blogsForAccount(work).map((blog) => blog.id));
+    const unshared = blogsForAccount(defaultAccount).find((blog) => !workBlogIds.has(blog.id));
+    if (!unshared) throw new Error('Fixture has no unshared blog');
+
+    await expectPage(page, accountBlogPath(defaultAccount.id, unshared.id));
+    await expect(page.locator(`.account-link[data-account-id="${work.id}"]`)).toHaveAttribute(
+      'href',
+      accountHomePath(work.id),
+    );
   });
 
   test('keeps the account when switching language', { tag: '@red' }, async ({ page }) => {
@@ -370,7 +399,9 @@ test.describe('account isolation and navigation', () => {
     await page.locator(`#blog-items .row[data-blog-id="${blog.id}"] a.title`).first().click();
 
     const loaded = await request;
-    expect(new URL(loaded.url()).pathname).toBe(accountArticlePath(work.id, blog.id));
+    expect(new URL(loaded.url()).pathname).toBe(
+      accountArticlePath(work.id, blog.id, urlKey(info.href)),
+    );
     await expect(page.locator('#reader-body')).toContainText('Namespaced article body.');
   });
 
@@ -399,7 +430,7 @@ test.describe('account isolation and navigation', () => {
 
     await expect(page.locator('#reader-body')).toContainText('Work account article.');
     await expect(page.locator('#reader-body')).not.toContainText('Personal account article.');
-    expect(requested).not.toContain(accountArticlePath(personal.id, shared.id));
+    expect(requested).not.toContain(accountArticlePath(personal.id, shared.id, urlKey(info.href)));
   });
 
   test('keeps modifier-clicks and non-blog rows direct', { tag: '@red' }, async ({ page }) => {
@@ -517,7 +548,9 @@ test.describe('account theme continuity', () => {
     await expect(page).toHaveURL(accountHomePath(work.id));
     await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
 
-    await page.locator(`#blog-list .blog-link[data-blog-id="${blog.id}"]`).click();
+    await page
+      .locator(`#blog-list .blog-link[href="${accountBlogPath(work.id, blog.id)}"]`)
+      .click();
     await expect(page.locator('#blog-title')).toHaveText(blog.title);
     await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
   });

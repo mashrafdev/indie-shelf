@@ -9,9 +9,11 @@ import type {
   BaseLayoutProps,
   Blog,
   BlogIndex,
+  BlogListProps,
   BlogRow,
   BlogSidebarProps,
   BlogViewProps,
+  DirectoryViewProps,
   FeedItem,
   FeedSnapshot,
   HighlightPart,
@@ -92,6 +94,7 @@ const preparedPost: PreparedPost = {
   desc: feedPost.desc,
   imageUrl: feedItem.image ?? '',
   siteHref: blog.siteUrl,
+  host: blog.host,
   sourceName: blog.title,
   sourceInitial: 'E',
   sourceIcon: blog.icon,
@@ -131,15 +134,16 @@ const blogIndex: BlogIndex = {
 };
 
 const articleFile: ArticleFile = {
-  items: { 'https://example.com/hello': '<p>Hello</p>' },
+  html: '<p>Hello</p>',
 };
 
 const highlightPart: HighlightPart = { text: 'Hello', match: true };
 
-const postRowProps: PostRowProps = { post: preparedPost };
+const postRowProps: PostRowProps = { post: preparedPost, locale: 'en' };
 const blogPostRowProps: PostRowProps = {
   post: blogRow,
   variant: 'blog',
+  locale: 'ar',
 };
 
 const account: AccountSummary = { id: 'personal', name: 'Personal' };
@@ -155,6 +159,17 @@ const sidebarProps: BlogSidebarProps = {
   locale: 'en',
   selectedId: blog.id,
   account,
+};
+const fullSidebarProps: BlogSidebarProps = { ...sidebarProps, variant: 'full' };
+const blogListProps: BlogListProps = {
+  blogs: pageModel.blogs,
+  locale: 'en',
+  account,
+};
+const directoryViewProps: DirectoryViewProps = {
+  locale: 'en',
+  account,
+  blogCount: pageModel.blogs.length,
 };
 const blogViewProps: BlogViewProps = { blog, rows: [blogRow], locale: 'en', account };
 const iconProps: IconProps = { name: 'book', strokeWidth: 1.6 };
@@ -183,7 +198,7 @@ expectType<string>(preparedPost.dateLabel);
 expectType<string>(preparedPost.sourceName);
 expectType<boolean>(preparedPost.isLcp);
 expectType<string>(blogRow.siteHref);
-expectType<string>(articleFile.items['https://example.com/hello'] ?? '');
+expectType<string>(articleFile.html);
 expectType<boolean>(highlightPart.match);
 expectType<PostRowModel>(preparedPost);
 
@@ -218,6 +233,9 @@ export const typeContracts = {
   blogPostRowProps,
   appBarProps,
   sidebarProps,
+  fullSidebarProps,
+  blogListProps,
+  directoryViewProps,
   blogViewProps,
   iconProps,
   searchFieldProps,

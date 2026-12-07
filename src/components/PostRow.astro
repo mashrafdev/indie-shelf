@@ -1,43 +1,83 @@
 ---
 import Icon from './Icon.astro';
+import { langForContent } from '../lib/content-lang.ts';
 import type { PostRowProps } from '../lib/types.ts';
 
 interface Props extends PostRowProps {}
 
-const { post, variant = 'latest' } = Astro.props;
+const { post, variant = 'latest', locale } = Astro.props;
 const showSource = variant !== 'blog';
+const searchHost = 'host' in post ? post.host : '';
+// Unsafe or missing URLs render as plain text, never as dead links (#36).
+const hasPostLink = Boolean(post.postUrl) && post.postUrl !== '#';
+const hasSiteLink = Boolean(post.siteHref) && post.siteHref !== '#';
 ---
 
-<li class="row" data-blog-id={post.blogId}>
+<li class="row" data-blog-id={post.blogId} data-host={searchHost || undefined}>
   <div class="row-inner">
     <div class="body">
       <h2>
-        <a class="title" href={post.postUrl} dir="auto">
-          {post.title}
-        </a>
+        {hasPostLink ? (
+          <a class="title" href={post.postUrl} dir="auto" lang={langForContent(post.title, locale)}>
+            {post.title}
+          </a>
+        ) : (
+          <span class="title" dir="auto" lang={langForContent(post.title, locale)}>
+            {post.title}
+          </span>
+        )}
       </h2>
       {showSource ? (
         <p class="meta">
-          <a class="row-source" href={post.siteHref}>
-            <span class="row-avatar" aria-hidden="true">
-              {post.sourceIcon && (
-                <img
-                  class="row-avatar-img"
-                  src={post.sourceIcon}
-                  alt=""
-                  width="16"
-                  height="16"
-                  loading="lazy"
-                  decoding="async"
-                  onerror="this.remove()"
-                />
-              )}
-              <span class="row-avatar-initial">{post.sourceInitial}</span>
+          {hasSiteLink ? (
+            <a class="row-source" href={post.siteHref}>
+              <span class="row-avatar" aria-hidden="true">
+                {post.sourceIcon && (
+                  <img
+                    class="row-avatar-img"
+                    src={post.sourceIcon}
+                    alt=""
+                    width="16"
+                    height="16"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                )}
+                <span class="row-avatar-initial">{post.sourceInitial}</span>
+              </span>
+              <span
+                class="row-source-name"
+                dir="auto"
+                lang={langForContent(post.sourceName, locale)}
+              >
+                {post.sourceName}
+              </span>
+            </a>
+          ) : (
+            <span class="row-source">
+              <span class="row-avatar" aria-hidden="true">
+                {post.sourceIcon && (
+                  <img
+                    class="row-avatar-img"
+                    src={post.sourceIcon}
+                    alt=""
+                    width="16"
+                    height="16"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                )}
+                <span class="row-avatar-initial">{post.sourceInitial}</span>
+              </span>
+              <span
+                class="row-source-name"
+                dir="auto"
+                lang={langForContent(post.sourceName, locale)}
+              >
+                {post.sourceName}
+              </span>
             </span>
-            <span class="row-source-name" dir="auto">
-              {post.sourceName}
-            </span>
-          </a>
+          )}
           {post.dateLabel && (
             <>
               <span aria-hidden="true">·</span>
@@ -53,7 +93,7 @@ const showSource = variant !== 'blog';
         )
       )}
       {post.desc && (
-        <p class="desc" dir="auto">
+        <p class="desc" dir="auto" lang={langForContent(post.desc, locale)}>
           {post.desc}
         </p>
       )}
@@ -69,7 +109,6 @@ const showSource = variant !== 'blog';
         loading={post.isLcp ? undefined : 'lazy'}
         decoding="async"
         referrerpolicy="no-referrer"
-        onerror="this.remove()"
       />
     )}
     <span class="row-arrow" aria-hidden="true">

@@ -1,0 +1,44 @@
+.not-found {
+  max-inline-size: 42rem;
+  margin-inline: auto;
+  padding: 3rem 1.25rem 4rem;
+}
+
+.not-found-brand {
+  margin: 0 0 2.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.not-found h1 {
+  margin: 0 0 0.75rem;
+  font-size: 1.6rem;
+  line-height: 1.25;
+}
+
+.not-found-body {
+  margin: 0 0 1.5rem;
+  color: var(--muted);
+}
+
+.not-found-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Both locales render for no-JS visitors; the boot script stamps the
+   route locale on <html> and the other section steps aside. */
+:root[data-locale='en'] .not-found-ar,
+:root[data-locale='ar'] .not-found-en {
+  display: none;
+}
+
+:root:not([data-locale]) .not-found-locale + .not-found-locale {
+  margin-block-start: 3rem;
+}

@@ -1,6 +1,7 @@
-import { articlePath } from '../lib/accounts.ts';
-import { readArticleItems } from '../lib/boundaries.ts';
-import { localeOf, t } from '../lib/i18n.ts';
+import { articleKeyHash, articlePath } from '../lib/accounts.ts';
+import { readArticleBody } from '../lib/boundaries.ts';
+import { langForContent } from '../lib/content-lang.ts';
+import { localeOf, t, type Locale } from '../lib/i18n.ts';
 import { safeHttpUrl, urlKey } from '../lib/urls.ts';
 import { sanitizeReaderHtml } from './reader-sanitize.ts';
 
@@ -13,10 +14,13 @@ interface ReaderState {
   title: string;
   meta: string[];
   original: string;
+  summary: string;
   status: string;
   loading: boolean;
   fallback: ReaderFallback | null;
-  bodyHtml: string;
+  hasContent: boolean;
+  /** Language of the article body when it differs from the page (#47). */
+  bodyLang?: Locale;
 }
 
 interface ReaderNodes {
@@ -34,14 +38,36 @@ const initialState = (): ReaderState => ({
   title: '',
   meta: [],
   original: '#',
+  summary: '',
   status: '',
   loading: false,
   fallback: null,
-  bodyHtml: '',
+  hasContent: false,
 });
 
-// Per-account and per-blog article files are cached across navigations.
-const articleCache = new Map<string, Promise<Map<string, string> | null>>();
+// Element count, not byte size, is what freezes the tab on pathological
+// articles (#33): the largest real article has ~1,400 elements, so a
+// 3,000-element cap covers real content with headroom while keeping the
+// dialog responsive. Content is appended in per-frame chunks so the
+// reader stays dismissible while a large article renders.
+const MAX_READER_ELEMENTS = 3000;
+const RENDER_CHUNK_ELEMENTS = 500;
+
+let renderingContent = false;
+
+// An article counts as readable only when something would actually show:
+// non-whitespace text or surviving media. Empty elements (`<p><br></p>`,
+// `<p>&nbsp;</p>`) sanitize to nodes but render as a blank sheet (#30).
+const MEDIA_SELECTOR = 'img, video, audio, iframe';
+
+function hasVisibleContent(root: ParentNode): boolean {
+  const text = (root.textContent ?? '').replace(/[\u200b\ufeff]/g, '').trim();
+  if (text) return true;
+  return root.querySelector(MEDIA_SELECTOR) !== null;
+}
+
+// Per-article files are cached by path across navigations (#69).
+const articleCache = new Map<string, Promise<string | null>>();
 const initializedReaders = new WeakSet<HTMLDialogElement>();
 
 let nodes: ReaderNodes | null = null;
@@ -87,20 +113,32 @@ function paragraph(text: string): HTMLParagraphElement {
   return element;
 }
 
+function setLang(element: HTMLElement, lang: Locale | undefined): void {
+  if (lang) element.lang = lang;
+  else element.removeAttribute('lang');
+}
+
 function render(target: ReaderNodes): void {
   const locale = currentLocale();
 
   target.title.textContent = state.title;
+  setLang(target.title, langForContent(state.title, locale));
   target.original.setAttribute('href', state.original);
   target.status.textContent = state.status;
 
   const metaItems = state.meta.map((item) => {
     const span = document.createElement('span');
     span.dir = 'auto';
+    setLang(span, langForContent(item, locale));
     span.textContent = item;
     return span;
   });
   target.meta.replaceChildren(...metaItems);
+
+  // The article container carries the body's language; the loading and
+  // fallback chrome is page-language copy, so it stays untagged (the
+  // fallback summary tags itself below).
+  setLang(target.body, state.loading || state.fallback ? undefined : state.bodyLang);
 
   if (state.loading) target.body.setAttribute('aria-busy', 'true');
   else target.body.removeAttribute('aria-busy');
@@ -124,15 +162,26 @@ function render(target: ReaderNodes): void {
     if (state.fallback.summary) {
       const summary = paragraph(state.fallback.summary);
       summary.dir = 'auto';
+      setLang(summary, langForContent(state.fallback.summary, locale));
       wrapper.append(summary);
     }
+
+    const originalLink = document.createElement('a');
+    originalLink.setAttribute('href', state.original);
+    originalLink.setAttribute('target', '_blank');
+    originalLink.setAttribute('rel', 'noopener noreferrer');
+    originalLink.textContent = t(locale, 'reader.openOriginal');
+    const originalParagraph = document.createElement('p');
+    originalParagraph.append(originalLink);
+    wrapper.append(originalParagraph);
 
     target.body.replaceChildren(wrapper);
     return;
   }
 
-  // The fragment was sanitized before it was serialized into `bodyHtml`.
-  target.body.innerHTML = state.bodyHtml;
+  // Article content is appended by showContent in chunks; render only
+  // clears the body for the empty (closed) state.
+  if (!state.hasContent) target.body.replaceChildren();
 }
 
 function showFallback(summary: string, reason: string): void {
@@ -140,59 +189,154 @@ function showFallback(summary: string, reason: string): void {
     ...state,
     loading: false,
     status: t(currentLocale(), 'reader.unavailableStatus'),
-    bodyHtml: '',
+    hasContent: false,
     fallback: { reason, summary },
   };
   if (nodes) render(nodes);
 }
 
-function showContent(html: string, base: string, articleTitle: string): void {
+function truncationNotice(): HTMLParagraphElement {
+  const locale = currentLocale();
+  const notice = document.createElement('p');
+  notice.className = 'reader-truncated';
+  notice.append(document.createTextNode(`${t(locale, 'reader.truncatedNotice')} `));
+  const link = document.createElement('a');
+  link.setAttribute('href', state.original);
+  link.setAttribute('target', '_blank');
+  link.setAttribute('rel', 'noopener noreferrer');
+  link.textContent = t(locale, 'reader.openOriginal');
+  notice.append(link);
+  return notice;
+}
+
+const nextFrame = (): Promise<void> =>
+  new Promise((resolve) => {
+    requestAnimationFrame(() => resolve());
+  });
+
+// Append the sanitized fragment in per-frame chunks (never serializing
+// and re-parsing it), so even a capped article cannot block dismissal
+// behind one long layout task (#33).
+async function appendFragment(
+  target: ReaderNodes,
+  fragment: DocumentFragment,
+  token: number,
+): Promise<void> {
+  renderingContent = true;
+  target.body.replaceChildren();
+  try {
+    while (fragment.firstChild) {
+      let budget = RENDER_CHUNK_ELEMENTS;
+      while (fragment.firstChild && budget > 0) {
+        const node = fragment.firstChild;
+        const size = node instanceof Element ? 1 + node.querySelectorAll('*').length : 1;
+        target.body.append(node);
+        budget -= size;
+      }
+      if (!fragment.firstChild) break;
+      await nextFrame();
+      if (token !== requestToken || !target.reader.open) return;
+    }
+  } finally {
+    renderingContent = false;
+  }
+
+  if (token !== requestToken || !target.reader.open) return;
+  if (!hasVisibleContent(target.body)) {
+    showFallback(state.summary, t(currentLocale(), 'reader.blankReason'));
+  }
+}
+
+function showContent(
+  html: string,
+  base: string,
+  articleTitle: string,
+  summary: string,
+  token: number,
+): void {
   const fragment = sanitizeReaderHtml(html, base);
-  const firstHeading = fragment.querySelector('h1, h2');
+  // Headings were demoted during sanitization (#34), so a title-duplicating
+  // h1/h2 now arrives as h2/h3.
+  const firstHeading = fragment.querySelector('h2, h3');
   if (firstHeading && headingKey(firstHeading.textContent) === headingKey(articleTitle)) {
     firstHeading.remove();
   }
 
   if (!fragment.childNodes.length) {
-    showFallback('', t(currentLocale(), 'reader.emptyReason'));
+    showFallback(summary, t(currentLocale(), 'reader.emptyReason'));
     return;
   }
 
-  const holder = document.createElement('div');
-  holder.append(fragment);
+  if (!hasVisibleContent(fragment)) {
+    showFallback(summary, t(currentLocale(), 'reader.blankReason'));
+    return;
+  }
+
+  // Keep the first MAX_READER_ELEMENTS elements in document order
+  // (ancestors precede descendants, so the kept prefix stays a valid
+  // tree) and mark the cut with a visible notice (#33).
+  const elements = fragment.querySelectorAll('*');
+  const truncated = elements.length > MAX_READER_ELEMENTS;
+  if (truncated) {
+    for (let index = MAX_READER_ELEMENTS; index < elements.length; index += 1) {
+      elements[index]?.remove();
+    }
+    fragment.append(truncationNotice());
+  }
 
   state = {
     ...state,
-    bodyHtml: holder.innerHTML,
+    hasContent: true,
+    bodyLang: langForContent(fragment.textContent ?? '', currentLocale()),
     fallback: null,
     loading: false,
-    status: t(currentLocale(), 'reader.loadedStatus'),
+    status: t(currentLocale(), truncated ? 'reader.truncatedStatus' : 'reader.loadedStatus'),
   };
-  if (nodes) render(nodes);
+  if (!nodes) return;
+  render(nodes);
+  void appendFragment(nodes, fragment, token);
 }
 
-function loadArticles(account: string, blogId: string): Promise<Map<string, string> | null> {
-  const cacheKey = `${account}/${blogId}`;
-  const cached = articleCache.get(cacheKey);
+function fetchArticleFile(path: string): Promise<string | null> {
+  const cached = articleCache.get(path);
   if (cached) return cached;
-
-  const path = articlePath(account, blogId);
 
   const promise = fetch(new URL(path, document.baseURI), {
     headers: { accept: 'application/json' },
   })
     .then((response) => {
+      // A 404 is a definitive "not stored"; other failures may be
+      // transient, so they clear the cache for a later retry.
+      if (response.status === 404) return null;
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return response.json();
     })
-    .then((data: unknown) => readArticleItems(data))
+    .then((data: unknown) => readArticleBody(data))
     .catch(() => {
-      articleCache.delete(cacheKey);
+      articleCache.delete(path);
       return null;
     });
 
-  articleCache.set(cacheKey, promise);
+  articleCache.set(path, promise);
   return promise;
+}
+
+// Fetch only the opened article's file (#69). Stored keys keep their URL
+// fragment (fragment-distinct posts stay distinct); when the exact key
+// misses, retry with the hashless key so links carrying an extra
+// fragment still find their article.
+async function loadArticle(
+  account: string,
+  blogId: string,
+  original: string,
+): Promise<string | null> {
+  const key = urlKey(original, document.baseURI);
+  const html = await fetchArticleFile(articlePath(account, blogId, await articleKeyHash(key)));
+  if (html !== null) return html;
+
+  const hashlessKey = key.split('#')[0] || key;
+  if (hashlessKey === key) return null;
+  return fetchArticleFile(articlePath(account, blogId, await articleKeyHash(hashlessKey)));
 }
 
 function openReader(
@@ -220,10 +364,11 @@ function openReader(
     title: articleTitle,
     meta: [site, date].filter(Boolean),
     original,
+    summary,
     status: t(locale, 'reader.loadingStatus'),
     loading: true,
     fallback: null,
-    bodyHtml: '',
+    hasContent: false,
   };
   render(target);
 
@@ -235,14 +380,13 @@ function openReader(
     return;
   }
 
-  loadArticles(target.account, blogId).then((articles) => {
+  loadArticle(target.account, blogId, original).then((html) => {
     if (token !== requestToken || !target.reader.open) return;
-    const html = articles?.get(urlKey(original, document.baseURI));
     if (!html) {
       showFallback(summary, t(locale, 'reader.missingReason'));
       return;
     }
-    showContent(html, original, articleTitle);
+    showContent(html, original, articleTitle, summary, token);
   });
 }
 
@@ -302,7 +446,14 @@ export function initReader(): void {
 
   const onClose = (): void => {
     requestToken += 1;
-    state = { ...state, loading: false, status: '', fallback: null, bodyHtml: '' };
+    state = {
+      ...state,
+      loading: false,
+      status: '',
+      fallback: null,
+      hasContent: false,
+      bodyLang: undefined,
+    };
     render(target);
 
     const returnTo = triggerEl;
@@ -312,13 +463,43 @@ export function initReader(): void {
 
   target.reader.addEventListener('close', onClose);
   target.close.addEventListener('click', closeReader);
-  target.body.addEventListener(
-    'error',
-    (event) => {
-      if (event.target instanceof HTMLImageElement) event.target.remove();
-    },
-    true,
-  );
+
+  // Broken images are removed by images.ts after render; if that empties
+  // the article (an image-only post whose image 404s), swap the blank
+  // sheet for the fallback instead of claiming success (#30).
+  const bodyObserver = new MutationObserver(() => {
+    if (
+      renderingContent ||
+      state.loading ||
+      state.fallback ||
+      !state.hasContent ||
+      !target.reader.open
+    )
+      return;
+    if (!hasVisibleContent(target.body)) {
+      showFallback(state.summary, t(currentLocale(), 'reader.blankReason'));
+    }
+  });
+  bodyObserver.observe(target.body, { childList: true, subtree: true });
+  target.body.addEventListener('click', (event) => {
+    const eventTarget = event.target instanceof Element ? event.target : null;
+    const link = eventTarget?.closest('a[href^="#reader-article-"]');
+    if (!(link instanceof HTMLAnchorElement)) return;
+
+    const id = link.getAttribute('href')?.slice(1) || '';
+    if (!id) return;
+    const destination =
+      target.body.querySelector(`[id="${CSS.escape(id)}"]`) ||
+      (document.getElementById(id)?.closest('#reader-body') ? document.getElementById(id) : null);
+    if (!destination) return;
+
+    event.preventDefault();
+    destination.scrollIntoView({ block: 'start' });
+    if (destination instanceof HTMLElement) {
+      destination.setAttribute('tabindex', '-1');
+      destination.focus({ preventScroll: true });
+    }
+  });
 
   // `closedby="any"` is not supported everywhere yet. Require the press and
   // the release to happen outside the panel, so selecting text inside the

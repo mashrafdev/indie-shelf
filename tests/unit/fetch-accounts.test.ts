@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
+  acquireFetchOutputLock,
   fetchAccountsSequentially,
   writeAccountOutputs,
   type AccountFetchResult,
@@ -81,6 +84,23 @@ test('fails the run when the default account fails', async () => {
   assert.deepEqual(calls, ['personal']);
 });
 
+test('default failure does not expose a token through the message or cause', async () => {
+  let caught: unknown;
+  try {
+    await fetchAccountsSequentially(accounts, async () => {
+      throw new Error('bad token token-personal', {
+        cause: new Error('cause token-personal'),
+      });
+    });
+  } catch (error) {
+    caught = error;
+  }
+
+  assert.ok(caught instanceof Error);
+  assert.ok(!caught.message.includes('token-personal'));
+  assert.ok(!String(caught.cause ?? '').includes('token-personal'));
+});
+
 test('logs and omits a failed secondary account', async () => {
   const logs: string[] = [];
 
@@ -130,25 +150,34 @@ test('writes namespaced articles and the accounts snapshot', () => {
 
     assert.deepEqual(written, { articleFiles: 4 });
 
+    // One file per article under <account>/<blogId>/<hash>.json (#69).
+    const hashOf = (key: string) =>
+      createHash('sha256').update(key, 'utf8').digest('hex').slice(0, 32);
     for (const path of [
-      'personal/shared-blog.json',
-      'personal/personal-only.json',
-      'work/shared-blog.json',
-      'work/work-only.json',
+      `personal/shared-blog/${hashOf('https://shared-blog.example/post')}.json`,
+      `personal/personal-only/${hashOf('https://personal-only.example/post')}.json`,
+      `work/shared-blog/${hashOf('https://shared-blog.example/post')}.json`,
+      `work/work-only/${hashOf('https://work-only.example/post')}.json`,
     ]) {
       assert.ok(existsSync(join(articlesDir, path)), `expected ${path}`);
     }
 
     assert.equal(existsSync(join(articlesDir, 'shared-blog.json')), false);
-    assert.deepEqual(readdirSync(join(articlesDir, 'work')).sort(), [
-      'shared-blog.json',
-      'work-only.json',
-    ]);
+    assert.equal(existsSync(join(articlesDir, 'work', 'shared-blog.json')), false);
+    assert.deepEqual(readdirSync(join(articlesDir, 'work')).sort(), ['shared-blog', 'work-only']);
 
-    const article = JSON.parse(readFileSync(join(articlesDir, 'work', 'shared-blog.json'), 'utf8'));
-    assert.deepEqual(article, {
-      items: { 'https://shared-blog.example/post': '<p>shared-blog</p>' },
-    });
+    const article = JSON.parse(
+      readFileSync(
+        join(
+          articlesDir,
+          'work',
+          'shared-blog',
+          `${hashOf('https://shared-blog.example/post')}.json`,
+        ),
+        'utf8',
+      ),
+    );
+    assert.deepEqual(article, { html: '<p>shared-blog</p>' });
 
     const accountsSnapshot = JSON.parse(readFileSync(join(dataDir, 'accounts.json'), 'utf8'));
     assert.equal(accountsSnapshot.defaultId, 'personal');
@@ -162,6 +191,36 @@ test('writes namespaced articles and the accounts snapshot', () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('fetch output lock blocks a second process until released', () => {
+  const root = mkdtempSync(join(tmpdir(), 'indie-shelf-lock-'));
+  const moduleUrl = new URL('../../scripts/fetch-accounts.ts', import.meta.url).href;
+  const childCode = `
+    import { acquireFetchOutputLock } from ${JSON.stringify(moduleUrl)};
+    try {
+      const release = acquireFetchOutputLock(process.argv[1], { timeoutMs: 200, pollMs: 20 });
+      release();
+      console.log('acquired');
+    } catch {
+      process.exit(3);
+    }
+  `;
+  const runChild = () =>
+    spawnSync(process.execPath, ['--input-type=module', '-e', childCode, root], {
+      encoding: 'utf8',
+    });
+
+  const release = acquireFetchOutputLock(root, { timeoutMs: 1000, pollMs: 20 });
+  try {
+    assert.equal(runChild().status, 3);
+  } finally {
+    release();
+  }
+  const after = runChild();
+  assert.equal(after.status, 0, after.stderr);
+  assert.match(after.stdout, /acquired/);
+  rmSync(root, { recursive: true, force: true });
 });
 
 test('requires the default account in the output results', () => {
@@ -181,4 +240,38 @@ test('requires the default account in the output results', () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('account failures name timeouts and network causes instead of generic text (#12)', async () => {
+  const abort = new Error('This operation was aborted');
+  abort.name = 'AbortError';
+  await assert.rejects(
+    () =>
+      fetchAccountsSequentially(accounts, async () => {
+        throw abort;
+      }),
+    (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.match(error.message, /Default account personal failed: timeout/i);
+      assert.ok(!/This operation was aborted/.test(error.message));
+      return true;
+    },
+  );
+
+  const refused = new TypeError('fetch failed', {
+    cause: Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:9'), { code: 'ECONNREFUSED' }),
+  });
+  await assert.rejects(
+    () =>
+      fetchAccountsSequentially(accounts, async () => {
+        throw refused;
+      }),
+    (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.match(error.message, /connection refused/i);
+      assert.ok(error.message.includes('ECONNREFUSED'), error.message);
+      assert.ok(!error.message.includes('token-personal'));
+      return true;
+    },
+  );
 });

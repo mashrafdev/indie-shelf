@@ -77,6 +77,15 @@
   display: none;
 }
 
+/* Skip layout and paint for offscreen directory entries (#67). The intrinsic
+   block size is the measured median entry height (the link min-block-size);
+   the auto keyword lets the browser remember taller wrapped entries after
+   their first render. */
+.blog-list > li {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 2.25rem;
+}
+
 .blog-link {
   position: relative;
   display: flex;
@@ -125,6 +134,22 @@
 
 .blog-link[aria-current='true']::before {
   background: var(--link);
+}
+
+/* Touch targets: directory links take the same 44px enlargement as
+   buttons. This rule must stay in this sheet after the base
+   .blog-link rule — from base.css it lost the cascade to the later
+   import and links stayed at 36px under coarse pointers (#57). The
+   intrinsic size for offscreen entries tracks the taller link. */
+@media (pointer: coarse) {
+  .blog-link {
+    min-block-size: 2.75rem;
+    padding-block: 0.5rem;
+  }
+
+  .blog-list > li {
+    contain-intrinsic-block-size: auto 2.75rem;
+  }
 }
 
 .blog-icon-wrap {
@@ -209,6 +234,37 @@
   font-size: 0.72rem;
 }
 
+/* Lazy directory states (#66). The loading line is server-rendered so a
+   slow or failed bundle still leaves a working link to the directory
+   page; it only shows when the boot script marked the page as JS-capable,
+   and the sidebar module removes it once the fragment lands. */
+.sidebar-loading {
+  display: none;
+  margin: 0.4rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+html.js .sidebar-loading {
+  display: block;
+}
+
+.sidebar-error {
+  margin: 0.4rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.sidebar-loading a,
+.sidebar-error a,
+.sidebar-empty a {
+  color: var(--link);
+}
+
+.directory-count {
+  margin-block-start: 0.75rem;
+}
+
 /* Compact layout and drawer ----------------------------------------- */
 
 @media (max-width: 64em) {
@@ -224,18 +280,21 @@
     border-inline-end: 0;
   }
 
-  .js .sidebar {
+  /* Gated on js-ready, not the boot script's js class: the directory must
+     stay reachable as the static block until initSidebar has armed the
+     drawer, so a slow or failed bundle never hides it behind a dead toggle. */
+  .js-ready .sidebar {
     display: none;
   }
 
-  .js .sidebar[popover] {
+  .js-ready .sidebar[popover] {
     --drawer-shift: -100%;
     position: fixed;
     inset-block: 0;
     inset-inline-start: 0;
     z-index: 40;
     inline-size: min(22rem, 88dvw);
-    block-size: 100dvh;
+    block-size: auto;
     max-block-size: none;
     margin: 0;
     padding: 1rem;
@@ -252,16 +311,28 @@
     transform: translateX(var(--drawer-shift));
   }
 
-  :root[dir='rtl'] .js .sidebar[popover] {
+  :root[dir='rtl'].js-ready .sidebar[popover] {
     --drawer-shift: 100%;
+    /* The stable scrollbar gutter reserves space the fixed containing
+       block excludes, so the RTL drawer (anchored to the right, where
+       Chromium keeps the classic scrollbar) stops one gutter width
+       short of the viewport edge (#58). Extend the box past the
+       anchored edge by exactly the gutter width (100dvw - 100%): the
+       background reaches the edge while the extra inline-start
+       padding keeps the content geometry identical in classic,
+       overlay, and flipped-scrollbar modes. LTR anchors to the left
+       edge the gutter never touches, so it needs no extension. */
+    inset-inline-start: calc(100% - 100dvw);
+    inline-size: calc(min(22rem, 88dvw) + (100dvw - 100%));
+    padding-inline-start: calc(1rem + (100dvw - 100%));
   }
 
-  .js .sidebar[popover]:popover-open {
+  .js-ready .sidebar[popover]:popover-open {
     display: flex;
     transform: translateX(0);
   }
 
-  .js .sidebar[popover]::backdrop {
+  .js-ready .sidebar[popover]::backdrop {
     background: rgb(0 0 0 / 0.42);
     opacity: 0;
     /* Traps drags that start on the dimmed area so they cannot scroll
@@ -270,22 +341,22 @@
     overscroll-behavior: contain;
   }
 
-  .js .sidebar[popover]:popover-open::backdrop {
+  .js-ready .sidebar[popover]:popover-open::backdrop {
     opacity: 1;
   }
 
-  .js .sidebar[popover] .sidebar-head {
+  .js-ready .sidebar[popover] .sidebar-head {
     align-items: center;
   }
 
-  .js .sidebar[popover] .sidebar-close {
+  .js-ready .sidebar[popover] .sidebar-close {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     min-block-size: 2.25rem;
   }
 
-  .js .sidebar-toggle {
+  .js-ready .sidebar-toggle {
     display: inline-flex;
   }
 }
@@ -295,14 +366,14 @@ html.drawer-open {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .js .sidebar[popover] {
+  .js-ready .sidebar[popover] {
     transition:
       transform 220ms ease,
       overlay 220ms allow-discrete,
       display 220ms allow-discrete;
   }
 
-  .js .sidebar[popover]::backdrop {
+  .js-ready .sidebar[popover]::backdrop {
     transition:
       opacity 220ms ease,
       overlay 220ms allow-discrete,
@@ -310,10 +381,10 @@ html.drawer-open {
   }
 
   @starting-style {
-    .js .sidebar[popover]:popover-open {
+    .js-ready .sidebar[popover]:popover-open {
       transform: translateX(var(--drawer-shift));
     }
-    .js .sidebar[popover]:popover-open::backdrop {
+    .js-ready .sidebar[popover]:popover-open::backdrop {
       opacity: 0;
     }
   }

@@ -2,6 +2,27 @@
 /_astro/*
   Cache-Control: public, max-age=31556952, immutable
 
-# The rest of the site is small and changes on each deploy; keep revalidation.
+# Cache tiers by change rate (the site rebuilds every 6 hours). The specific
+# rules detach Cache-Control first so their tier replaces the HTML tier below
+# instead of Cloudflare joining the two values.
+# Icons change only when a blog changes its icon: 30d + 7d SWR.
+/icons/*
+  ! Cache-Control
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
+
+# Article JSON changes when its blog publishes: 1h + 1d SWR.
+/articles/*
+  ! Cache-Control
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+# HTML (including the lazy directory fragment) changes on each deploy:
+# 5m + 1h SWR keeps worst-case staleness small against the rebuild cadence.
+# The Content-Security-Policy is generated at build time (inline hashes) and
+# merged into this rule by src/lib/headers.ts; do not add one here.
 /*
+  Cache-Control: public, max-age=300, stale-while-revalidate=3600
   X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()

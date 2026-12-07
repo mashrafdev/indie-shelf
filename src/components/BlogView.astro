@@ -2,6 +2,7 @@
 import Icon from './Icon.astro';
 import PostRow from './PostRow.astro';
 import { accountPath } from '../lib/accounts.ts';
+import { langForContent } from '../lib/content-lang.ts';
 import { localizePath, t, tn } from '../lib/i18n.ts';
 import { hostOf, safeHttpUrl } from '../lib/urls.ts';
 import type { BlogViewProps } from '../lib/types.ts';
@@ -28,22 +29,28 @@ const countLabel = tn(locale, 'blog.itemCount', itemCount);
     <p class="eyebrow">
       <span aria-hidden="true">//</span> {t(locale, 'blog.eyebrow')}
     </p>
-    <h1 id="blog-title" tabindex="-1" dir="auto">
+    <h1 id="blog-title" tabindex="-1" dir="auto" lang={langForContent(blog.title, locale)}>
       {blog.title}
     </h1>
     <p class="blog-detail-meta">
       <span>
         {t(locale, 'blog.siteLabel')}
-        <a id="blog-site-link" href={siteUrl}>
-          {hostOf(siteUrl) || t(locale, 'blog.siteFallback')}
-        </a>
+        {siteUrl ? (
+          <a id="blog-site-link" href={siteUrl}>
+            {hostOf(siteUrl) || t(locale, 'blog.siteFallback')}
+          </a>
+        ) : (
+          <span id="blog-site-link">{blog.host || t(locale, 'blog.siteFallbackHost')}</span>
+        )}
       </span>
-      <span>
-        {t(locale, 'blog.feedLabel')}
-        <a class="blog-feed-url" id="blog-feed-link" href={feedUrl} dir="ltr">
-          {feedUrl}
-        </a>
-      </span>
+      {feedUrl && (
+        <span>
+          {t(locale, 'blog.feedLabel')}
+          <a class="blog-feed-url" id="blog-feed-link" href={feedUrl} dir="ltr">
+            {feedUrl}
+          </a>
+        </span>
+      )}
     </p>
   </header>
 
@@ -55,7 +62,7 @@ const countLabel = tn(locale, 'blog.itemCount', itemCount);
 
   <ul class="list" id="blog-items" role="list" aria-label={t(locale, 'blog.listLabel')}>
     {rows.map((post) => (
-      <PostRow post={post} variant="blog" />
+      <PostRow post={post} variant="blog" locale={locale} />
     ))}
   </ul>
   {itemCount === 0 && <p class="empty-state">{t(locale, 'blog.empty')}</p>}

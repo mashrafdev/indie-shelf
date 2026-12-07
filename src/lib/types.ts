@@ -103,6 +103,8 @@ export interface RowBase {
 /** Home-page row model from `preparePosts`. Never carries feed `items`. */
 export interface PreparedPost extends RowBase {
   siteHref: string;
+  /** Blog host, part of the latest-search key (issue #25). */
+  host: string;
   sourceName: string;
   sourceInitial: string;
   sourceIcon: string;
@@ -136,9 +138,9 @@ export interface HighlightPart {
   match: boolean;
 }
 
-/** Stored article bodies, keyed by URL without the hash. */
+/** One stored article body per file, fetched only when opened (#69). */
 export interface ArticleFile {
-  items: Record<string, string>;
+  html: string;
 }
 
 export type IconName =
@@ -161,6 +163,17 @@ export interface AppBarProps {
   path: string;
   account: AccountSummary;
   accounts: AccountSummary[];
+  /** Current blog id on blog pages, so the switcher can keep shared-blog context (#18). */
+  blogId?: string | null;
+  /** Blog ids per account id, for shared-blog switch targets (#18). */
+  blogIdsByAccount?: Readonly<Record<string, readonly string[]>>;
+}
+
+export interface BlogListProps {
+  blogs: Blog[];
+  locale: Locale;
+  selectedId?: string | null;
+  account: AccountSummary;
 }
 
 export interface BlogSidebarProps {
@@ -168,6 +181,17 @@ export interface BlogSidebarProps {
   locale: Locale;
   selectedId?: string | null;
   account: AccountSummary;
+  /**
+   * `shell` ships only the sidebar frame and lazy-loads the shared
+   * directory fragment; `full` server-renders the list (directory page).
+   */
+  variant?: 'shell' | 'full';
+}
+
+export interface DirectoryViewProps {
+  locale: Locale;
+  account: AccountSummary;
+  blogCount: number;
 }
 
 export interface BlogViewProps {
@@ -204,6 +228,10 @@ export interface BaseLayoutProps {
   locale: Locale;
   /** Locale-neutral path for the current page, such as `/a/work/blog/example/`. */
   path: string;
+  /** Absolute share-card image URL; defaults to the site fallback (#42). */
+  ogImage?: string;
+  /** Pre-serialized JSON-LD (already `<`-escaped) for this page (#42). */
+  jsonLd?: string;
 }
 
 export interface LatestViewProps {
@@ -219,4 +247,5 @@ export interface ArticleReaderProps {
 export interface PostRowProps {
   post: PostRowModel;
   variant?: 'latest' | 'blog';
+  locale: Locale;
 }

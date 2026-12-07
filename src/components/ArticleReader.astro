@@ -34,7 +34,14 @@ const { locale, account } = Astro.props;
         <Icon name="close" />
       </button>
     </header>
-    <div class="reader-body" id="reader-body" tabindex="-1" dir="auto"></div>
+    <div
+      class="reader-body"
+      id="reader-body"
+      tabindex="0"
+      role="region"
+      aria-label={t(locale, 'reader.articleText')}
+      dir="auto"
+    ></div>
     <footer class="reader-foot">
       <p class="reader-foot-note">{t(locale, 'reader.footNote')}</p>
       <a

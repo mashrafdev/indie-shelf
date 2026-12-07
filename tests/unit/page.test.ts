@@ -4,7 +4,7 @@ import test from 'node:test';
 import { accountBlogPaths, accountHomePaths } from '../../src/lib/blog-pages.ts';
 import { readAccounts } from '../../src/lib/boundaries.ts';
 import { blogItemsFromData, getBlogEntries } from '../../src/lib/blogs.ts';
-import { buildBlogPageMeta, buildPageModel } from '../../src/lib/page.ts';
+import { buildBlogPageMeta, buildDirectoryPageMeta, buildPageModel } from '../../src/lib/page.ts';
 import type { Blog } from '../../src/lib/types.ts';
 
 const accounts = readAccounts(
@@ -41,6 +41,16 @@ test('blog page metadata includes the blog and the account', () => {
 
   const arabic = buildBlogPageMeta(blog, 3, 'ar', secondarySummary);
   assert.match(arabic.title, /Example Blog/);
+  assert.match(arabic.title, new RegExp(secondarySummary.name));
+  assert.notEqual(arabic.description, account.description);
+});
+
+test('directory page metadata names the account in both locales', () => {
+  const account = buildDirectoryPageMeta('en', secondarySummary);
+  assert.match(account.title, new RegExp(secondarySummary.name));
+  assert.match(account.description, new RegExp(secondarySummary.name));
+
+  const arabic = buildDirectoryPageMeta('ar', secondarySummary);
   assert.match(arabic.title, new RegExp(secondarySummary.name));
   assert.notEqual(arabic.description, account.description);
 });
@@ -107,4 +117,72 @@ test('account blog paths stay inside each account in both locales', () => {
     assert.equal(entry.props.account.id, entry.params.account);
     assert.equal(entry.props.blog.id, entry.params.id);
   }
+});
+
+test('blog share image prefers the icon, then the newest post image, then the fallback (#42)', async () => {
+  const { blogShareImage, DEFAULT_OG_IMAGE_PATH } = await import('../../src/lib/page.ts');
+  const rows = [
+    {
+      title: 'Newest',
+      postUrl: 'https://example.com/a',
+      date: '2026-12-06',
+      imageUrl: 'https://example.com/a.png',
+    },
+  ];
+
+  assert.equal(
+    blogShareImage({ icon: '/icons/example-com.png' }, rows, 'https://indieshelf.example/'),
+    'https://indieshelf.example/icons/example-com.png',
+  );
+  assert.equal(
+    blogShareImage({ icon: '' }, rows, 'https://indieshelf.example/'),
+    'https://example.com/a.png',
+  );
+  assert.equal(
+    blogShareImage({ icon: '' }, [], 'https://indieshelf.example/'),
+    `https://indieshelf.example${DEFAULT_OG_IMAGE_PATH}`,
+  );
+});
+
+test('blog JSON-LD identifies the blog and its latest posts (#42)', async () => {
+  const { buildBlogJsonLd } = await import('../../src/lib/page.ts');
+  const blog = {
+    id: 'example-com',
+    title: 'Example Blog',
+    host: 'example.com',
+    siteUrl: 'https://example.com/',
+    feedUrl: 'https://example.com/feed.xml',
+    icon: '',
+    showHost: false,
+    latestDate: '2026-12-06T08:00:00.000Z',
+    todayCount: 0,
+  } as Blog;
+  const rows = [
+    {
+      title: 'Hello </script> world',
+      postUrl: 'https://example.com/hello',
+      date: '2026-12-06T08:00:00.000Z',
+      imageUrl: 'https://example.com/hello.png',
+    },
+  ];
+
+  const jsonLd = buildBlogJsonLd({
+    blog,
+    rows,
+    locale: 'en',
+    account: secondarySummary,
+    canonicalUrl: 'https://indieshelf.example/a/personal/blog/example-com/',
+    imageUrl: 'https://indieshelf.example/icons/example-com.png',
+    description: 'Posts from example.com',
+  }) as Record<string, unknown>;
+
+  assert.equal(jsonLd['@type'], 'Blog');
+  assert.equal(jsonLd.name, 'Example Blog');
+  assert.equal(jsonLd.url, 'https://indieshelf.example/a/personal/blog/example-com/');
+  assert.equal(jsonLd.image, 'https://indieshelf.example/icons/example-com.png');
+  assert.equal(jsonLd.inLanguage, 'en');
+  const posts = jsonLd.blogPost as Array<Record<string, unknown>>;
+  assert.equal(posts[0]?.['@type'], 'BlogPosting');
+  assert.equal(posts[0]?.url, 'https://example.com/hello');
+  assert.equal(posts[0]?.datePublished, '2026-12-06T08:00:00.000Z');
 });
