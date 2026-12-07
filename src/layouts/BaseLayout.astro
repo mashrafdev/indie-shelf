@@ -38,6 +38,8 @@ const shareImage = ogImage ?? absoluteUrl(DEFAULT_OG_IMAGE_PATH);
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="text-scale" content="scale" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f1e7" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#11130e" />
     <script is:inline>
       function applyBootState() {
         document.documentElement.classList.add('js');
@@ -51,6 +53,12 @@ const shareImage = ogImage ?? absoluteUrl(DEFAULT_OG_IMAGE_PATH);
             (savedTheme === 'light' || savedTheme === 'dark')
           ) {
             colorSchemeMeta.content = savedTheme;
+            // Browser chrome follows the override, not the system scheme:
+            // point both media-scoped theme-color metas at the saved theme.
+            const themeColor = savedTheme === 'dark' ? '#11130e' : '#f4f1e7';
+            for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+              if (meta instanceof HTMLMetaElement) meta.content = themeColor;
+            }
           }
         } catch {
           // If storage is unavailable, the system color preference remains in effect.
