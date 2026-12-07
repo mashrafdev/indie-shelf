@@ -92,6 +92,7 @@ const preparedPost: PreparedPost = {
   desc: feedPost.desc,
   imageUrl: feedItem.image ?? '',
   siteHref: blog.siteUrl,
+  host: blog.host,
   sourceName: blog.title,
   sourceInitial: 'E',
   sourceIcon: blog.icon,
