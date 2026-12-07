@@ -149,7 +149,6 @@ export function initLatest(): void {
     { signal },
   );
 
-
   // A bfcache restore keeps the rows but can drop the marks, so re-apply.
   window.addEventListener(
     'pageshow',
