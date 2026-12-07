@@ -15,9 +15,10 @@ const fragmentUrl = localizePath(locale, accountDirectoryFragmentPath(account.id
 const lazy = variant === 'shell';
 ---
 
-<aside
+<div
   class="sidebar"
   id="blog-sidebar"
+  role="complementary"
   aria-labelledby="blogs-heading"
   data-fragment-url={lazy ? fragmentUrl : undefined}
 >
@@ -84,4 +85,4 @@ const lazy = variant === 'shell';
       )}
     </p>
   </noscript>
-</aside>
+</div>

@@ -279,9 +279,10 @@ function restoreSidebarFocus(target: HTMLElement | null): void {
   focusables[0]?.focus();
 }
 
-// The same <aside> is a static sidebar on wide screens. Only make it a
-// popover dialog while the compact layout is active, and hand its role
-// back to the surrounding landmark when it is no longer a drawer.
+// The sidebar is a complementary landmark on wide screens and a modal
+// drawer on compact ones. It renders as a neutral <div> so both roles
+// are legal on the element (ARIA in HTML allows only complementary on
+// <aside>, never dialog); syncDrawerMode swaps the role with the mode.
 function syncDrawerMode(): void {
   if (!sidebar || !sidebarToggle) return;
 
@@ -306,7 +307,7 @@ function syncDrawerMode(): void {
   if (sidebar.matches(':popover-open')) sidebar.hidePopover();
   sidebarOpen = false;
   sidebar.removeAttribute('popover');
-  sidebar.removeAttribute('role');
+  sidebar.setAttribute('role', 'complementary');
   sidebar.removeAttribute('aria-modal');
   sidebarToggle.setAttribute('aria-expanded', 'false');
   setToggleLabel(t(currentLocale(), 'app.blogsToggle'));
