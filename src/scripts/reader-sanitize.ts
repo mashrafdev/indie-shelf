@@ -1,3 +1,10 @@
+import {
+  iframeAttributes,
+  mediaAttributes,
+  resolveEmbedSrc,
+  resolveMediaSrc,
+} from '../lib/embeds.ts';
+
 const READER_TAGS = new Set([
   'a',
   'abbr',
@@ -153,7 +160,8 @@ const readerUrl = (value: unknown, base: string, allowMailto = false): string =>
 
 const embedPlaceholder = (node: Element, base: string): Element | null => {
   const source = node.querySelector('source');
-  const src = node.getAttribute('src') || source?.getAttribute('src') || '';
+  const src =
+    node.getAttribute('src') || node.getAttribute('data') || source?.getAttribute('src') || '';
   const url = readerUrl(src, base);
   if (!url || url.startsWith('#')) return null;
 
@@ -169,6 +177,57 @@ const embedPlaceholder = (node: Element, base: string): Element | null => {
   }
   paragraph.append(link);
   return paragraph;
+};
+
+// Allowlisted embeds are rebuilt from the shared enforced attribute sets,
+// so no feed-supplied attribute (handlers, style, srcdoc) can survive.
+const enforcedIframe = (node: Element, base: string): Element | null => {
+  if (node.hasAttribute('srcdoc')) return null;
+  const embed = resolveEmbedSrc(node.getAttribute('src'), base);
+  if (!embed) return null;
+  const frame = document.createElement('iframe');
+  const attrs = iframeAttributes(embed, {
+    title: node.getAttribute('title') ?? undefined,
+    width: node.getAttribute('width') ?? undefined,
+    height: node.getAttribute('height') ?? undefined,
+  });
+  for (const [name, value] of Object.entries(attrs)) frame.setAttribute(name, value);
+  return frame;
+};
+
+const enforcedMedia = (node: Element, base: string): Element | null => {
+  const tag = node.localName === 'audio' ? 'audio' : 'video';
+  const srcAttr = node.getAttribute('src') ?? '';
+  let candidate = srcAttr.trim() ? srcAttr : '';
+  if (!candidate) {
+    // Mirror the build layer: without a `src` attribute, preserve the
+    // first `<source>` child that resolves to https.
+    let firstSource = '';
+    for (const source of node.querySelectorAll('source')) {
+      const sourceSrc = source.getAttribute('src') ?? '';
+      if (!firstSource && sourceSrc) firstSource = sourceSrc;
+      if (sourceSrc && resolveMediaSrc(sourceSrc, base)) {
+        candidate = sourceSrc;
+        break;
+      }
+    }
+    if (!candidate) candidate = firstSource;
+  }
+  const src = resolveMediaSrc(candidate, base);
+  if (!src) return null;
+  const media = document.createElement(tag);
+  const attrs = mediaAttributes(
+    tag,
+    src,
+    {
+      width: node.getAttribute('width') ?? undefined,
+      height: node.getAttribute('height') ?? undefined,
+      poster: node.getAttribute('poster') ?? undefined,
+    },
+    base,
+  );
+  for (const [name, value] of Object.entries(attrs)) media.setAttribute(name, value);
+  return media;
 };
 
 // The build already sanitizes every stored article. Re-check before
@@ -188,7 +247,14 @@ export function sanitizeReaderHtml(html: unknown, base: string): DocumentFragmen
       if (!(node instanceof Element)) continue;
 
       const tag = node.localName;
-      if (tag === 'iframe' || tag === 'video' || tag === 'embed' || tag === 'audio') {
+      if (tag === 'iframe' || tag === 'video' || tag === 'audio') {
+        const enforced = tag === 'iframe' ? enforcedIframe(node, base) : enforcedMedia(node, base);
+        const replacement = enforced ?? embedPlaceholder(node, base);
+        if (replacement) node.replaceWith(replacement);
+        else node.remove();
+        continue;
+      }
+      if (tag === 'embed' || tag === 'object') {
         const placeholder = embedPlaceholder(node, base);
         if (placeholder) node.replaceWith(placeholder);
         else node.remove();

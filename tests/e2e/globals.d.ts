@@ -4,6 +4,7 @@ declare global {
     __blogInitialColorScheme?: string | null;
     __clicked?: boolean;
     __emptyArticle?: boolean;
+    __embedXss?: boolean;
     __imgError?: boolean;
     __initialColorScheme?: string | null;
     __i18nMarker?: string;

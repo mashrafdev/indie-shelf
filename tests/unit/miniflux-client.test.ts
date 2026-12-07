@@ -240,17 +240,72 @@ test('sanitizeArticle keeps footnote fragments inside the article', () => {
   assert.ok(!html.includes('https://example.com/post#fn-1'));
 });
 
-test('sanitizeArticle replaces embedded media with a visible link placeholder', () => {
+test('sanitizeArticle preserves allowlisted embeds sandboxed and placeholders the rest', () => {
   const html = sanitizeArticle(
-    '<p>Before.</p><iframe src="https://www.youtube-nocookie.com/embed/abc"></iframe><p>After.</p>',
+    [
+      '<p>Before.</p>',
+      '<iframe src="https://www.youtube.com/embed/abc?autoplay=1" onload="alert(1)" title="Video" width="560" height="315" style="border:0"></iframe>',
+      '<iframe src="https://player.vimeo.com/video/123456"></iframe>',
+      '<iframe src="https://bandcamp.com/EmbeddedPlayer/album=123/size=large/"></iframe>',
+      '<iframe src="https://open.spotify.com/embed/track/abc123"></iframe>',
+      '<iframe src="https://w.soundcloud.com/player/?url=https%3A%2F%2Fapi.soundcloud.com%2Ftracks%2F123"></iframe>',
+      '<iframe src="https://example.com/embed/nope"></iframe>',
+      '<p>After.</p>',
+    ].join(''),
     'https://example.com/post',
   );
 
-  assert.ok(!html.includes('<iframe'));
-  assert.match(html, /href="https:\/\/www\.youtube-nocookie\.com\/embed\/abc"/);
-  assert.match(html, /www\.youtube-nocookie\.com/);
+  assert.match(html, /src="https:\/\/www\.youtube-nocookie\.com\/embed\/abc"/);
+  assert.ok(!html.includes('autoplay'));
+  assert.ok(!html.includes('onload'));
+  assert.ok(!html.includes('style='));
+  assert.match(html, /title="Video"/);
+  assert.match(html, /width="560"/);
+  assert.match(html, /sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"/);
+  assert.match(html, /loading="lazy"/);
+  assert.match(html, /referrerpolicy="strict-origin-when-cross-origin"/);
+  assert.match(html, /allowfullscreen/);
+  assert.match(html, /src="https:\/\/player\.vimeo\.com\/video\/123456"/);
+  assert.match(html, /src="https:\/\/bandcamp\.com\/EmbeddedPlayer\/album=123\/size=large\/"/);
+  assert.match(html, /src="https:\/\/open\.spotify\.com\/embed\/track\/abc123"/);
+  assert.match(html, /allow="encrypted-media"/);
+  assert.match(html, /src="https:\/\/w\.soundcloud\.com\/player\/\?url=/);
+  assert.ok(!html.includes('<iframe src="https://example.com'), 'non-allowlisted iframe must go');
+  assert.match(html, /href="https:\/\/example\.com\/embed\/nope"/);
   assert.match(html, /Before\./);
   assert.match(html, /After\./);
+});
+
+test('sanitizeArticle placeholders unsafe embeds and keeps https media', () => {
+  const html = sanitizeArticle(
+    [
+      '<iframe src="https://www.youtube-nocookie.com/embed/abc" srcdoc="<script>alert(1)</script>"></iframe>',
+      '<iframe src="javascript:alert(1)"></iframe>',
+      '<iframe src="http://www.youtube.com/embed/abc"></iframe>',
+      '<video src="https://cdn.example.com/movie.mp4" autoplay poster="https://cdn.example.com/p.jpg" width="640"></video>',
+      '<video><source src="https://cdn.example.com/clip.webm"></video>',
+      '<video src="http://cdn.example.com/movie.mp4"></video>',
+      '<audio src="https://cdn.example.com/song.mp3" controls></audio>',
+      '<embed src="https://example.com/movie.swf">',
+      '<object data="https://example.com/movie.swf"></object>',
+    ].join(''),
+    'https://example.com/post',
+  );
+
+  assert.ok(!html.includes('srcdoc'));
+  assert.ok(!html.includes('javascript:'));
+  // srcdoc and http embeds fall back to placeholder links.
+  assert.match(html, /href="https:\/\/www\.youtube-nocookie\.com\/embed\/abc"/);
+  assert.match(html, /href="http:\/\/www\.youtube\.com\/embed\/abc"/);
+  assert.match(html, /<video[^>]*src="https:\/\/cdn\.example\.com\/movie\.mp4"/);
+  assert.match(html, /<video[^>]*controls/);
+  assert.match(html, /<video[^>]*preload="none"/);
+  assert.ok(!html.includes('autoplay'));
+  assert.match(html, /poster="https:\/\/cdn\.example\.com\/p\.jpg"/);
+  assert.match(html, /src="https:\/\/cdn\.example\.com\/clip\.webm"/);
+  assert.match(html, /href="http:\/\/cdn\.example\.com\/movie\.mp4"/);
+  assert.match(html, /<audio[^>]*src="https:\/\/cdn\.example\.com\/song\.mp3"/);
+  assert.match(html, /href="https:\/\/example\.com\/movie\.swf"/);
 });
 
 test('minifluxGet follows a same-origin redirect', async () => {

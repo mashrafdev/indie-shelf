@@ -24,6 +24,14 @@ import type { AccountConfig } from '../src/lib/accounts.ts';
 import { getBlogEntries } from '../src/lib/blogs.ts';
 import { comparePostDates } from '../src/lib/dates.ts';
 import { siteIdentityOf } from '../src/lib/urls.ts';
+import {
+  iframeAttributes,
+  iframeHtml,
+  mediaAttributes,
+  mediaHtml,
+  resolveEmbedSrc,
+  resolveMediaSrc,
+} from '../src/lib/embeds.ts';
 import type { BlogDirectoryEntry, FeedSnapshot } from '../src/lib/types.ts';
 import {
   acquireFetchOutputLock,
@@ -469,6 +477,7 @@ const ARTICLE_TAGS = [
   'abbr',
   'article',
   'aside',
+  'audio',
   'b',
   'blockquote',
   'br',
@@ -492,6 +501,7 @@ const ARTICLE_TAGS = [
   'h6',
   'hr',
   'i',
+  'iframe',
   'img',
   'ins',
   'kbd',
@@ -522,11 +532,24 @@ const ARTICLE_TAGS = [
   'u',
   'ul',
   'var',
+  'video',
 ];
 
 const ARTICLE_ATTRS: Record<string, string[]> = {
   '*': ['id'],
   a: ['href', 'title'],
+  audio: ['src', 'controls', 'preload'],
+  iframe: [
+    'src',
+    'sandbox',
+    'loading',
+    'referrerpolicy',
+    'allow',
+    'allowfullscreen',
+    'title',
+    'width',
+    'height',
+  ],
   img: ['src', 'alt', 'title', 'width', 'height', 'loading', 'decoding', 'referrerpolicy'],
   time: ['datetime'],
   ol: ['start'],
@@ -534,6 +557,7 @@ const ARTICLE_ATTRS: Record<string, string[]> = {
   td: ['colspan', 'rowspan'],
   blockquote: ['cite'],
   q: ['cite'],
+  video: ['src', 'controls', 'preload', 'width', 'height', 'poster'],
 };
 
 const articleUrl = (
@@ -581,11 +605,21 @@ const articleUrl = (
 const escapeAttr = (value: string): string =>
   value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-const embedAttr = (tag: string, name: string): string =>
-  tag
-    .match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'))
-    ?.slice(1)
-    .find(Boolean) || '';
+// Opening-tag body that tolerates `>` inside quoted attribute values.
+const TAG_BODY = String.raw`(?:[^>"']|"[^"]*"|'[^']*')*`;
+
+/** Attributes of a tag's opening element; the first occurrence wins. */
+function parseAttrs(tag: string): Map<string, string> {
+  const attrs = new Map<string, string>();
+  const open = tag.match(new RegExp(`^<[a-z][^\\s/>]*(${TAG_BODY})>`, 'i'))?.[1] ?? '';
+  const pattern = /([^\s"'=<>`/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+  for (const match of open.matchAll(pattern)) {
+    const name = (match[1] ?? '').toLowerCase();
+    if (!name || attrs.has(name)) continue;
+    attrs.set(name, decodeEntities(match[2] ?? match[3] ?? match[4] ?? ''));
+  }
+  return attrs;
+}
 
 function embedPlaceholder(rawUrl: string, base: string): string {
   const url = articleUrl(rawUrl, base);
@@ -599,18 +633,63 @@ function embedPlaceholder(rawUrl: string, base: string): string {
   return `<p><a href="${escapeAttr(url)}">${escapeAttr(host)}</a></p>`;
 }
 
+function iframeReplacement(tag: string, base: string): string {
+  const attrs = parseAttrs(tag);
+  const src = attrs.get('src') ?? '';
+  // `srcdoc` would let feed markup script the frame directly, so an iframe
+  // carrying it is never preserved, even with an allowlisted `src`.
+  if (attrs.has('srcdoc')) return embedPlaceholder(src, base);
+  const embed = resolveEmbedSrc(src, base);
+  if (!embed) return embedPlaceholder(src, base);
+  return iframeHtml(embed, {
+    title: attrs.get('title'),
+    width: attrs.get('width'),
+    height: attrs.get('height'),
+  });
+}
+
+function mediaReplacement(tagName: 'video' | 'audio', tag: string, base: string): string {
+  const attrs = parseAttrs(tag);
+  const srcAttr = attrs.get('src') ?? '';
+  let candidate = srcAttr.trim() ? srcAttr : '';
+  if (!candidate) {
+    // Mirror the browser layer: without a `src` attribute, preserve the
+    // first `<source>` child that resolves to https.
+    let firstSource = '';
+    for (const match of tag.matchAll(new RegExp(`<source\\b${TAG_BODY}>`, 'gi'))) {
+      const sourceSrc = parseAttrs(match[0]).get('src') ?? '';
+      if (!firstSource && sourceSrc) firstSource = sourceSrc;
+      if (sourceSrc && resolveMediaSrc(sourceSrc, base)) {
+        candidate = sourceSrc;
+        break;
+      }
+    }
+    if (!candidate) candidate = firstSource;
+  }
+  const src = resolveMediaSrc(candidate, base);
+  if (!src) return embedPlaceholder(candidate, base);
+  return mediaHtml(
+    tagName,
+    src,
+    { width: attrs.get('width'), height: attrs.get('height'), poster: attrs.get('poster') },
+    base,
+  );
+}
+
 function replaceEmbeds(content: string, base: string): string {
+  const paired = (name: string) =>
+    new RegExp(`<${name}\\b${TAG_BODY}>[\\s\\S]*?</${name}\\s*>`, 'gi');
+  const single = (name: string) => new RegExp(`<${name}\\b${TAG_BODY}>`, 'gi');
   return content
-    .replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe\s*>/gi, (tag) =>
-      embedPlaceholder(embedAttr(tag, 'src'), base),
-    )
-    .replace(/<iframe\b[^>]*\/?>/gi, (tag) => embedPlaceholder(embedAttr(tag, 'src'), base))
-    .replace(/<video\b[^>]*>[\s\S]*?<\/video\s*>/gi, (tag) => {
-      const source = tag.match(/<source\b[^>]*>/i)?.[0] || '';
-      return embedPlaceholder(embedAttr(tag, 'src') || embedAttr(source, 'src'), base);
-    })
-    .replace(/<video\b[^>]*\/?>/gi, (tag) => embedPlaceholder(embedAttr(tag, 'src'), base))
-    .replace(/<embed\b[^>]*>/gi, (tag) => embedPlaceholder(embedAttr(tag, 'src'), base));
+    .replace(paired('object'), (tag) => embedPlaceholder(parseAttrs(tag).get('data') ?? '', base))
+    .replace(single('object'), (tag) => embedPlaceholder(parseAttrs(tag).get('data') ?? '', base))
+    .replace(paired('iframe'), (tag) => iframeReplacement(tag, base))
+    .replace(single('iframe'), (tag) => iframeReplacement(tag, base))
+    .replace(paired('video'), (tag) => mediaReplacement('video', tag, base))
+    .replace(single('video'), (tag) => mediaReplacement('video', tag, base))
+    .replace(paired('audio'), (tag) => mediaReplacement('audio', tag, base))
+    .replace(single('audio'), (tag) => mediaReplacement('audio', tag, base))
+    .replace(single('embed'), (tag) => embedPlaceholder(parseAttrs(tag).get('src') ?? '', base));
 }
 
 export function sanitizeArticle(content: unknown, base: string): string {
@@ -622,6 +701,24 @@ export function sanitizeArticle(content: unknown, base: string): string {
     allowedSchemes: ['http', 'https', 'mailto'],
     allowProtocolRelative: false,
     transformTags: {
+      // Backstops: replaceEmbeds already rewrote every embed, so these only
+      // fire on markup the regex pass could not see. Re-validate and enforce
+      // the same attribute sets instead of trusting the input.
+      iframe(tagName, attribs) {
+        const embed = resolveEmbedSrc(attribs.src, base);
+        if (!embed) return { tagName: 'span', attribs: {} };
+        return { tagName, attribs: iframeAttributes(embed, attribs) };
+      },
+      video(tagName, attribs) {
+        const src = resolveMediaSrc(attribs.src, base);
+        if (!src) return { tagName: 'span', attribs: {} };
+        return { tagName, attribs: mediaAttributes('video', src, attribs, base) };
+      },
+      audio(tagName, attribs) {
+        const src = resolveMediaSrc(attribs.src, base);
+        if (!src) return { tagName: 'span', attribs: {} };
+        return { tagName, attribs: mediaAttributes('audio', src, attribs, base) };
+      },
       a(tagName, attribs) {
         const href = articleUrl(attribs.href, base, { mailto: true });
         const next: Record<string, string> = {};

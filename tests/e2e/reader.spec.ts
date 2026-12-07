@@ -224,15 +224,69 @@ test.describe('article reader', () => {
     const info = await rowLinkInfo(row);
     await mockArticles(page, info.blogId, {
       [urlKey(info.href)]:
-        '<p>Before.</p><iframe src="https://www.youtube-nocookie.com/embed/abc"></iframe><p>After.</p>',
+        '<p>Before.</p><iframe src="https://example.com/embed/abc"></iframe><p>After.</p>',
     });
 
     await row.locator('a.title').click();
 
     await expect(page.locator('#reader-body iframe')).toHaveCount(0);
-    const placeholder = page.locator('#reader-body a', { hasText: 'www.youtube-nocookie.com' });
-    await expect(placeholder).toHaveAttribute('href', 'https://www.youtube-nocookie.com/embed/abc');
+    const placeholder = page.locator('#reader-body a', { hasText: 'example.com' });
+    await expect(placeholder).toHaveAttribute('href', 'https://example.com/embed/abc');
     await expect(placeholder).toHaveAttribute('target', '_blank');
+    await expect(page.locator('#reader-body')).toContainText('Before.');
+    await expect(page.locator('#reader-body')).toContainText('After.');
+  });
+
+  test('preserves allowlisted embeds sandboxed and placeholders the rest', async ({ page }) => {
+    await gotoLatest(page);
+
+    const row = firstReaderRow(page);
+    const info = await rowLinkInfo(row);
+    await mockArticles(page, info.blogId, {
+      [urlKey(info.href)]: [
+        '<p>Before.</p>',
+        '<iframe src="https://www.youtube.com/embed/abc123?autoplay=1&rel=0" onload="window.__embedXss = true" title="Video" width="560" height="315" style="border:0"></iframe>',
+        '<iframe src="https://example.com/embed/nope"></iframe>',
+        '<video src="https://cdn.example.com/movie.mp4" autoplay></video>',
+        '<p>After.</p>',
+      ].join(''),
+    });
+    await page.route('https://www.youtube-nocookie.com/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'text/html', body: '<p>player</p>' }),
+    );
+
+    await row.locator('a.title').click();
+
+    const frame = page.locator('#reader-body iframe');
+    await expect(frame).toHaveCount(1);
+    await expect(frame).toHaveAttribute(
+      'src',
+      'https://www.youtube-nocookie.com/embed/abc123?rel=0',
+    );
+    await expect(frame).toHaveAttribute(
+      'sandbox',
+      'allow-scripts allow-same-origin allow-presentation allow-popups',
+    );
+    await expect(frame).toHaveAttribute('loading', 'lazy');
+    await expect(frame).toHaveAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    await expect(frame).toHaveAttribute('title', 'Video');
+    await expect(frame).toHaveAttribute('width', '560');
+    await expect(frame).toHaveAttribute('height', '315');
+    expect(await frame.getAttribute('allowfullscreen')).not.toBeNull();
+    expect(await frame.getAttribute('onload')).toBeNull();
+    expect(await frame.getAttribute('style')).toBeNull();
+    expect(await page.evaluate(() => window.__embedXss)).toBeUndefined();
+
+    const placeholder = page.locator('#reader-body a', { hasText: 'example.com' });
+    await expect(placeholder).toHaveAttribute('href', 'https://example.com/embed/nope');
+
+    const video = page.locator('#reader-body video');
+    await expect(video).toHaveCount(1);
+    await expect(video).toHaveAttribute('src', 'https://cdn.example.com/movie.mp4');
+    await expect(video).toHaveAttribute('preload', 'none');
+    expect(await video.getAttribute('controls')).not.toBeNull();
+    expect(await video.getAttribute('autoplay')).toBeNull();
+
     await expect(page.locator('#reader-body')).toContainText('Before.');
     await expect(page.locator('#reader-body')).toContainText('After.');
   });

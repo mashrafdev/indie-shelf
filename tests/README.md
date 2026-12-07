@@ -16,6 +16,10 @@
 - Account config parsing, account/blog/article path builders, sequential fetch policy, output writing,
   and the accounts snapshot guard.
 - The `readSnapshot`/`readArticleItems` boundary guards and the default-account snapshot contract lock.
+- Embed allowlisting: provider validation, YouTube nocookie rewriting, autoplay stripping, enforced
+  sandbox/media attributes, and placeholder fallback in both sanitizers.
+- Security headers: CSP hash collection and assembly, `frame-src` derivation from the embed
+  allowlist, the SVG-icon sandbox rule, and the static header contract.
 - i18n helpers: locale detection and direction, message interpolation, CLDR plurals, number and date formatting, and path localization.
 - Design-token contrast: text tokens at WCAG AA 4.5:1 on every background and the search-input
   border at 3:1, computed from the `light-dark()` values in `tokens.css` for both themes.
@@ -41,7 +45,8 @@
 - Sidebar scroll: the blog-list position survives navigation on wide and compact layouts.
 - Theme: system preference, persistence, pre-paint bootstrap, `pageshow`, `storage` events, survival
   across a `ClientRouter` navigation, and the stored theme during `astro:after-swap`.
-- Article reader on the home and blog pages: stored-article loading, sanitization, URL-hash lookup,
+- Article reader on the home and blog pages: stored-article loading, sanitization (including
+  sandboxed allowlisted embeds and placeholder links for the rest), URL-hash lookup,
   fallback states, close paths, modifier clicks, history behavior, and image cleanup.
 - No-JavaScript fallback on wide and compact screens: the static sidebar and working links, the
   hidden compact toggle, and the note that explains the unavailable search and reader. Basic
@@ -57,6 +62,9 @@
 - Locales: English at `/a/<account>/`, Arabic at `/ar/a/<account>/`, `lang`/`dir`, translated labels,
   locale-prefixed links, the language switch across a `ClientRouter` navigation, Arabic plural counts,
   and the RTL drawer opening from the right edge.
+- Content Security Policy: the generated `dist/_headers` contract, theme/search/reader/drawer
+  behavior under the injected CSP with zero violations, and broken-image removal without inline
+  handlers.
 
 Tests read the generated `src/data/accounts.json` through `tests/e2e/support.ts`. `pnpm run test:unit`
 and every E2E entry point run `pnpm run seed` first, so expectations follow the deterministic demo
