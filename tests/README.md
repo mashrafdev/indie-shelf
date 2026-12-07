@@ -17,6 +17,8 @@
   and the accounts snapshot guard.
 - The `readSnapshot`/`readArticleItems` boundary guards and the default-account snapshot contract lock.
 - i18n helpers: locale detection and direction, message interpolation, CLDR plurals, number and date formatting, and path localization.
+- Design-token contrast: text tokens at WCAG AA 4.5:1 on every background and the search-input
+  border at 3:1, computed from the `light-dark()` values in `tokens.css` for both themes.
 
 ## E2E coverage
 
@@ -44,6 +46,8 @@
 - No-JavaScript fallback on wide and compact screens: the static sidebar and working links, the
   hidden compact toggle, and the note that explains the unavailable search and reader. Basic
   accessibility hooks on both pages.
+- Accessibility: landmarks and labels on both pages, and the skip-link landing clearing the
+  sticky app bar.
 - Locales: English at `/a/<account>/`, Arabic at `/ar/a/<account>/`, `lang`/`dir`, translated labels,
   locale-prefixed links, the language switch across a `ClientRouter` navigation, Arabic plural counts,
   and the RTL drawer opening from the right edge.

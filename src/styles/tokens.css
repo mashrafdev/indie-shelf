@@ -6,12 +6,15 @@
   --surface-raised: light-dark(#ffffff, #20241b);
   --text: light-dark(#1b1e17, #f2f0e4);
   --muted: light-dark(#5a6053, #b8bbaa);
-  --faint: light-dark(#828779, #909485);
+  --faint: light-dark(#62655b, #909485);
   --link: light-dark(#235c40, #a5e7b9);
   --link-strong: light-dark(#16452e, #c9f7d5);
   --on-accent: light-dark(#fafffa, #112016);
   --border: light-dark(#d7d1c1, #353a2c);
   --border-soft: light-dark(#e7e1d3, #252a20);
+  /* Text-input borders need 3:1 against the page and the input fill (WCAG
+     non-text contrast); --border is decorative and stays softer. */
+  --border-strong: light-dark(#76736a, #758061);
   --accent-bg: light-dark(#e3eddf, #23382a);
   --accent-text: light-dark(#16402a, #e8fff0);
   --focus: light-dark(#1e6a45, #b9f4ca);
@@ -31,6 +34,7 @@
 @media (prefers-contrast: more) {
   :root {
     --border: light-dark(#000000, #ffffff);
+    --border-strong: light-dark(#000000, #ffffff);
     --muted: light-dark(#1a1a1a, #f0f0f0);
     --faint: light-dark(#333333, #dddddd);
   }

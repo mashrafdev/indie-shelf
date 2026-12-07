@@ -2,6 +2,12 @@
   box-sizing: border-box;
 }
 
+html {
+  /* Fragment and focus scrolling (skip link, in-page anchors) must land
+     below the sticky app bar instead of underneath it. */
+  scroll-padding-top: calc(var(--app-bar-height) + 1rem);
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -173,7 +179,7 @@ button {
   padding-inline: 2.25rem 0.8rem;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 0.55rem;
 }
 
