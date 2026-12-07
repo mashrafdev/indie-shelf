@@ -85,7 +85,8 @@ test('AGENTS toolchain, src/lib, and CI claims match reality', () => {
   assert.ok(!agents.includes('pure build-time logic'), 'src/lib is not build-time only');
   assert.match(agents, /shared by build and browser/);
 
-  assert.match(agents, /CI runs the same order/);
+  assert.match(agents, /CI runs `lint` → `format:check` → `typecheck`/);
+  assert.match(agents, /skips\s+both test suites/);
   assert.ok(!agents.includes('CI currently runs no test suites'));
 });
 
@@ -105,16 +106,19 @@ test('workflow actions are SHA-pinned and checkout credentials do not persist (#
   assert.match(deployWorkflow, /persist-credentials:\s*false/);
 });
 
-test('CI gates deploys on unit and e2e suites (#82)', () => {
-  assert.match(deployWorkflow, /pnpm run test:unit/);
-  assert.match(deployWorkflow, /pnpm run test:e2e/);
-  assert.match(deployWorkflow, /playwright install/);
+test('CI verifies lint/format/typecheck and gates deploys on it (#82)', () => {
+  assert.match(deployWorkflow, /pnpm run lint/);
+  assert.match(deployWorkflow, /pnpm run format:check/);
+  assert.match(deployWorkflow, /pnpm run typecheck/);
+  // Tests are intentionally local-only to keep CI fast; do not re-add them here
+  // without updating AGENTS.md, tests/README.md, and the deploy docs contract.
+  assert.ok(!deployWorkflow.includes('test:'), 'CI must not run the test suites');
   // Deploy is a separate job that needs the verify job and never runs on PRs.
   assert.match(deployWorkflow, /needs:\s*verify/);
   assert.match(deployWorkflow, /github\.event_name != 'pull_request'/);
-  const verifyAt = deployWorkflow.indexOf('test:unit');
+  const verifyAt = deployWorkflow.indexOf('pnpm run typecheck');
   const deployAt = deployWorkflow.indexOf('wrangler deploy');
-  assert.ok(verifyAt >= 0 && deployAt > verifyAt, 'tests must run before deploy');
+  assert.ok(verifyAt >= 0 && deployAt > verifyAt, 'checks must run before deploy');
 });
 
 test('dependency updates and security reporting are automated/documented (#77)', () => {

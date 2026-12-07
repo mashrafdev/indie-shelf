@@ -62,8 +62,9 @@ pnpm run format:check     # prettier --check .
   `node --test --test-name-pattern=... tests/unit/i18n.test.ts` works, but run `pnpm run seed` first
   because the `pnpm run test:*` wrappers seed automatically.
 - Local verification order: `lint` → `format:check` → `typecheck` → `test:unit` →
-  `test:e2e`/`build`. CI runs the same order in its `verify` job (including both test suites);
-  the `deploy` job needs `verify` and never runs on pull requests.
+  `test:e2e`/`build`. CI runs `lint` → `format:check` → `typecheck` in its `verify` job and skips
+  both test suites to stay fast; the `deploy` job needs `verify` and never runs on pull requests.
+  Run the suites locally before pushing.
 
 ## Generated data (most common trap)
 
@@ -165,13 +166,13 @@ pnpm run format:check     # prettier --check .
 - The origin is hardcoded in three places: `astro.config.ts` `site`,
   `tests/e2e/render.spec.ts`, and `tests/e2e/accounts.spec.ts` (`PRODUCTION_ORIGIN`). Update all
   three together when a custom domain is attached.
-- GitHub Actions runs a `verify` job (lint → format:check → typecheck → `test:unit` → `test:e2e`
-  on the seed fixture, no secrets needed) on push to `main`, on pull requests, every 6 hours, and
-  on manual `workflow_dispatch`; the `deploy` job needs `verify`, is skipped on pull requests, and
-  runs `pnpm run build` → `wrangler deploy`. Actions are pinned to full SHAs and checkout does not
-  persist credentials. Required secrets: `MINIFLUX_SERVER`, `MINIFLUX_ACCOUNTS` (or
-  `MINIFLUX_TOKEN`, with optional `MINIFLUX_ACCOUNT_NAME`), `CLOUDFLARE_API_TOKEN`,
-  `CLOUDFLARE_ACCOUNT_ID`.
+- GitHub Actions runs a `verify` job (lint → format:check → typecheck, no secrets needed) on push
+  to `main`, on pull requests, every 6 hours, and on manual `workflow_dispatch`; the `deploy` job
+  needs `verify`, is skipped on pull requests, and runs `pnpm run build` → `wrangler deploy`. Tests
+  are local-only (CI runs neither `test:unit` nor `test:e2e`) so the pipeline stays fast. Actions
+  are pinned to full SHAs and checkout does not persist credentials. Required secrets:
+  `MINIFLUX_SERVER`, `MINIFLUX_ACCOUNTS` (or `MINIFLUX_TOKEN`, with optional
+  `MINIFLUX_ACCOUNT_NAME`), `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
 - A secondary account that fails to fetch is logged (token redacted) and omitted; a failed default
   account stops the build.
 

@@ -28,8 +28,9 @@
 - Thumbnail selection: tracking-pixel rejection and largest-declared-candidate wins.
 - Cache tiers: the static `_headers` Cache-Control tiers (icons, article JSON, HTML) with the
   SVG-icon sandbox rule intact.
-- Docs contracts: README/AGENTS/workflow assertions (quick start, secrets, CI test gate, SHA-pinned
-  actions, engine enforcement, Dependabot/SECURITY/CODEOWNERS, account-config contract).
+- Docs contracts: README/AGENTS/workflow assertions (quick start, secrets, CI verify scope and
+  deploy gating, SHA-pinned actions, engine enforcement, Dependabot/SECURITY/CODEOWNERS,
+  account-config contract).
 - The `readSnapshot`/`readArticleBody` boundary guards and the default-account snapshot contract lock.
 - Embed allowlisting: provider validation, YouTube nocookie rewriting, autoplay stripping, enforced
   sandbox/media attributes, and placeholder fallback in both sanitizers.
