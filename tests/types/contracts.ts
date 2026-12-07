@@ -139,10 +139,11 @@ const articleFile: ArticleFile = {
 
 const highlightPart: HighlightPart = { text: 'Hello', match: true };
 
-const postRowProps: PostRowProps = { post: preparedPost };
+const postRowProps: PostRowProps = { post: preparedPost, locale: 'en' };
 const blogPostRowProps: PostRowProps = {
   post: blogRow,
   variant: 'blog',
+  locale: 'ar',
 };
 
 const account: AccountSummary = { id: 'personal', name: 'Personal' };

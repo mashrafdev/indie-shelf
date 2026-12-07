@@ -1,6 +1,7 @@
 import { articleKeyHash, articlePath } from '../lib/accounts.ts';
 import { readArticleBody } from '../lib/boundaries.ts';
-import { localeOf, t } from '../lib/i18n.ts';
+import { langForContent } from '../lib/content-lang.ts';
+import { localeOf, t, type Locale } from '../lib/i18n.ts';
 import { safeHttpUrl, urlKey } from '../lib/urls.ts';
 import { sanitizeReaderHtml } from './reader-sanitize.ts';
 
@@ -18,6 +19,8 @@ interface ReaderState {
   loading: boolean;
   fallback: ReaderFallback | null;
   hasContent: boolean;
+  /** Language of the article body when it differs from the page (#47). */
+  bodyLang?: Locale;
 }
 
 interface ReaderNodes {
@@ -110,20 +113,32 @@ function paragraph(text: string): HTMLParagraphElement {
   return element;
 }
 
+function setLang(element: HTMLElement, lang: Locale | undefined): void {
+  if (lang) element.lang = lang;
+  else element.removeAttribute('lang');
+}
+
 function render(target: ReaderNodes): void {
   const locale = currentLocale();
 
   target.title.textContent = state.title;
+  setLang(target.title, langForContent(state.title, locale));
   target.original.setAttribute('href', state.original);
   target.status.textContent = state.status;
 
   const metaItems = state.meta.map((item) => {
     const span = document.createElement('span');
     span.dir = 'auto';
+    setLang(span, langForContent(item, locale));
     span.textContent = item;
     return span;
   });
   target.meta.replaceChildren(...metaItems);
+
+  // The article container carries the body's language; the loading and
+  // fallback chrome is page-language copy, so it stays untagged (the
+  // fallback summary tags itself below).
+  setLang(target.body, state.loading || state.fallback ? undefined : state.bodyLang);
 
   if (state.loading) target.body.setAttribute('aria-busy', 'true');
   else target.body.removeAttribute('aria-busy');
@@ -147,6 +162,7 @@ function render(target: ReaderNodes): void {
     if (state.fallback.summary) {
       const summary = paragraph(state.fallback.summary);
       summary.dir = 'auto';
+      setLang(summary, langForContent(state.fallback.summary, locale));
       wrapper.append(summary);
     }
 
@@ -271,6 +287,7 @@ function showContent(
   state = {
     ...state,
     hasContent: true,
+    bodyLang: langForContent(fragment.textContent ?? '', currentLocale()),
     fallback: null,
     loading: false,
     status: t(currentLocale(), truncated ? 'reader.truncatedStatus' : 'reader.loadedStatus'),
@@ -429,7 +446,7 @@ export function initReader(): void {
 
   const onClose = (): void => {
     requestToken += 1;
-    state = { ...state, loading: false, status: '', fallback: null, hasContent: false };
+    state = { ...state, loading: false, status: '', fallback: null, hasContent: false, bodyLang: undefined };
     render(target);
 
     const returnTo = triggerEl;

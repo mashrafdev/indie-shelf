@@ -1,10 +1,11 @@
 ---
 import Icon from './Icon.astro';
+import { langForContent } from '../lib/content-lang.ts';
 import type { PostRowProps } from '../lib/types.ts';
 
 interface Props extends PostRowProps {}
 
-const { post, variant = 'latest' } = Astro.props;
+const { post, variant = 'latest', locale } = Astro.props;
 const showSource = variant !== 'blog';
 const searchHost = 'host' in post ? post.host : '';
 // Unsafe or missing URLs render as plain text, never as dead links (#36).
@@ -17,11 +18,11 @@ const hasSiteLink = Boolean(post.siteHref) && post.siteHref !== '#';
     <div class="body">
       <h2>
         {hasPostLink ? (
-          <a class="title" href={post.postUrl} dir="auto">
+          <a class="title" href={post.postUrl} dir="auto" lang={langForContent(post.title, locale)}>
             {post.title}
           </a>
         ) : (
-          <span class="title" dir="auto">
+          <span class="title" dir="auto" lang={langForContent(post.title, locale)}>
             {post.title}
           </span>
         )}
@@ -44,7 +45,7 @@ const hasSiteLink = Boolean(post.siteHref) && post.siteHref !== '#';
                 )}
                 <span class="row-avatar-initial">{post.sourceInitial}</span>
               </span>
-              <span class="row-source-name" dir="auto">
+              <span class="row-source-name" dir="auto" lang={langForContent(post.sourceName, locale)}>
                 {post.sourceName}
               </span>
             </a>
@@ -64,7 +65,7 @@ const hasSiteLink = Boolean(post.siteHref) && post.siteHref !== '#';
                 )}
                 <span class="row-avatar-initial">{post.sourceInitial}</span>
               </span>
-              <span class="row-source-name" dir="auto">
+              <span class="row-source-name" dir="auto" lang={langForContent(post.sourceName, locale)}>
                 {post.sourceName}
               </span>
             </span>
@@ -84,7 +85,7 @@ const hasSiteLink = Boolean(post.siteHref) && post.siteHref !== '#';
         )
       )}
       {post.desc && (
-        <p class="desc" dir="auto">
+        <p class="desc" dir="auto" lang={langForContent(post.desc, locale)}>
           {post.desc}
         </p>
       )}

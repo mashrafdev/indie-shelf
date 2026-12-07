@@ -247,4 +247,5 @@ export interface ArticleReaderProps {
 export interface PostRowProps {
   post: PostRowModel;
   variant?: 'latest' | 'blog';
+  locale: Locale;
 }

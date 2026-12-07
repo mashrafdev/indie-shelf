@@ -1,5 +1,6 @@
 ---
 import { accountBlogPath } from '../lib/accounts.ts';
+import { langForContent } from '../lib/content-lang.ts';
 import { formatNumber, localizePath, tn } from '../lib/i18n.ts';
 import { initialOf } from '../lib/search.ts';
 import type { BlogListProps } from '../lib/types.ts';
@@ -27,7 +28,7 @@ const blogHref = (id: string): string => localizePath(locale, accountBlogPath(ac
             <span class="blog-initial">{initialOf(blog.title)}</span>
           </span>
           <span class="blog-text">
-            <span class="blog-name" dir="auto">
+            <span class="blog-name" dir="auto" lang={langForContent(blog.title, locale)}>
               {blog.title}
             </span>
             {blog.showHost && <span class="blog-host">{blog.host}</span>}
