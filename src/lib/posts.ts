@@ -20,6 +20,11 @@ export function findLcpIndex(posts: Array<{ image?: string | null }> | null | un
   return firstImageIndex >= 0 && firstImageIndex < 6 ? firstImageIndex : -1;
 }
 
+/** The image URL a post renders with, after render validation (issue #27). */
+export function sanitizedPostImage(post: FeedSnapshot): string {
+  return post.image ? safeImageUrl(post.image, safeHttpUrl(post.siteUrl)) : '';
+}
+
 export function preparePosts(
   posts: FeedSnapshot[] | null | undefined,
   blogIndex: BlogIndex,
@@ -38,7 +43,7 @@ export function preparePosts(
       date: post.date,
       dateLabel: formatPostDate(post.date, locale),
       desc: post.desc,
-      imageUrl: post.image ? safeImageUrl(post.image, siteUrl) : '',
+      imageUrl: sanitizedPostImage(post),
       siteHref: siteUrl || '#',
       host: blog?.host || hostOf(siteUrl),
       sourceName: post.site,

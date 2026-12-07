@@ -2,7 +2,7 @@ import type { AccountSummary, Blog, FeedSnapshot, PageModel, SnapshotInput } fro
 import { createBlogIndex, getBlogEntries } from './blogs.ts';
 import { comparePosts, formatGeneratedDate } from './dates.ts';
 import { formatNumber, t, tn, type Locale } from './i18n.ts';
-import { findLcpIndex, preparePosts } from './posts.ts';
+import { findLcpIndex, preparePosts, sanitizedPostImage } from './posts.ts';
 
 /** Title and description for one account's blog page. */
 export interface BlogPageMeta {
@@ -28,7 +28,9 @@ export function buildPageModel(
       now,
     ),
   );
-  const lcpIndex = findLcpIndex(posts);
+  // LCP follows render validation (issue #27): a rejected first image
+  // string must not consume the promotion slot.
+  const lcpIndex = findLcpIndex(posts.map((post) => ({ image: sanitizedPostImage(post) })));
   const count = formatNumber(locale, blogs.length);
   const accountName = account.name.trim();
 
