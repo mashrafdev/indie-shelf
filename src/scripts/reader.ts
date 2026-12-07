@@ -446,7 +446,14 @@ export function initReader(): void {
 
   const onClose = (): void => {
     requestToken += 1;
-    state = { ...state, loading: false, status: '', fallback: null, hasContent: false, bodyLang: undefined };
+    state = {
+      ...state,
+      loading: false,
+      status: '',
+      fallback: null,
+      hasContent: false,
+      bodyLang: undefined,
+    };
     render(target);
 
     const returnTo = triggerEl;

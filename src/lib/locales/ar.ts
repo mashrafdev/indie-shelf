@@ -63,12 +63,9 @@ export const ar = {
   'home.count.other': '{count} مقالة',
 
   'account.home.title': '{account} · Indie Shelf',
-  'account.home.description.zero':
-    'أحدث القصص من لا مدونات شخصية في {account}، تُحدَّث مرتين يوميًا.',
-  'account.home.description.one':
-    'أحدث القصص من مدونة شخصية واحدة في {account}، تُحدَّث مرتين يوميًا.',
-  'account.home.description.two':
-    'أحدث القصص من مدونتين شخصيتين في {account}، تُحدَّث مرتين يوميًا.',
+  'account.home.description.zero': 'أحدث القصص من لا مدونات شخصية في {account}، تُحدَّث مرتين يوميًا.',
+  'account.home.description.one': 'أحدث القصص من مدونة شخصية واحدة في {account}، تُحدَّث مرتين يوميًا.',
+  'account.home.description.two': 'أحدث القصص من مدونتين شخصيتين في {account}، تُحدَّث مرتين يوميًا.',
   'account.home.description.few':
     'أحدث القصص من {count} مدونات شخصية في {account}، تُحدَّث مرتين يوميًا.',
   'account.home.description.many':

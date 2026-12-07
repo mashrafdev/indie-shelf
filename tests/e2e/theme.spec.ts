@@ -138,9 +138,7 @@ test.describe('theme-color metas (#49)', () => {
   const darkMeta = (page: Page) =>
     page.locator('meta[name="theme-color"][media="(prefers-color-scheme: dark)"]');
 
-  test('emits media-scoped theme-color metas matching the theme backgrounds', async ({
-    page,
-  }) => {
+  test('emits media-scoped theme-color metas matching the theme backgrounds', async ({ page }) => {
     await gotoLatest(page);
 
     await expect(lightMeta(page)).toHaveAttribute('content', '#f4f1e7');
@@ -161,9 +159,7 @@ test.describe('theme-color metas (#49)', () => {
     await expect(darkMeta(page)).toHaveAttribute('content', '#11130e');
   });
 
-  test('applies a stored override to theme-color before the page body runs', async ({
-    page,
-  }) => {
+  test('applies a stored override to theme-color before the page body runs', async ({ page }) => {
     await page.addInitScript((key) => {
       localStorage.setItem(key, 'dark');
       document.addEventListener('DOMContentLoaded', () => {
@@ -175,10 +171,7 @@ test.describe('theme-color metas (#49)', () => {
 
     await gotoLatest(page);
 
-    expect(await page.evaluate(() => window.__initialThemeColors)).toEqual([
-      '#11130e',
-      '#11130e',
-    ]);
+    expect(await page.evaluate(() => window.__initialThemeColors)).toEqual(['#11130e', '#11130e']);
     await expect(lightMeta(page)).toHaveAttribute('content', '#11130e');
   });
 });

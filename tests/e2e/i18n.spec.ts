@@ -165,9 +165,7 @@ test.describe('RTL drawer', () => {
     expect(Math.abs(box.x + box.width - 390)).toBeLessThanOrEqual(1.5);
   });
 
-  test('the full-screen RTL reader covers the content viewport exactly (#58)', async ({
-    page,
-  }) => {
+  test('the full-screen RTL reader covers the content viewport exactly (#58)', async ({ page }) => {
     const blog = sampleBlogWithItems();
     await page.goto(blogUrl(blog.id, 'ar'), { waitUntil: 'domcontentloaded' });
     await page.locator('#blog-items .row').first().waitFor({ state: 'attached' });
@@ -205,9 +203,7 @@ test.describe('pluralized count strings (#45)', () => {
   test('the Arabic two-blog home description uses the dual form', async ({ page }) => {
     await page.goto(accountHomePath('work', 'ar'), { waitUntil: 'domcontentloaded' });
 
-    const description = await page
-      .locator('meta[name="description"]')
-      .getAttribute('content');
+    const description = await page.locator('meta[name="description"]').getAttribute('content');
     expect(description).toContain('مدونتين شخصيتين');
     expect(description).not.toContain('2 مدونة شخصية');
   });
@@ -260,10 +256,7 @@ test.describe('content language and fonts (#46, #47, #48)', () => {
     await expect(page.locator('#blog-list .blog-name').first()).toHaveAttribute('lang', 'en');
     await expect(page.locator('#post-list a.title').first()).toHaveAttribute('lang', 'en');
     await expect(page.locator('#post-list .desc').first()).toHaveAttribute('lang', 'en');
-    await expect(page.locator('#post-list .row-source-name').first()).toHaveAttribute(
-      'lang',
-      'en',
-    );
+    await expect(page.locator('#post-list .row-source-name').first()).toHaveAttribute('lang', 'en');
 
     const blog = sampleBlogWithItems();
     await page.goto(blogUrl(blog.id, 'ar'), { waitUntil: 'domcontentloaded' });

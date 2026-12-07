@@ -202,7 +202,11 @@ test.describe('broken thumbnails without JavaScript (#63)', () => {
 
     const overlay = await thumb.evaluate((image) => {
       const style = getComputedStyle(image, '::after');
-      return { content: style.content, background: style.backgroundColor, position: style.position };
+      return {
+        content: style.content,
+        background: style.backgroundColor,
+        position: style.position,
+      };
     });
     expect(overlay.position).toBe('absolute');
     expect(overlay.background).toBe('rgb(229, 223, 209)');

@@ -11,8 +11,7 @@ import type { Locale } from './i18n.ts';
 const ARABIC_SCRIPT = /\p{Script=Arabic}/gu;
 const LATIN_SCRIPT = /\p{Script=Latin}/gu;
 
-const countMatches = (text: string, pattern: RegExp): number =>
-  text.match(pattern)?.length ?? 0;
+const countMatches = (text: string, pattern: RegExp): number => text.match(pattern)?.length ?? 0;
 
 /** The supported locale a text's dominant script implies, if any. */
 export function contentLang(value: unknown): Locale | undefined {
