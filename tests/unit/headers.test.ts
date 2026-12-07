@@ -162,3 +162,14 @@ test('cache tiers survive CSP assembly and keep the SVG sandbox (#70, #73)', () 
   );
   assert.equal(headers.match(/^\/\*$/gm)?.length, 1);
 });
+
+test('collectInlineHashes skips JSON-LD data blocks (#42)', () => {
+  const html = [
+    '<script>boot()</script>',
+    '<script type="application/ld+json">{"@type":"Blog"}</script>',
+  ].join('');
+
+  const { scriptHashes } = collectInlineHashes([html]);
+
+  assert.deepEqual(scriptHashes, [sha256Hash('boot()')]);
+});

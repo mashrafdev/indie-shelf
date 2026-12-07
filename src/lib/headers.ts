@@ -34,6 +34,10 @@ export function collectInlineHashes(htmlDocuments: string[]): InlineHashes {
   for (const html of htmlDocuments) {
     for (const match of html.matchAll(SCRIPT_PATTERN)) {
       if (/\bsrc\s*=/i.test(match[1] ?? '')) continue;
+      // JSON-LD is a data block, not executable script: browsers never run
+      // it, and hashing per-page blocks would bloat the shared CSP header
+      // with one hash per blog page (issue #42).
+      if (/\btype\s*=\s*["']application\/ld\+json["']/i.test(match[1] ?? '')) continue;
       scripts.add(sha256Hash(match[2] ?? ''));
     }
     for (const match of html.matchAll(STYLE_PATTERN)) {

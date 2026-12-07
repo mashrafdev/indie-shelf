@@ -10,12 +10,13 @@ import {
   stripLocale,
   type Locale,
 } from '../lib/i18n.ts';
+import { DEFAULT_OG_IMAGE_PATH } from '../lib/page.ts';
 import type { BaseLayoutProps } from '../lib/types.ts';
 import '../styles/global.css';
 
 interface Props extends BaseLayoutProps {}
 
-const { title, description, locale, path } = Astro.props;
+const { title, description, locale, path, ogImage, jsonLd } = Astro.props;
 
 const neutralPath = normalizePath(stripLocale(path));
 const absoluteUrl = (value: string): string =>
@@ -27,6 +28,7 @@ const alternates = LOCALES.map((code) => ({
   href: absoluteUrl(localizePath(code, neutralPath)),
 }));
 const alternateLocale: Locale = locale === 'ar' ? 'en' : 'ar';
+const shareImage = ogImage ?? absoluteUrl(DEFAULT_OG_IMAGE_PATH);
 ---
 
 <!doctype html>
@@ -73,6 +75,13 @@ const alternateLocale: Locale = locale === 'ar' ? 'en' : 'ar';
     <meta property="og:url" content={canonical} />
     <meta property="og:locale" content={LOCALE_INFO[locale].ogLocale} />
     <meta property="og:locale:alternate" content={LOCALE_INFO[alternateLocale].ogLocale} />
+    <meta property="og:image" content={shareImage} />
+    <meta property="og:image:alt" content={title} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={shareImage} />
+    {jsonLd && <script type="application/ld+json" set:html={jsonLd} />}
     <Font cssVariable="--font-ibm-plex-mono" preload={locale === 'en'} />
     <ClientRouter />
   </head>

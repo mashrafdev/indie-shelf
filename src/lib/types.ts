@@ -210,6 +210,10 @@ export interface BaseLayoutProps {
   locale: Locale;
   /** Locale-neutral path for the current page, such as `/a/work/blog/example/`. */
   path: string;
+  /** Absolute share-card image URL; defaults to the site fallback (#42). */
+  ogImage?: string;
+  /** Pre-serialized JSON-LD (already `<`-escaped) for this page (#42). */
+  jsonLd?: string;
 }
 
 export interface LatestViewProps {
