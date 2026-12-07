@@ -35,7 +35,9 @@ import {
 import type { BlogDirectoryEntry, FeedSnapshot } from '../src/lib/types.ts';
 import {
   acquireFetchOutputLock,
+  describeFetchError,
   fetchAccountsSequentially,
+  networkCodeLabel,
   writeAccountOutputs,
   type AccountArticle,
   type AccountFetchResult,
@@ -107,6 +109,7 @@ interface SiteEntry {
 interface HttpError extends Error {
   status?: number;
   retryAfter?: string | null;
+  code?: string;
 }
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -251,7 +254,9 @@ export function normalizeServer(value: string | undefined): string {
   try {
     url = new URL(scheme ? raw : `https://${raw}`);
   } catch {
-    throw new Error('MINIFLUX_SERVER is not a valid URL.');
+    throw new Error(
+      'MINIFLUX_SERVER is not a valid URL. Set it to your Miniflux origin (for example https://rss.example.com) in .env or the environment.',
+    );
   }
 
   if (url.username || url.password) {
@@ -411,10 +416,68 @@ export async function minifluxGet(
       throw error;
     }
 
-    return JSON.parse(await readBodyCapped(response, maxBytes, serverUrl, path)) as unknown;
+    const text = await readBodyCapped(response, maxBytes, serverUrl, path);
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      throw Object.assign(
+        new Error(`Miniflux returned invalid JSON from ${new URL(serverUrl).host}${path}`),
+        { status: 502 },
+      ) as HttpError;
+    }
+  } catch (error) {
+    throw classifyRequestError(error, serverUrl, path, timeout);
   } finally {
     clearTimeout(timer);
   }
+}
+
+const formatTimeout = (timeout: number): string =>
+  timeout >= 1000 && timeout % 1000 === 0 ? `${timeout / 1000}s` : `${timeout}ms`;
+
+/**
+ * Translates transport failures into operator-facing errors that name the
+ * failure kind, the target host, and the operation (#12), without ever
+ * including the auth token. HTTP and size-limit errors already carry their
+ * context and pass through unchanged.
+ */
+function classifyRequestError(
+  error: unknown,
+  serverUrl: string,
+  path: string,
+  timeout: number,
+): unknown {
+  if (isHttpError(error) && typeof error.status === 'number') return error;
+  const target = `${new URL(serverUrl).host}${path}`;
+
+  if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) {
+    const timedOut: HttpError = new Error(
+      `Miniflux request to ${target} timed out after ${formatTimeout(timeout)}`,
+    );
+    timedOut.name = 'AbortError';
+    return timedOut;
+  }
+
+  const code =
+    error && typeof error === 'object' && 'code' in error
+      ? (error as { code?: unknown }).code
+      : error instanceof Error &&
+          error.cause &&
+          typeof error.cause === 'object' &&
+          'code' in error.cause
+        ? (error.cause as { code?: unknown }).code
+        : undefined;
+  if (typeof code === 'string' && code) {
+    return Object.assign(
+      new Error(`Miniflux request to ${target} failed: ${networkCodeLabel(code)}`),
+      { code },
+    ) as HttpError;
+  }
+
+  if (error instanceof TypeError) {
+    return new Error(`Miniflux request to ${target} failed: network request failed`);
+  }
+  return error;
 }
 
 async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
@@ -430,7 +493,21 @@ async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
         !status ||
         status === 429 ||
         status >= 500;
-      if (attempt >= RETRIES || !retryable) throw error;
+      if (attempt >= RETRIES || !retryable) {
+        // Name the attempt count when retries actually happened, so a
+        // timeout reads as "timed out after 30s (after 3 attempts)" (#12).
+        if (attempt >= RETRIES && retryable && error instanceof Error) {
+          const wrapped: HttpError = new Error(`${error.message} (after ${attempt + 1} attempts)`);
+          wrapped.name = error.name;
+          if (isHttpError(error)) {
+            wrapped.status = error.status;
+            wrapped.retryAfter = error.retryAfter;
+            wrapped.code = error.code;
+          }
+          throw wrapped;
+        }
+        throw error;
+      }
       await sleep(retryDelay(error, attempt));
     }
   }
@@ -1096,34 +1173,7 @@ function isCommentsFeed(feed: MinifluxFeed | null | undefined): boolean {
 }
 
 function describeError(error: unknown): string {
-  if (!error) return 'unknown error';
-  if (error instanceof Error && error.name === 'AbortError') return 'timeout';
-  const status = isHttpError(error) ? error.status : undefined;
-  const parts: string[] = [];
-  const seen = new Set<unknown>();
-  let current: unknown = error;
-
-  for (let depth = 0; depth < 5 && current && !seen.has(current); depth++) {
-    seen.add(current);
-    if (current instanceof Error) {
-      parts.push(current.message);
-      const code =
-        current.cause && typeof current.cause === 'object' && 'code' in current.cause
-          ? current.cause.code
-          : undefined;
-      if (typeof code === 'string' && code) parts.push(code);
-      current = current.cause;
-    } else {
-      parts.push(String(current));
-      break;
-    }
-  }
-
-  const base =
-    status && parts[0]?.startsWith(`HTTP ${status}`)
-      ? parts.join(' caused by: ')
-      : parts.join(' caused by: ');
-  return redactKnownTokens(base.replace(/\s+/g, ' ').slice(0, 320));
+  return redactKnownTokens(describeFetchError(error));
 }
 
 async function pool<T, R>(

@@ -348,3 +348,48 @@ test('seeded demo snapshot has a valid default and content', () => {
   assert.ok(accounts.accounts.every((account) => account.blogs.length > 0));
   assert.ok(accounts.accounts.every((account) => account.posts.length > 0));
 });
+
+test('snapshot text loader names the remedy for corrupt or empty snapshots (#14)', async () => {
+  const boundaries = (await import('../../src/lib/boundaries.ts')) as Record<string, unknown>;
+  assert.equal(
+    typeof boundaries.loadAccountsSnapshotText,
+    'function',
+    'loadAccountsSnapshotText export is missing',
+  );
+  assert.equal(
+    typeof boundaries.accountsSnapshotMissingError,
+    'function',
+    'accountsSnapshotMissingError export is missing',
+  );
+  const loadAccountsSnapshotText = boundaries.loadAccountsSnapshotText as (
+    text: string,
+  ) => ReturnType<typeof readAccounts>;
+  const accountsSnapshotMissingError = boundaries.accountsSnapshotMissingError as () => Error;
+
+  for (const corrupt of ['{not json', 'null', '{}', '{"accounts":[]}']) {
+    assert.throws(
+      () => loadAccountsSnapshotText(corrupt),
+      (error: unknown) => {
+        assert.ok(error instanceof Error);
+        assert.match(error.message, /src\/data\/accounts\.json/);
+        assert.match(error.message, /pnpm run (fetch|seed)/);
+        return true;
+      },
+      corrupt,
+    );
+  }
+
+  const missing = accountsSnapshotMissingError();
+  assert.match(missing.message, /src\/data\/accounts\.json/);
+  assert.match(missing.message, /pnpm run fetch/);
+  assert.match(missing.message, /pnpm run seed/);
+
+  const valid = loadAccountsSnapshotText(
+    JSON.stringify({
+      generatedAt: '2026-12-05T00:00:00.000Z',
+      defaultId: 'work',
+      accounts: [{ id: 'work', name: 'Work', blogs: [], posts: [] }],
+    }),
+  );
+  assert.equal(valid.defaultId, 'work');
+});

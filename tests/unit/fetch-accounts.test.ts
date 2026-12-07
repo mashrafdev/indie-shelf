@@ -231,3 +231,37 @@ test('requires the default account in the output results', () => {
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('account failures name timeouts and network causes instead of generic text (#12)', async () => {
+  const abort = new Error('This operation was aborted');
+  abort.name = 'AbortError';
+  await assert.rejects(
+    () =>
+      fetchAccountsSequentially(accounts, async () => {
+        throw abort;
+      }),
+    (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.match(error.message, /Default account personal failed: timeout/i);
+      assert.ok(!/This operation was aborted/.test(error.message));
+      return true;
+    },
+  );
+
+  const refused = new TypeError('fetch failed', {
+    cause: Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:9'), { code: 'ECONNREFUSED' }),
+  });
+  await assert.rejects(
+    () =>
+      fetchAccountsSequentially(accounts, async () => {
+        throw refused;
+      }),
+    (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.match(error.message, /connection refused/i);
+      assert.ok(error.message.includes('ECONNREFUSED'), error.message);
+      assert.ok(!error.message.includes('token-personal'));
+      return true;
+    },
+  );
+});

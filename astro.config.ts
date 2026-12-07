@@ -1,13 +1,22 @@
 import { readFileSync } from 'node:fs';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { defineConfig, fontProviders } from 'astro/config';
-import { requireValidAccounts } from './src/lib/boundaries.ts';
+import { accountsSnapshotMissingError, loadAccountsSnapshotText } from './src/lib/boundaries.ts';
 import { assembleHeaders, buildCsp, collectInlineHashes } from './src/lib/headers.ts';
 import { cloudflareRedirects } from './src/lib/redirects.ts';
 
-const accounts = requireValidAccounts(
-  JSON.parse(readFileSync(new URL('./src/data/accounts.json', import.meta.url), 'utf8')),
-);
+// The snapshot is generated (gitignored), so a direct `astro build`/`astro
+// check` can hit a missing or corrupt file. Name the file and the remedy
+// instead of surfacing a raw ENOENT or JSON parse stack (#14).
+const accounts = ((): ReturnType<typeof loadAccountsSnapshotText> => {
+  let text: string;
+  try {
+    text = readFileSync(new URL('./src/data/accounts.json', import.meta.url), 'utf8');
+  } catch {
+    throw accountsSnapshotMissingError();
+  }
+  return loadAccountsSnapshotText(text);
+})();
 const defaultAccount = encodeURIComponent(accounts.defaultId);
 
 export default defineConfig({

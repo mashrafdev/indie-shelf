@@ -450,3 +450,63 @@ test('fetchIcon reports a reason for every icon outcome (#8)', async () => {
   assert.equal(iconFailures.length, 1);
   assert.match(iconFailures[0] ?? '', /Blog 3/);
 });
+
+test('minifluxGet names connection failures with host context (#12)', async () => {
+  // Start a server only to learn a free port, then close it so the port refuses.
+  let deadOrigin = '';
+  await withServer(
+    (_request, response) => response.end('{}'),
+    async (origin) => {
+      deadOrigin = origin;
+    },
+  );
+
+  await assert.rejects(
+    () => minifluxGet(deadOrigin, 'token-secret', '/v1/feeds'),
+    (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.match(error.message, /connection refused/i);
+      assert.ok(error.message.includes('127.0.0.1'), error.message);
+      assert.ok(error.message.includes('/v1/feeds'), error.message);
+      assert.ok(!error.message.includes('token-secret'));
+      assert.notEqual(error.message.trim(), 'fetch failed');
+      return true;
+    },
+  );
+});
+
+test('minifluxGet names timeouts with the limit and target (#12)', async () => {
+  await withServer(
+    (_request, response) => {
+      setTimeout(() => {
+        response.writeHead(200, { 'content-type': 'application/json' });
+        response.end('{}');
+      }, 300);
+    },
+    async (origin) => {
+      await assert.rejects(
+        () => minifluxGet(origin, 'token-secret', '/v1/feeds', { timeout: 50 }),
+        (error: unknown) => {
+          assert.ok(error instanceof Error);
+          assert.match(error.message, /timed out after 50ms/i);
+          assert.ok(error.message.includes('/v1/feeds'), error.message);
+          assert.ok(!error.message.includes('token-secret'));
+          assert.ok(!/This operation was aborted/.test(error.message));
+          return true;
+        },
+      );
+    },
+  );
+});
+
+test('minifluxGet names invalid JSON responses (#12)', async () => {
+  await withServer(
+    (_request, response) => {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end('this is not json');
+    },
+    async (origin) => {
+      await assert.rejects(() => minifluxGet(origin, 'token', '/v1/feeds'), /invalid JSON/i);
+    },
+  );
+});

@@ -219,28 +219,94 @@ function writeJsonAtomic(file: string, value: unknown): void {
   renameSync(tmp, file);
 }
 
-function describeError(error: unknown): string {
-  const parts: string[] = [];
+const NETWORK_CODE_LABELS: Record<string, string> = {
+  ECONNREFUSED: 'connection refused',
+  ECONNRESET: 'connection reset',
+  ECONNABORTED: 'connection aborted',
+  ETIMEDOUT: 'connection timed out',
+  ENOTFOUND: 'DNS lookup failed (host not found)',
+  EAI_AGAIN: 'DNS lookup failed (temporary failure)',
+  EPIPE: 'broken pipe',
+  EHOSTUNREACH: 'host unreachable',
+  ENETUNREACH: 'network unreachable',
+  UND_ERR_CONNECT_TIMEOUT: 'connection timed out',
+  UND_ERR_HEADERS_TIMEOUT: 'timed out waiting for response headers',
+  UND_ERR_BODY_TIMEOUT: 'timed out reading the response body',
+  UND_ERR_SOCKET: 'socket error',
+  ERR_SSL_WRONG_VERSION_NUMBER: 'TLS error (wrong SSL version)',
+  CERT_HAS_EXPIRED: 'TLS certificate expired',
+  DEPTH_ZERO_SELF_SIGNED_CERT: 'TLS certificate verification failed',
+  SELF_SIGNED_CERT_IN_CHAIN: 'TLS certificate verification failed',
+  UNABLE_TO_VERIFY_LEAF_SIGNATURE: 'TLS certificate verification failed',
+  ERR_TLS_CERT_ALTNAME_INVALID: 'TLS certificate name mismatch',
+};
+
+/** Human label for a Node/undici network error code, e.g. `connection refused (ECONNREFUSED)`. */
+export function networkCodeLabel(code: string): string {
+  const label =
+    NETWORK_CODE_LABELS[code] ??
+    (code.startsWith('ERR_SSL') || code.startsWith('ERR_TLS') ? 'TLS error' : 'network error');
+  return `${label} (${code})`;
+}
+
+function errorCodeOf(error: unknown): string | undefined {
+  if (error && typeof error === 'object' && 'code' in error) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === 'string' && code) return code;
+  }
+  return undefined;
+}
+
+function isTimeoutError(error: unknown): boolean {
+  return error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError');
+}
+
+/**
+ * One-line, operator-facing description of a fetch failure (#12). Timeouts
+ * and network causes are named by kind (`timeout`, `connection refused
+ * (ECONNREFUSED)`) instead of surfacing undici's generic `fetch failed` or
+ * `This operation was aborted` as the headline. Callers redact tokens from
+ * the result before printing; this helper never sees them.
+ */
+export function describeFetchError(error: unknown): string {
+  if (!error) return 'unknown error';
+
+  const chain: unknown[] = [];
   const seen = new Set<unknown>();
   let current: unknown = error;
-
   for (let depth = 0; depth < 5 && current && !seen.has(current); depth++) {
     seen.add(current);
-    if (current instanceof Error) {
-      parts.push(current.message);
-      const code =
-        current.cause && typeof current.cause === 'object' && 'code' in current.cause
-          ? current.cause.code
-          : undefined;
-      if (typeof code === 'string' && code) parts.push(code);
-      current = current.cause;
-    } else {
-      parts.push(String(current));
-      break;
-    }
+    chain.push(current);
+    current = current instanceof Error ? current.cause : undefined;
   }
 
-  return parts.filter(Boolean).join(' caused by: ').replace(/\s+/g, ' ').slice(0, 320);
+  const timeout = chain.find(isTimeoutError);
+  if (timeout instanceof Error) {
+    // Prefer a specific timeout message (it names the target and limit);
+    // replace the platform's generic abort text with the plain kind.
+    return /timed out|timeout/i.test(timeout.message) && timeout.message.length > 'timeout'.length
+      ? timeout.message.replace(/\s+/g, ' ').slice(0, 320)
+      : 'timeout';
+  }
+
+  const parts: string[] = [];
+  for (const entry of chain) {
+    if (entry instanceof Error) {
+      const code = errorCodeOf(entry) ?? errorCodeOf(entry.cause);
+      if (entry.message && entry.message !== 'fetch failed') parts.push(entry.message);
+      if (code) parts.push(networkCodeLabel(code));
+    } else if (entry != null) {
+      parts.push(String(entry));
+    }
+  }
+  if (!parts.length) parts.push('network request failed');
+
+  const deduped = parts.filter((part, index) => part && part !== parts[index - 1]);
+  return deduped.join(' caused by: ').replace(/\s+/g, ' ').slice(0, 320);
+}
+
+function describeError(error: unknown): string {
+  return describeFetchError(error);
 }
 
 function redactTokens(message: string, accounts: AccountConfig[]): string {
