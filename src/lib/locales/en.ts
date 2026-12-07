@@ -90,6 +90,12 @@ export const en = {
   'account.blog.description.other':
     '{count} posts from {host} in {account}, collected by Indie Shelf.',
 
+  'notFound.title': 'Page not found · Indie Shelf',
+  'notFound.heading': 'This page is not on the shelf',
+  'notFound.body':
+    'The page you asked for does not exist, or it moved when the shelf was rebuilt. Start again from a collection home:',
+  'notFound.accountHome': '{account} home',
+
   'footer.note':
     'A daily reading room for the independent web. Posts are stored by a self-hosted Miniflux reader.',
   'footer.updated': 'Updated {date}.',

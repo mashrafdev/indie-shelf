@@ -1,0 +1,90 @@
+---
+import { Font } from 'astro:assets';
+import accountsData from '../data/accounts.json';
+import { accountPath } from '../lib/accounts.ts';
+import { readAccounts } from '../lib/boundaries.ts';
+import { localizePath, t, type Locale } from '../lib/i18n.ts';
+import '../styles/global.css';
+
+// Static hosting serves this one document for every unknown route, in both
+// locales (issue #17). Both languages render server-side so the page works
+// without JavaScript; the inline script below picks the route's locale
+// from the /ar/ prefix and sets lang/dir/title before paint.
+const snapshot = readAccounts(accountsData);
+const accounts = snapshot.accounts.map(({ id, name }) => ({ id, name }));
+const homeHref = (locale: Locale, id: string): string => localizePath(locale, accountPath(id));
+const titles = { en: t('en', 'notFound.title'), ar: t('ar', 'notFound.title') };
+---
+
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="text-scale" content="scale" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex" />
+    <script is:inline>
+      function applyBootState() {
+        document.documentElement.classList.add('js');
+        try {
+          const savedTheme =
+            localStorage.getItem('indie-shelf-theme') ??
+            localStorage.getItem('webring-daily-theme');
+          const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
+          if (
+            colorSchemeMeta instanceof HTMLMetaElement &&
+            (savedTheme === 'light' || savedTheme === 'dark')
+          ) {
+            colorSchemeMeta.content = savedTheme;
+          }
+        } catch {
+          // If storage is unavailable, the system color preference remains in effect.
+        }
+      }
+
+      applyBootState();
+      // ClientRouter swaps the head and drops the runtime `js` class from
+      // <html>; re-apply both before page-load so the first paint is correct.
+      document.addEventListener('astro:after-swap', applyBootState);
+    </script>
+    <title>{titles.en}</title>
+    <script is:inline define:vars={{ titles }}>
+      const arabic = location.pathname === '/ar' || location.pathname.startsWith('/ar/');
+      const locale = arabic ? 'ar' : 'en';
+      document.documentElement.lang = locale;
+      document.documentElement.dir = arabic ? 'rtl' : 'ltr';
+      document.documentElement.dataset.locale = locale;
+      document.title = titles[locale];
+    </script>
+    <Font cssVariable="--font-ibm-plex-mono" />
+  </head>
+  <body>
+    <main class="not-found" id="main-content">
+      <p class="not-found-brand">Indie Shelf</p>
+      {(['en', 'ar'] as const).map((locale) => (
+        <section
+          class={`not-found-locale not-found-${locale}`}
+          lang={locale}
+          dir={locale === 'ar' ? 'rtl' : 'ltr'}
+          aria-labelledby={`not-found-heading-${locale}`}
+        >
+          <p class="eyebrow">
+            <span aria-hidden="true">//</span> 404
+          </p>
+          <h1 id={`not-found-heading-${locale}`}>{t(locale, 'notFound.heading')}</h1>
+          <p class="not-found-body">{t(locale, 'notFound.body')}</p>
+          <ul class="not-found-links">
+            {accounts.map((account) => (
+              <li>
+                <a class="button button-primary" href={homeHref(locale, account.id)}>
+                  {t(locale, 'notFound.accountHome', { account: account.name })}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </main>
+  </body>
+</html>

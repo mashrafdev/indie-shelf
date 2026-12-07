@@ -84,6 +84,12 @@ export const ar = {
   'account.blog.description.other':
     '{count} مقالة من {host} في {account}، جُمعت بواسطة Indie Shelf.',
 
+  'notFound.title': 'الصفحة غير موجودة · Indie Shelf',
+  'notFound.heading': 'هذه الصفحة ليست على الرف',
+  'notFound.body':
+    'الصفحة التي طلبتها غير موجودة، أو انتقلت عند إعادة بناء الرف. ابدأ من جديد من الصفحة الرئيسية لإحدى المجموعات:',
+  'notFound.accountHome': 'الصفحة الرئيسية لـ {account}',
+
   'footer.note': 'غرفة قراءة يومية للويب المستقل. تُحفظ المقالات بواسطة قارئ Miniflux مستضاف ذاتيًا.',
   'footer.updated': 'آخر تحديث {date}.',
   'footer.fontBefore': 'مضبوط بخط ',
