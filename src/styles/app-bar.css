@@ -283,4 +283,23 @@
     inset-inline: 0.5rem;
     min-inline-size: 0;
   }
+
+  /* Without JavaScript the native <details> menu never auto-closes
+     and the sidebar is the static block directly under the bar, so
+     the fixed menu would cover the directory link that Tab reaches
+     next (#64). Cap the menu height, push the layout below it while
+     it is open, and grow the focus scroll padding by the same zone
+     so focus scrolling also lands clear of the menu. */
+  :root:not(.js) .account-menu {
+    max-block-size: 6rem;
+    overflow-y: auto;
+  }
+
+  :root:not(.js):has(.account-switch[open]) {
+    scroll-padding-top: calc(var(--app-bar-height) + 7rem);
+  }
+
+  :root:not(.js):has(.account-switch[open]) .layout {
+    padding-block-start: calc(1.25rem + 6.75rem);
+  }
 }

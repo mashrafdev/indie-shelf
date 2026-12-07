@@ -152,10 +152,15 @@ test.describe('no-JavaScript dead controls (#62)', () => {
     await expect(page.locator('#theme-toggle')).toBeHidden();
 
     // The static counts and links that work without JavaScript stay.
+    // The directory itself is one click away on its server-rendered page
+    // (#66): the shell links to it without any script.
     await expect(page.locator('#count')).toBeVisible();
     await expect(page.locator('#blog-count')).toBeVisible();
-    await expect(page.locator('#blog-list .blog-link').first()).toBeVisible();
     await expect(page.locator('#lang-switch')).toBeVisible();
+    const browseAll = page.locator('#blog-sidebar a[href$="/blogs/"]:visible').first();
+    await expect(browseAll).toBeVisible();
+    await browseAll.click();
+    await expect(page.locator('#blog-list .blog-link').first()).toBeVisible();
   });
 
   test.describe('compact layout', () => {
@@ -240,30 +245,41 @@ test.describe('account menu focus without JavaScript (#64)', () => {
 
     // Tab until focus reaches the blog directory, checking every stop:
     // no focused element may sit underneath the still-open menu. (The
-    // blog filter is hidden without JavaScript, so the first blog link
-    // is the landing spot once #62 lands.)
+    // blog filter is hidden without JavaScript and the directory list
+    // lives on its own page (#62, #66), so the shell's browse-all link
+    // is the landing spot.)
     const obscuredStops: string[] = [];
-    let focusedBlogId = '';
-    for (let step = 0; step < 12 && !focusedBlogId; step += 1) {
+    let focusedDirectoryHref = '';
+    for (let step = 0; step < 12 && !focusedDirectoryHref; step += 1) {
       await page.keyboard.press('Tab');
       const stop = await page.evaluate(() => {
         const active = document.activeElement as HTMLElement | null;
-        if (!active || active === document.body) return { key: '', blogId: '', obscured: false };
+        if (!active || active === document.body) return { key: '', href: '', obscured: false };
         const rect = active.getBoundingClientRect();
         const atCenter = document.elementFromPoint(
           rect.left + rect.width / 2,
           rect.top + rect.height / 2,
         );
+        const href =
+          active instanceof HTMLAnchorElement && active.getAttribute('href')?.endsWith('/blogs/')
+            ? active.href
+            : '';
         return {
-          key: active.id || active.dataset?.blogId || active.className,
-          blogId: active.dataset?.blogId ?? '',
-          obscured: !(atCenter === active || active.contains(atCenter)),
+          key: active.id || active.className,
+          href,
+          // An ancestor hit (the paragraph wrapping an inline link) is
+          // not an obstruction; anything else painted over the center is.
+          obscured: !(
+            atCenter === active ||
+            active.contains(atCenter) ||
+            atCenter?.contains(active)
+          ),
         };
       });
       if (stop.obscured) obscuredStops.push(stop.key);
-      focusedBlogId = stop.blogId;
+      focusedDirectoryHref = stop.href;
     }
-    expect(focusedBlogId).not.toBe('');
+    expect(focusedDirectoryHref).not.toBe('');
     expect(obscuredStops).toEqual([]);
 
     const geometry = await page.evaluate(() => {
@@ -278,7 +294,8 @@ test.describe('account menu focus without JavaScript (#64)', () => {
       return {
         linkTop: rect.top,
         menuBottom: menuRect.bottom,
-        centerHitsLink: atCenter === active || active.contains(atCenter),
+        centerHitsLink:
+          atCenter === active || active.contains(atCenter) || atCenter?.contains(active),
         menuOpen: (document.querySelector('#account-switch') as HTMLDetailsElement).open,
       };
     });
