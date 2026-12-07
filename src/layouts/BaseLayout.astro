@@ -73,8 +73,8 @@ const shareImage = ogImage ?? absoluteUrl(DEFAULT_OG_IMAGE_PATH);
     <!--
       Umami analytics (cookieless). The tracker hooks pushState/replaceState
       and popstate itself, so ClientRouter navigations are counted without a
-      rerun attribute. The CSP allows this origin in script-src and
-      connect-src via src/lib/headers.ts.
+      rerun attribute. The script host and its beacon gateway are allowlisted
+      in src/lib/headers.ts.
     -->
     <script
       is:inline

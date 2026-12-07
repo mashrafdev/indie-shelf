@@ -63,7 +63,7 @@ test('buildCsp pins scripts and styles to hashes without unsafe-inline', () => {
   assert.match(csp, /style-src-attr 'none'/);
   assert.match(csp, /img-src 'self' data: https: http:/);
   assert.match(csp, /font-src 'self'/);
-  assert.match(csp, /connect-src 'self' https:\/\/cloud\.umami\.is/);
+  assert.match(csp, /connect-src 'self' https:\/\/gateway\.umami\.is/);
   assert.match(
     csp,
     /frame-src https:\/\/www\.youtube-nocookie\.com https:\/\/player\.vimeo\.com https:\/\/bandcamp\.com https:\/\/open\.spotify\.com https:\/\/w\.soundcloud\.com/,
@@ -80,13 +80,17 @@ test('buildCsp pins scripts and styles to hashes without unsafe-inline', () => {
   assert.ok(!csp.includes("'unsafe-eval'"));
 });
 
-test('analytics origins are allowed for the tracker script and its beacon only', () => {
+test('analytics origins are split between the tracker script and its beacon', () => {
   const directives = buildCsp({ scriptHashes: [], styleHashes: [] }).split('; ');
-  const holders = directives
-    .filter((directive) => directive.includes('https://cloud.umami.is'))
-    .map((directive) => directive.split(' ')[0]);
+  const holders = (origin: string) =>
+    directives
+      .filter((directive) => directive.includes(origin))
+      .map((directive) => directive.split(' ')[0]);
 
-  assert.deepEqual(holders, ['script-src', 'connect-src']);
+  // The tracker loads from cloud.umami.is, but beacons go to the default
+  // data-host-url gateway (https://gateway.umami.is/api/send).
+  assert.deepEqual(holders('https://cloud.umami.is'), ['script-src']);
+  assert.deepEqual(holders('https://gateway.umami.is'), ['connect-src']);
 });
 
 test('assembleHeaders injects the CSP into the catch-all rule and sandboxes SVG icons', () => {

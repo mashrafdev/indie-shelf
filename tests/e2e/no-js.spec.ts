@@ -184,7 +184,7 @@ test.describe('broken thumbnails without JavaScript (#63)', () => {
     await page.route('**/*', (route) =>
       route.request().resourceType() === 'image'
         ? route.fulfill({ status: 404, contentType: 'text/plain', body: 'missing' })
-        : route.continue(),
+        : route.fallback(),
     );
 
     await page.goto(latestUrl(), { waitUntil: 'domcontentloaded' });

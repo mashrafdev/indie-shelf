@@ -75,7 +75,7 @@ test.describe('content security policy', () => {
     expect(csp).toContain("style-src-attr 'none'");
     expect(csp).toContain("img-src 'self' data: https: http:");
     expect(csp).toContain("font-src 'self'");
-    expect(csp).toContain("connect-src 'self' https://cloud.umami.is");
+    expect(csp).toContain("connect-src 'self' https://gateway.umami.is");
     expect(csp).toContain(
       'frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://bandcamp.com https://open.spotify.com https://w.soundcloud.com',
     );
@@ -124,13 +124,14 @@ test.describe('content security policy', () => {
     await expect(page.locator('html')).toHaveClass(/js/);
     await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
 
-    // The analytics script is allowed by script-src: the fixtures stub ran.
+    // The analytics script is allowed by script-src and its beacon to
+    // gateway.umami.is by connect-src (the fixtures stub records the outcome).
     const analytics = page.locator('script[src="https://cloud.umami.is/script.js"]');
     await expect(analytics).toHaveAttribute(
       'data-website-id',
       'b56895c2-49b2-4abe-b9de-2fa506915e51',
     );
-    await expect.poll(() => page.evaluate(() => 'umami' in window)).toBe(true);
+    await expect(page.locator('html')).toHaveAttribute('data-umami-beacon', 'sent');
 
     await page.locator('#theme-toggle').click();
     await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(

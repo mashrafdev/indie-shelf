@@ -84,7 +84,7 @@ export async function mockImages(page: Page): Promise<void> {
   await page.route('**/*', (route) =>
     route.request().resourceType() === 'image'
       ? route.fulfill({ status: 200, contentType: 'image/png', body: onePixelPng })
-      : route.continue(),
+      : route.fallback(),
   );
 }
 

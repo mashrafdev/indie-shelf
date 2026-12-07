@@ -54,11 +54,15 @@ export function frameSrcDirective(): string {
 }
 
 /**
- * Third-party origins the pages load code/beacons from. Umami's tracker is a
- * remote script (`script-src`) that POSTs pageviews to `/api/send` on the same
- * host (`connect-src`). Keep these in sync with BaseLayout's analytics tag.
+ * Third-party origins the pages load code/beacons from. Umami serves the
+ * tracker from one host (`script-src`) but sends pageviews to a separate
+ * gateway host by default (`connect-src`): the beacon URL is
+ * `data-host-url || "https://gateway.umami.is"` + `/api/send`. Keep these in
+ * sync with BaseLayout's analytics tag; if you ever set `data-host-url`, add
+ * that origin to the beacon list too.
  */
-export const ANALYTICS_ORIGINS: readonly string[] = ['https://cloud.umami.is'];
+export const ANALYTICS_SCRIPT_ORIGINS: readonly string[] = ['https://cloud.umami.is'];
+export const ANALYTICS_BEACON_ORIGINS: readonly string[] = ['https://gateway.umami.is'];
 
 const hashSources = (hashes: string[]): string => hashes.map((hash) => `'${hash}'`).join(' ');
 
@@ -70,16 +74,17 @@ const hashSources = (hashes: string[]): string => hashes.map((hash) => `'${hash}
  * tracker script and its beacon endpoint only.
  */
 export function buildCsp({ scriptHashes, styleHashes }: InlineHashes): string {
-  const origins = ANALYTICS_ORIGINS.join(' ');
+  const scriptOrigins = ANALYTICS_SCRIPT_ORIGINS.join(' ');
+  const beaconOrigins = ANALYTICS_BEACON_ORIGINS.join(' ');
   return [
     `default-src 'self'`,
-    `script-src 'self' ${origins}${scriptHashes.length ? ` ${hashSources(scriptHashes)}` : ''}`,
+    `script-src 'self' ${scriptOrigins}${scriptHashes.length ? ` ${hashSources(scriptHashes)}` : ''}`,
     `script-src-attr 'none'`,
     `style-src 'self'${styleHashes.length ? ` ${hashSources(styleHashes)}` : ''}`,
     `style-src-attr 'none'`,
     `img-src 'self' data: https: http:`,
     `font-src 'self'`,
-    `connect-src 'self' ${origins}`,
+    `connect-src 'self' ${beaconOrigins}`,
     frameSrcDirective(),
     `media-src 'self' https:`,
     `object-src 'none'`,
