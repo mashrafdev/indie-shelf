@@ -22,6 +22,7 @@ import type { AccountConfig } from '../src/lib/accounts.ts';
 import { getBlogEntries } from '../src/lib/blogs.ts';
 import type { BlogDirectoryEntry, FeedSnapshot } from '../src/lib/types.ts';
 import {
+  acquireFetchOutputLock,
   fetchAccountsSequentially,
   writeAccountOutputs,
   type AccountArticle,
@@ -1148,33 +1149,41 @@ async function main(): Promise<void> {
 
   // Icons are shared because feed IDs are unique on one server. Wipe only
   // after every account fetched, so a failed run keeps the previous icons.
-  rmSync(ICONS_DIR, { recursive: true, force: true });
-  const iconCache = new Map<number, Promise<string>>();
-  const configById = new Map(accounts.map((account) => [account.id, account]));
+  // Hold the output lock across the icon wipe and the snapshot write so a
+  // parallel fetch cannot interleave temp paths or icon files.
+  const releaseOutputLock = acquireFetchOutputLock(DATA_DIR);
+  let written: { articleFiles: number };
+  try {
+    rmSync(ICONS_DIR, { recursive: true, force: true });
+    const iconCache = new Map<number, Promise<string>>();
+    const configById = new Map(accounts.map((account) => [account.id, account]));
 
-  for (const run of runs) {
-    const config = configById.get(run.id)!;
-    const icons = await pool(run.iconFeeds, ICON_CONCURRENCY, (feed) => {
-      let pending = iconCache.get(feed.id);
-      if (!pending) {
-        pending = fetchIcon(server, config.token, feed);
-        iconCache.set(feed.id, pending);
-      }
-      return pending;
-    });
+    for (const run of runs) {
+      const config = configById.get(run.id)!;
+      const icons = await pool(run.iconFeeds, ICON_CONCURRENCY, (feed) => {
+        let pending = iconCache.get(feed.id);
+        if (!pending) {
+          pending = fetchIcon(server, config.token, feed);
+          iconCache.set(feed.id, pending);
+        }
+        return pending;
+      });
 
-    run.blogs.forEach((blog, index) => {
-      blog.icon = icons[index] || '';
+      run.blogs.forEach((blog, index) => {
+        blog.icon = icons[index] || '';
+      });
+    }
+
+    const generatedAt = new Date().toISOString();
+    written = writeAccountOutputs(runs, {
+      defaultId,
+      generatedAt,
+      dataDir: DATA_DIR,
+      articlesDir: ARTICLES_DIR,
     });
+  } finally {
+    releaseOutputLock();
   }
-
-  const generatedAt = new Date().toISOString();
-  const written = writeAccountOutputs(runs, {
-    defaultId,
-    generatedAt,
-    dataDir: DATA_DIR,
-    articlesDir: ARTICLES_DIR,
-  });
 
   for (const run of runs) {
     const iconCount = run.blogs.filter((blog) => blog.icon).length;

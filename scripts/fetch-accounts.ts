@@ -3,8 +3,18 @@
  * the sequential fetch policy and the output tree can be unit-tested with fake
  * accounts and no network access.
  */
-import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import {
+  closeSync,
+  mkdirSync,
+  openSync,
+  renameSync,
+  rmSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+  writeSync,
+} from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import type { AccountConfig } from '../src/lib/accounts.ts';
 import type { BlogDirectoryEntry, FeedSnapshot } from '../src/lib/types.ts';
 
@@ -30,6 +40,75 @@ export interface WriteAccountOptions {
 
 export interface WriteAccountResult {
   articleFiles: number;
+}
+
+export interface FetchOutputLockOptions {
+  timeoutMs?: number;
+  pollMs?: number;
+}
+
+const heldLocks = new Map<string, number>();
+
+/**
+ * Serialize fetch output mutation across processes. Two fetches racing on the
+ * shared article/icon trees could otherwise rename each other's temp paths.
+ * The lock is re-entrant within one process so `main` can hold it across the
+ * icon wipe while `writeAccountOutputs` also takes it.
+ */
+export function acquireFetchOutputLock(
+  dataDir: string,
+  { timeoutMs = 120_000, pollMs = 50 }: FetchOutputLockOptions = {},
+): () => void {
+  mkdirSync(dataDir, { recursive: true });
+  const lockPath = resolve(join(dataDir, '.fetch-output.lock'));
+  const held = heldLocks.get(lockPath) || 0;
+  if (held > 0) {
+    heldLocks.set(lockPath, held + 1);
+    return () => {
+      const count = (heldLocks.get(lockPath) || 1) - 1;
+      if (count <= 0) heldLocks.delete(lockPath);
+      else heldLocks.set(lockPath, count);
+    };
+  }
+
+  const started = Date.now();
+  for (;;) {
+    try {
+      const fd = openSync(lockPath, 'wx');
+      writeSync(fd, String(process.pid));
+      heldLocks.set(lockPath, 1);
+      return () => {
+        heldLocks.delete(lockPath);
+        try {
+          closeSync(fd);
+        } catch {
+          // Already closed.
+        }
+        try {
+          unlinkSync(lockPath);
+        } catch {
+          // Already removed.
+        }
+      };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      try {
+        const age = Date.now() - statSync(lockPath).mtimeMs;
+        if (age > 10 * 60_000) {
+          unlinkSync(lockPath);
+          continue;
+        }
+      } catch {
+        continue;
+      }
+      if (Date.now() - started > timeoutMs) {
+        throw new Error(
+          'Timed out waiting for the fetch output lock; another fetch may be running.',
+        );
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, pollMs);
+    }
+  }
 }
 
 /**
@@ -81,44 +160,49 @@ export function writeAccountOutputs(
     throw new Error(`Default account ${options.defaultId} is missing from the fetch results.`);
   }
 
-  const tmpDir = `${options.articlesDir}.tmp`;
-  rmSync(tmpDir, { recursive: true, force: true });
-  mkdirSync(tmpDir, { recursive: true });
+  const release = acquireFetchOutputLock(options.dataDir);
+  try {
+    const tmpDir = `${options.articlesDir}.tmp-${process.pid}-${Date.now()}`;
+    rmSync(tmpDir, { recursive: true, force: true });
+    mkdirSync(tmpDir, { recursive: true });
 
-  let articleFiles = 0;
+    let articleFiles = 0;
 
-  for (const result of results) {
-    const accountDir = join(tmpDir, result.id);
-    mkdirSync(accountDir, { recursive: true });
+    for (const result of results) {
+      const accountDir = join(tmpDir, result.id);
+      mkdirSync(accountDir, { recursive: true });
 
-    for (const article of result.articles) {
-      writeJsonAtomic(join(accountDir, `${article.blogId}.json`), {
-        items: article.items,
-      });
-      articleFiles += 1;
+      for (const article of result.articles) {
+        writeJsonAtomic(join(accountDir, `${article.blogId}.json`), {
+          items: article.items,
+        });
+        articleFiles += 1;
+      }
     }
+
+    rmSync(options.articlesDir, { recursive: true, force: true });
+    renameSync(tmpDir, options.articlesDir);
+
+    writeJsonAtomic(join(options.dataDir, 'accounts.json'), {
+      generatedAt: options.generatedAt,
+      defaultId: options.defaultId,
+      accounts: results.map(({ id, name, blogs, posts }) => ({
+        id,
+        name,
+        blogs,
+        posts,
+      })),
+    });
+
+    return { articleFiles };
+  } finally {
+    release();
   }
-
-  rmSync(options.articlesDir, { recursive: true, force: true });
-  renameSync(tmpDir, options.articlesDir);
-
-  writeJsonAtomic(join(options.dataDir, 'accounts.json'), {
-    generatedAt: options.generatedAt,
-    defaultId: options.defaultId,
-    accounts: results.map(({ id, name, blogs, posts }) => ({
-      id,
-      name,
-      blogs,
-      posts,
-    })),
-  });
-
-  return { articleFiles };
 }
 
 function writeJsonAtomic(file: string, value: unknown): void {
   mkdirSync(dirname(file), { recursive: true });
-  const tmp = `${file}.tmp`;
+  const tmp = `${file}.tmp-${process.pid}`;
   writeFileSync(tmp, JSON.stringify(value, null, 1));
   renameSync(tmp, file);
 }

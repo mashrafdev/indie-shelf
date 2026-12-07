@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
+  acquireFetchOutputLock,
   fetchAccountsSequentially,
   writeAccountOutputs,
   type AccountFetchResult,
@@ -179,6 +181,36 @@ test('writes namespaced articles and the accounts snapshot', () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('fetch output lock blocks a second process until released', () => {
+  const root = mkdtempSync(join(tmpdir(), 'indie-shelf-lock-'));
+  const moduleUrl = new URL('../../scripts/fetch-accounts.ts', import.meta.url).href;
+  const childCode = `
+    import { acquireFetchOutputLock } from ${JSON.stringify(moduleUrl)};
+    try {
+      const release = acquireFetchOutputLock(process.argv[1], { timeoutMs: 200, pollMs: 20 });
+      release();
+      console.log('acquired');
+    } catch {
+      process.exit(3);
+    }
+  `;
+  const runChild = () =>
+    spawnSync(process.execPath, ['--input-type=module', '-e', childCode, root], {
+      encoding: 'utf8',
+    });
+
+  const release = acquireFetchOutputLock(root, { timeoutMs: 1000, pollMs: 20 });
+  try {
+    assert.equal(runChild().status, 3);
+  } finally {
+    release();
+  }
+  const after = runChild();
+  assert.equal(after.status, 0, after.stderr);
+  assert.match(after.stdout, /acquired/);
+  rmSync(root, { recursive: true, force: true });
 });
 
 test('requires the default account in the output results', () => {
