@@ -9,6 +9,8 @@
  * instead of being upgraded, which keeps one rule for every provider.
  */
 
+import { isPrivateHost } from './urls.ts';
+
 export interface EmbedProvider {
   id: string;
   /** Input hosts accepted for this provider (lowercase, exact match). */
@@ -114,6 +116,7 @@ function parseHttpsUrl(raw: unknown, base: string): URL | null {
   }
   if (url.protocol !== 'https:') return null;
   if (url.username || url.password) return null;
+  if (isPrivateHost(url.hostname)) return null; // never auto-load private hosts (#74)
   return url;
 }
 

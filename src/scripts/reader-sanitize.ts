@@ -4,6 +4,7 @@ import {
   resolveEmbedSrc,
   resolveMediaSrc,
 } from '../lib/embeds.ts';
+import { isPrivateHost } from '../lib/urls.ts';
 
 const READER_TAGS = new Set([
   'a',
@@ -164,6 +165,12 @@ const embedPlaceholder = (node: Element, base: string): Element | null => {
     node.getAttribute('src') || node.getAttribute('data') || source?.getAttribute('src') || '';
   const url = readerUrl(src, base);
   if (!url || url.startsWith('#')) return null;
+  // A placeholder must not republish a private-host media URL either (#74).
+  try {
+    if (isPrivateHost(new URL(url).hostname)) return null;
+  } catch {
+    return null;
+  }
 
   const paragraph = document.createElement('p');
   const link = document.createElement('a');
@@ -312,7 +319,13 @@ export function sanitizeReaderHtml(html: unknown, base: string): DocumentFragmen
         }
       } else if (tag === 'img') {
         const src = readerUrl(node.getAttribute('src'), base);
-        if (!src) {
+        let privateHost: boolean;
+        try {
+          privateHost = !src || isPrivateHost(new URL(src).hostname);
+        } catch {
+          privateHost = true;
+        }
+        if (!src || privateHost) {
           node.remove();
           continue;
         }

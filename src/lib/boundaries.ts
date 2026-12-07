@@ -7,7 +7,7 @@ import type {
   Snapshot,
 } from './types.ts';
 import { isAccountId } from './accounts.ts';
-import { safeHttpUrl } from './urls.ts';
+import { safeHttpUrl, safeImageUrl } from './urls.ts';
 
 /**
  * Narrowing guards for the untrusted edges of the build: the generated JSON
@@ -37,7 +37,9 @@ function httpUrlOrEmpty(value: unknown): string {
 }
 
 function imageUrlOrNull(value: unknown): string | null {
-  const http = safeHttpUrl(value);
+  // Images auto-load in visitors' browsers, so private/reserved hosts are
+  // dropped here too, not only at fetch time (#74).
+  const http = safeImageUrl(value);
   if (http) return http;
   if (typeof value === 'string') {
     const trimmed = value.trim();
@@ -153,6 +155,30 @@ export function requireValidAccounts(value: unknown): AccountsSnapshot {
     );
   }
   return snapshot;
+}
+
+/** Error for a missing generated snapshot, naming the regeneration commands (#14). */
+export function accountsSnapshotMissingError(): Error {
+  return new Error(
+    'Missing generated snapshot src/data/accounts.json. Run pnpm run fetch to generate it from Miniflux, or pnpm run seed for the offline demo fixture.',
+  );
+}
+
+/**
+ * Parse `src/data/accounts.json` text for build configuration. Corrupt JSON
+ * is reported as a snapshot problem naming the file and the remedy, instead
+ * of surfacing a bare JSON or Vite-internal parse error (#14).
+ */
+export function loadAccountsSnapshotText(text: string): AccountsSnapshot {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error(
+      'Invalid JSON in src/data/accounts.json: the generated snapshot is corrupt. Regenerate it with pnpm run fetch (live Miniflux data) or pnpm run seed (demo fixture).',
+    );
+  }
+  return requireValidAccounts(parsed);
 }
 
 /** Read `/articles/<id>.json`; non-string bodies are dropped, not rendered. */ export function readArticleItems(
