@@ -13,6 +13,7 @@ interface ReaderState {
   title: string;
   meta: string[];
   original: string;
+  summary: string;
   status: string;
   loading: boolean;
   fallback: ReaderFallback | null;
@@ -34,11 +35,23 @@ const initialState = (): ReaderState => ({
   title: '',
   meta: [],
   original: '#',
+  summary: '',
   status: '',
   loading: false,
   fallback: null,
   bodyHtml: '',
 });
+
+// An article counts as readable only when something would actually show:
+// non-whitespace text or surviving media. Empty elements (`<p><br></p>`,
+// `<p>&nbsp;</p>`) sanitize to nodes but render as a blank sheet (#30).
+const MEDIA_SELECTOR = 'img, video, audio, iframe';
+
+function hasVisibleContent(root: ParentNode): boolean {
+  const text = (root.textContent ?? '').replace(/[\u200b\ufeff]/g, '').trim();
+  if (text) return true;
+  return root.querySelector(MEDIA_SELECTOR) !== null;
+}
 
 // Per-account and per-blog article files are cached across navigations.
 const articleCache = new Map<string, Promise<Map<string, string> | null>>();
@@ -127,6 +140,15 @@ function render(target: ReaderNodes): void {
       wrapper.append(summary);
     }
 
+    const originalLink = document.createElement('a');
+    originalLink.setAttribute('href', state.original);
+    originalLink.setAttribute('target', '_blank');
+    originalLink.setAttribute('rel', 'noopener noreferrer');
+    originalLink.textContent = t(locale, 'reader.openOriginal');
+    const originalParagraph = document.createElement('p');
+    originalParagraph.append(originalLink);
+    wrapper.append(originalParagraph);
+
     target.body.replaceChildren(wrapper);
     return;
   }
@@ -146,7 +168,7 @@ function showFallback(summary: string, reason: string): void {
   if (nodes) render(nodes);
 }
 
-function showContent(html: string, base: string, articleTitle: string): void {
+function showContent(html: string, base: string, articleTitle: string, summary: string): void {
   const fragment = sanitizeReaderHtml(html, base);
   const firstHeading = fragment.querySelector('h1, h2');
   if (firstHeading && headingKey(firstHeading.textContent) === headingKey(articleTitle)) {
@@ -154,7 +176,12 @@ function showContent(html: string, base: string, articleTitle: string): void {
   }
 
   if (!fragment.childNodes.length) {
-    showFallback('', t(currentLocale(), 'reader.emptyReason'));
+    showFallback(summary, t(currentLocale(), 'reader.emptyReason'));
+    return;
+  }
+
+  if (!hasVisibleContent(fragment)) {
+    showFallback(summary, t(currentLocale(), 'reader.blankReason'));
     return;
   }
 
@@ -220,6 +247,7 @@ function openReader(
     title: articleTitle,
     meta: [site, date].filter(Boolean),
     original,
+    summary,
     status: t(locale, 'reader.loadingStatus'),
     loading: true,
     fallback: null,
@@ -245,7 +273,7 @@ function openReader(
       showFallback(summary, t(locale, 'reader.missingReason'));
       return;
     }
-    showContent(html, original, articleTitle);
+    showContent(html, original, articleTitle, summary);
   });
 }
 
@@ -315,6 +343,17 @@ export function initReader(): void {
 
   target.reader.addEventListener('close', onClose);
   target.close.addEventListener('click', closeReader);
+
+  // Broken images are removed by images.ts after render; if that empties
+  // the article (an image-only post whose image 404s), swap the blank
+  // sheet for the fallback instead of claiming success (#30).
+  const bodyObserver = new MutationObserver(() => {
+    if (state.loading || state.fallback || !state.bodyHtml || !target.reader.open) return;
+    if (!hasVisibleContent(target.body)) {
+      showFallback(state.summary, t(currentLocale(), 'reader.blankReason'));
+    }
+  });
+  bodyObserver.observe(target.body, { childList: true, subtree: true });
   target.body.addEventListener('click', (event) => {
     const eventTarget = event.target instanceof Element ? event.target : null;
     const link = eventTarget?.closest('a[href^="#reader-article-"]');

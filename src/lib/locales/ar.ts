@@ -116,6 +116,8 @@ export const ar = {
   'reader.unavailableHead': 'النص الكامل غير متاح',
   'reader.unavailableStatus': 'النص الكامل للمقالة غير متاح هنا.',
   'reader.emptyReason': 'حفظ Miniflux نصًا فارغًا لهذه المقالة. افتح الأصل لمتابعة القراءة.',
+  'reader.blankReason':
+    'لا تحتوي هذه المقالة على نص أو صور قابلة للعرض هنا. افتح الأصل لمتابعة القراءة.',
   'reader.noBlogReason':
     'هذه المقالة غير مرتبطة بخلاصة مدونة محفوظة، لذا نصها الكامل غير متاح هنا.',
   'reader.missingReason':

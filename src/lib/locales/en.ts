@@ -124,6 +124,8 @@ export const en = {
   'reader.unavailableStatus': 'The full article is unavailable here.',
   'reader.emptyReason':
     'Miniflux stored an empty article body for this post. Open the original to keep reading.',
+  'reader.blankReason':
+    'This article has no readable text or images to show here. Open the original to keep reading.',
   'reader.noBlogReason':
     'This post is not linked to a stored blog feed, so its full text is not available here.',
   'reader.missingReason':

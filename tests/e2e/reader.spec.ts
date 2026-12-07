@@ -546,3 +546,72 @@ test.describe('article reader on a blog page', () => {
     await expect(link).toBeFocused();
   });
 });
+
+test.describe('reader blank-article fallback (#30)', () => {
+  for (const [label, body] of [
+    ['empty paragraph', '<p><br></p>'],
+    ['nbsp paragraph', '<p>&nbsp;</p>'],
+    ['empty div', '<div></div>'],
+    ['whitespace only', '   '],
+  ] as const) {
+    test(`shows the fallback for an article that sanitizes to blank markup: ${label}`, async ({
+      page,
+    }) => {
+      await gotoLatest(page);
+      const row = firstReaderRow(page);
+      const info = await rowLinkInfo(row);
+      await mockArticles(page, info.blogId, { [urlKey(info.href)]: body });
+
+      await row.locator('a.title').click();
+
+      await expect(page.locator('#reader')).toHaveJSProperty('open', true);
+      await expect(page.locator('#reader-body')).toContainText('Full text unavailable');
+      await expect(page.locator('#reader-body')).toContainText('no readable text or images');
+      await expect(page.locator('#reader-status')).toHaveText(
+        'The full article is unavailable here.',
+      );
+      await expect(page.locator('#reader-original')).toHaveAttribute('href', info.href);
+      const fallbackLink = page.locator('#reader-body a', { hasText: 'Open original article' });
+      await expect(fallbackLink).toHaveAttribute('href', info.href);
+    });
+  }
+
+  test('shows the fallback when the only image fails to load', async ({ page }) => {
+    await gotoLatest(page);
+    const row = firstReaderRow(page);
+    const info = await rowLinkInfo(row);
+    await mockArticles(page, info.blogId, {
+      [urlKey(info.href)]: '<img src="https://example.com/gone.png" alt="">',
+    });
+    await page.route('https://example.com/gone.png', (route) =>
+      route.fulfill({ status: 404, contentType: 'text/plain', body: 'gone' }),
+    );
+
+    await row.locator('a.title').click();
+
+    await expect(page.locator('#reader')).toHaveJSProperty('open', true);
+    await expect(page.locator('#reader-body')).toContainText('Full text unavailable');
+    await expect(page.locator('#reader-status')).toHaveText(
+      'The full article is unavailable here.',
+    );
+    await expect(page.locator('#reader-original')).toHaveAttribute('href', info.href);
+  });
+
+  test('still loads an article whose only content is a working image', async ({ page }) => {
+    await gotoLatest(page);
+    const row = firstReaderRow(page);
+    const info = await rowLinkInfo(row);
+    await mockArticles(page, info.blogId, {
+      [urlKey(info.href)]: '<img src="https://example.com/works.png" alt="A photo">',
+    });
+    await page.route('https://example.com/works.png', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body: onePixelPng }),
+    );
+
+    await row.locator('a.title').click();
+
+    await expect(page.locator('#reader-body img')).toHaveCount(1);
+    await expect(page.locator('#reader-status')).toHaveText('Full article loaded.');
+    await expect(page.locator('#reader-body')).not.toContainText('Full text unavailable');
+  });
+});
