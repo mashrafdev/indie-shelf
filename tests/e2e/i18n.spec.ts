@@ -218,10 +218,7 @@ test.describe('pluralized count strings (#45)', () => {
     const host = await page
       .locator('#blog-list > li')
       .first()
-      .evaluate((item) => {
-        const key = item.dataset.blogKey || '';
-        return key.slice(key.lastIndexOf(' ') + 1);
-      });
+      .evaluate((item) => item.dataset.host || '');
     expect(host).not.toBe('');
     await page.locator('#blog-filter').fill(host);
     await expect(page.locator('#blog-count')).toHaveText('1 من مدونتين');

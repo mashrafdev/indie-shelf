@@ -32,7 +32,12 @@ export const ar = {
   'sidebar.countBlogs.few': '{count} مدونات',
   'sidebar.countBlogs.many': '{count} مدونة',
   'sidebar.countBlogs.other': '{count} مدونة',
-  'sidebar.countFiltered': '{shown} من {total} مدونة',
+  'sidebar.countFiltered.zero': 'لا مدونات',
+  'sidebar.countFiltered.one': '{shown} من مدونة واحدة',
+  'sidebar.countFiltered.two': '{shown} من مدونتين',
+  'sidebar.countFiltered.few': '{shown} من {count} مدونات',
+  'sidebar.countFiltered.many': '{shown} من {count} مدونة',
+  'sidebar.countFiltered.other': '{shown} من {count} مدونة',
   'sidebar.today.zero': 'لا مقالات منشورة اليوم (UTC)',
   'sidebar.today.one': 'مقالة واحدة منشورة اليوم (UTC)',
   'sidebar.today.two': 'مقالتان منشورتان اليوم (UTC)',
@@ -58,7 +63,18 @@ export const ar = {
   'home.count.other': '{count} مقالة',
 
   'account.home.title': '{account} · Indie Shelf',
-  'account.home.description': 'أحدث القصص من {count} مدونة شخصية في {account}، تُحدَّث مرتين يوميًا.',
+  'account.home.description.zero':
+    'أحدث القصص من لا مدونات شخصية في {account}، تُحدَّث مرتين يوميًا.',
+  'account.home.description.one':
+    'أحدث القصص من مدونة شخصية واحدة في {account}، تُحدَّث مرتين يوميًا.',
+  'account.home.description.two':
+    'أحدث القصص من مدونتين شخصيتين في {account}، تُحدَّث مرتين يوميًا.',
+  'account.home.description.few':
+    'أحدث القصص من {count} مدونات شخصية في {account}، تُحدَّث مرتين يوميًا.',
+  'account.home.description.many':
+    'أحدث القصص من {count} مدونة شخصية في {account}، تُحدَّث مرتين يوميًا.',
+  'account.home.description.other':
+    'أحدث القصص من {count} مدونة شخصية في {account}، تُحدَّث مرتين يوميًا.',
   'account.switchLabel': 'تبديل المجموعة. الحالية: {account}',
   'account.switchEyebrow': 'المجموعة',
   'account.menuLabel': 'اختر مجموعة',

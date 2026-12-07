@@ -33,7 +33,12 @@ export const en = {
   'sidebar.countBlogs.few': '{count} blogs',
   'sidebar.countBlogs.many': '{count} blogs',
   'sidebar.countBlogs.other': '{count} blogs',
-  'sidebar.countFiltered': '{shown} of {total} blogs',
+  'sidebar.countFiltered.zero': '{shown} of {count} blogs',
+  'sidebar.countFiltered.one': '{shown} of {count} blog',
+  'sidebar.countFiltered.two': '{shown} of {count} blogs',
+  'sidebar.countFiltered.few': '{shown} of {count} blogs',
+  'sidebar.countFiltered.many': '{shown} of {count} blogs',
+  'sidebar.countFiltered.other': '{shown} of {count} blogs',
   'sidebar.today.zero': '{count} posts published today (UTC)',
   'sidebar.today.one': '{count} post published today (UTC)',
   'sidebar.today.two': '{count} posts published today (UTC)',
@@ -59,7 +64,17 @@ export const en = {
   'home.count.other': '{count} posts',
 
   'account.home.title': '{account} · Indie Shelf',
-  'account.home.description':
+  'account.home.description.zero':
+    'The latest stories from {count} personal blogs in {account}, refreshed twice a day.',
+  'account.home.description.one':
+    'The latest stories from {count} personal blog in {account}, refreshed twice a day.',
+  'account.home.description.two':
+    'The latest stories from {count} personal blogs in {account}, refreshed twice a day.',
+  'account.home.description.few':
+    'The latest stories from {count} personal blogs in {account}, refreshed twice a day.',
+  'account.home.description.many':
+    'The latest stories from {count} personal blogs in {account}, refreshed twice a day.',
+  'account.home.description.other':
     'The latest stories from {count} personal blogs in {account}, refreshed twice a day.',
   'account.switchLabel': 'Switch collection. Current: {account}',
   'account.switchEyebrow': 'Collection',

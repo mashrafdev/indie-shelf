@@ -1,7 +1,7 @@
 import type { AccountSummary, Blog, FeedSnapshot, PageModel, SnapshotInput } from './types.ts';
 import { createBlogIndex, getBlogEntries } from './blogs.ts';
 import { comparePosts, formatGeneratedDate } from './dates.ts';
-import { formatNumber, t, tn, type Locale } from './i18n.ts';
+import { t, tn, type Locale } from './i18n.ts';
 import { preparePosts } from './posts.ts';
 import { safeHttpUrl } from './urls.ts';
 
@@ -30,15 +30,13 @@ export function buildPageModel(
       now,
     ),
   );
-  const count = formatNumber(locale, blogs.length);
   const accountName = account.name.trim();
 
   return {
     title: t(locale, 'account.home.title', { account: accountName }),
     posts: preparePosts(posts, blogIndex, locale),
     blogs,
-    description: t(locale, 'account.home.description', {
-      count,
+    description: tn(locale, 'account.home.description', blogs.length, {
       account: accountName,
     }),
     generatedLabel: formatGeneratedDate(data?.generatedAt, locale),

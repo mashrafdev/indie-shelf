@@ -101,9 +101,8 @@ function applyBlogFilter(): void {
   }
 
   const label = query
-    ? t(currentLocale(), 'sidebar.countFiltered', {
+    ? tn(currentLocale(), 'sidebar.countFiltered', blogEntries.length, {
         shown: formatNumber(currentLocale(), shown),
-        total: formatNumber(currentLocale(), blogEntries.length),
       })
     : tn(currentLocale(), 'sidebar.countBlogs', blogEntries.length);
   if (blogCount.textContent !== label) blogCount.textContent = label;
