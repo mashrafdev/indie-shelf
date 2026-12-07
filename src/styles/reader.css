@@ -5,8 +5,11 @@
   position: fixed;
   inset-block: 1rem;
   inset-inline: auto 1rem;
-  inline-size: min(54rem, calc(100dvw - 2rem));
-  block-size: calc(100dvh - 2rem);
+  /* Percentages resolve against the fixed containing block, which
+     excludes the stable scrollbar gutter; dvw units include it and
+     shifted the sheet one gutter width off in RTL (#58). */
+  inline-size: min(54rem, calc(100% - 2rem));
+  block-size: calc(100% - 2rem);
   max-inline-size: none;
   max-block-size: none;
   margin: 0;
@@ -313,9 +316,12 @@
 
 @media (max-width: 40em) {
   .reader {
+    /* Full-bleed via insets with auto size: the sheet fills the
+       containing block exactly instead of a dvw width that the
+       scrollbar gutter pushed off the inline-end edge in RTL. */
     inset: 0;
-    inline-size: 100dvw;
-    block-size: 100dvh;
+    inline-size: auto;
+    block-size: auto;
     border: 0;
     border-radius: 0;
   }

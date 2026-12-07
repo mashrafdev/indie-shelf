@@ -291,13 +291,22 @@ html.js .sidebar-loading {
     --drawer-shift: -100%;
     position: fixed;
     inset-block: 0;
-    inset-inline-start: 0;
+    /* The stable scrollbar gutter reserves space the fixed containing
+       block excludes, so an inline-start-anchored drawer stops one
+       gutter width short of the viewport edge in RTL (#58). Extend
+       the box past the anchored edge by exactly the gutter width
+       (100dvw - 100%): the background reaches the edge while the
+       extra inline-start padding keeps the content geometry
+       identical in every scrollbar mode. */
+    inset-inline-start: calc(100% - 100dvw);
     z-index: 40;
-    inline-size: min(22rem, 88dvw);
-    block-size: 100dvh;
+    inline-size: calc(min(22rem, 88dvw) + (100dvw - 100%));
+    block-size: auto;
     max-block-size: none;
     margin: 0;
-    padding: 1rem;
+    padding-block: 1rem;
+    padding-inline-start: calc(1rem + (100dvw - 100%));
+    padding-inline-end: 1rem;
     background: var(--surface);
     border: 0;
     border-inline-end: 1px solid var(--border);
