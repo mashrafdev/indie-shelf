@@ -242,6 +242,7 @@ mark {
 }
 
 .row img.thumb {
+  position: relative;
   flex: 0 0 4.75rem;
   inline-size: 4.75rem;
   block-size: 4.75rem;
@@ -250,6 +251,21 @@ mark {
   border-radius: 0.5rem;
   background: var(--image-placeholder);
   object-fit: cover;
+}
+
+/* Broken-image fallback without JavaScript (#63): a failed <img>
+   stops being a replaced element, so its ::after renders and covers
+   the browser's broken-image glyph with the placeholder surface.
+   A loaded image stays replaced and the pseudo never paints, and
+   with JS the images module still removes failed thumbs outright.
+   External CSS only, so the CSP (no inline styles, object-src
+   'none') is untouched. */
+.row img.thumb::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--image-placeholder);
+  content: '';
 }
 
 .row-arrow {
