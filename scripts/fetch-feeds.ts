@@ -22,7 +22,7 @@ import sanitizeHtml from 'sanitize-html';
 import { parseAccountConfig } from '../src/lib/accounts.ts';
 import type { AccountConfig } from '../src/lib/accounts.ts';
 import { getBlogEntries } from '../src/lib/blogs.ts';
-import { comparePostDates } from '../src/lib/dates.ts';
+import { comparePosts } from '../src/lib/dates.ts';
 import { isPrivateHost, siteIdentityOf } from '../src/lib/urls.ts';
 import {
   iframeAttributes,
@@ -1005,8 +1005,13 @@ const parseDate = (value: unknown): string | null => {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 };
 
-const byNewest = (a: { date?: string | null }, b: { date?: string | null }): number =>
-  comparePostDates(a, b);
+// Canonical order (issue #24): date desc (future demoted), blog id asc,
+// URL asc. Within one blog the id is constant, so items break ties by URL;
+// the cross-blog post sort below supplies real blog ids.
+const byNewest = (
+  a: { date?: string | null; link?: string },
+  b: { date?: string | null; link?: string },
+): number => comparePosts({ date: a.date, url: a.link }, { date: b.date, url: b.link });
 
 function imageFromEntry(entry: MinifluxEntry, link: string): string | null {
   for (const enclosure of Array.isArray(entry.enclosures) ? entry.enclosures : []) {
@@ -1560,7 +1565,6 @@ export async function fetchAccount(config: AccountConfig, serverUrl: string): Pr
   );
   const blogs = blogRecords.map(({ blog }) => blog);
   const iconFeeds = blogRecords.map(({ feed }) => feed);
-  posts.sort(byNewest);
 
   malformedFeeds += results.filter((result) => result.malformed).length;
 
@@ -1586,6 +1590,23 @@ export async function fetchAccount(config: AccountConfig, serverUrl: string): Pr
       if (key && !blogIdByKey.has(key)) blogIdByKey.set(key, blog.id);
     }
   }
+
+  // Home order is canonical (issue #24) once blog ids are known.
+  const blogIdOfPost = (post: FeedSnapshot): string => {
+    const identityKey = siteIdentityOf(post.siteUrl)?.key;
+    return (
+      (identityKey ? blogIdByIdentity.get(identityKey) : undefined) ||
+      blogIdByKey.get(siteKeyOf(post.siteUrl)) ||
+      blogIdByKey.get(siteKeyOf(post.feedUrl)) ||
+      ''
+    );
+  };
+  posts.sort((a, b) =>
+    comparePosts(
+      { date: a.date, blogId: blogIdOfPost(a), url: a.link },
+      { date: b.date, blogId: blogIdOfPost(b), url: b.link },
+    ),
+  );
 
   const articles: AccountArticle[] = [];
   let articleCount = 0;

@@ -30,8 +30,12 @@ const DAY_MS = 86_400_000;
 const isoDay = (offset: number): string =>
   new Date(Date.UTC(2026, 11, 5) - offset * DAY_MS).toISOString();
 
-const byNewest = (a: FeedSnapshot, b: FeedSnapshot): number =>
-  String(b.date ?? '').localeCompare(String(a.date ?? ''));
+const byNewest = (a: FeedSnapshot, b: FeedSnapshot): number => {
+  const byDate = String(b.date ?? '').localeCompare(String(a.date ?? ''));
+  if (byDate !== 0) return byDate;
+  const byBlog = a.siteUrl.localeCompare(b.siteUrl);
+  return byBlog !== 0 ? byBlog : a.link.localeCompare(b.link);
+};
 
 const blog = (title: string, host: string): BlogDirectoryEntry => ({
   title,

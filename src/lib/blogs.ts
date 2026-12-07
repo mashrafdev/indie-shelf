@@ -7,7 +7,7 @@ import type {
   FeedSnapshot,
   SnapshotInput,
 } from './types.ts';
-import { comparePostDates } from './dates.ts';
+import { comparePostDates, comparePosts } from './dates.ts';
 import { hostOf, siteIdentityOf, siteKeyOf, urlKey, type SiteIdentity } from './urls.ts';
 
 const hashSuffix = (value: string): string =>
@@ -169,11 +169,15 @@ export function getBlogEntries(data: SnapshotInput | null | undefined): Blog[] {
   return entries.sort((a, b) => {
     const byDate = comparePostDates({ date: a.latestDate }, { date: b.latestDate }, now);
     if (byDate !== 0) return byDate;
-    return a.title.localeCompare(b.title, 'en', { sensitivity: 'base' });
+    // Canonical tie-break (issue #24): blog id ascending.
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   });
 }
 
-const newestFirst = (a: FeedItem, b: FeedItem): number => comparePostDates(a, b);
+const newestFirst =
+  (blogId: string) =>
+  (a: FeedItem, b: FeedItem): number =>
+    comparePosts({ date: a.date, blogId, url: a.link }, { date: b.date, blogId, url: b.link });
 
 /**
  * Group every stored entry under its blog ID. Feeds for one site are merged
@@ -211,7 +215,7 @@ export function blogItemsFromData(data: SnapshotInput | null | undefined): Map<s
     }
   }
 
-  for (const items of itemsByBlog.values()) items.sort(newestFirst);
+  for (const [blogId, items] of itemsByBlog) items.sort(newestFirst(blogId));
   return itemsByBlog;
 }
 

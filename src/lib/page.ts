@@ -1,6 +1,6 @@
 import type { AccountSummary, Blog, FeedSnapshot, PageModel, SnapshotInput } from './types.ts';
 import { createBlogIndex, getBlogEntries } from './blogs.ts';
-import { formatGeneratedDate } from './dates.ts';
+import { comparePosts, formatGeneratedDate } from './dates.ts';
 import { formatNumber, t, tn, type Locale } from './i18n.ts';
 import { findLcpIndex, preparePosts } from './posts.ts';
 
@@ -18,7 +18,16 @@ export function buildPageModel(
   const blogs = getBlogEntries(data);
   const blogIndex = createBlogIndex(blogs);
   const feedPosts = data?.posts;
-  const posts: FeedSnapshot[] = Array.isArray(feedPosts) ? feedPosts : [];
+  const unordered: FeedSnapshot[] = Array.isArray(feedPosts) ? feedPosts : [];
+  // Canonical home order (issue #24), independent of snapshot producer order.
+  const now = new Date();
+  const posts = [...unordered].sort((a, b) =>
+    comparePosts(
+      { date: a.date, blogId: blogIndex.idForPost(a), url: a.link },
+      { date: b.date, blogId: blogIndex.idForPost(b), url: b.link },
+      now,
+    ),
+  );
   const lcpIndex = findLcpIndex(posts);
   const count = formatNumber(locale, blogs.length);
   const accountName = account.name.trim();

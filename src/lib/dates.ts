@@ -80,3 +80,26 @@ export function formatGeneratedDate(iso: string | null | undefined, locale: Loca
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? '' : generatedFormatter(locale).format(date);
 }
+
+/** Sort keys for canonical post ordering (issue #24). */
+export interface PostOrderKey {
+  date?: string | null;
+  blogId?: string;
+  url?: string;
+}
+
+const compareStrings = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * Canonical post order: newest first with future-dated posts demoted
+ * (#20), then blog id ascending, then URL ascending. Equal timestamps
+ * therefore order identically regardless of upstream feed/entry order,
+ * in fetch latest selection, home order, and blog item order alike.
+ */
+export function comparePosts(a: PostOrderKey, b: PostOrderKey, now: Date = new Date()): number {
+  const byDate = comparePostDates(a, b, now);
+  if (byDate !== 0) return byDate;
+  const byBlog = compareStrings(a.blogId ?? '', b.blogId ?? '');
+  if (byBlog !== 0) return byBlog;
+  return compareStrings(a.url ?? '', b.url ?? '');
+}
