@@ -102,7 +102,7 @@ test.describe('share metadata (#42)', () => {
 
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
       'content',
-      `${PRODUCTION_ORIGIN}/og-default.png`,
+      `${PRODUCTION_ORIGIN}/og-default.svg`,
     );
   });
 });
