@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
 import test from 'node:test';
-import { minifluxGet, normalizeServer } from '../../scripts/fetch-feeds.ts';
+import { fetchAccount, minifluxGet, normalizeServer } from '../../scripts/fetch-feeds.ts';
 
 async function withServer(
   handler: Parameters<typeof createServer>[0],
@@ -89,6 +89,122 @@ test('minifluxGet does not forward the token across a cross-origin redirect', as
 
   assert.equal(targetHits, 0);
   assert.equal(targetToken, undefined);
+});
+
+test('fetchAccount paginates entries up to the 200-item cap', async () => {
+  const offsets: number[] = [];
+  await withServer(
+    (request, response) => {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      if (request.url === '/v1/feeds') {
+        response.end(
+          JSON.stringify([
+            {
+              id: 1,
+              title: 'Example',
+              site_url: 'https://example.com/',
+              feed_url: 'https://example.com/feed.xml',
+            },
+          ]),
+        );
+        return;
+      }
+      const url = new URL(request.url || '/', 'http://127.0.0.1');
+      const offset = Number(url.searchParams.get('offset') || 0);
+      offsets.push(offset);
+      const entries = Array.from({ length: Math.min(100, 250 - offset) }, (_, index) => {
+        const n = offset + index;
+        return {
+          url: `https://example.com/post-${n}`,
+          title: `Post ${n}`,
+          content: '<p>Body</p>',
+          published_at: new Date(Date.UTC(2026, 11, 1) - n * 60_000).toISOString(),
+        };
+      });
+      response.end(JSON.stringify({ total: 250, entries }));
+    },
+    async (origin) => {
+      const run = await fetchAccount({ id: 'personal', name: 'Personal', token: 'token' }, origin);
+      assert.deepEqual(offsets, [0, 100]);
+      assert.equal(run.posts[0]?.items.length, 200);
+    },
+  );
+});
+
+test('fetchAccount names malformed feeds payloads instead of reporting no feeds', async () => {
+  await withServer(
+    (_request, response) => {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end('{"unexpected":true}');
+    },
+    async (origin) => {
+      await assert.rejects(
+        () => fetchAccount({ id: 'personal', name: 'Personal', token: 'token' }, origin),
+        /malformed feeds payload/i,
+      );
+    },
+  );
+});
+
+test('fetchAccount counts a malformed entries payload separately from empty feeds', async () => {
+  const logs: string[] = [];
+  const originalLog = console.log;
+  console.log = (...args: unknown[]) => logs.push(args.join(' '));
+  try {
+    await withServer(
+      (request, response) => {
+        response.writeHead(200, { 'content-type': 'application/json' });
+        if (request.url === '/v1/feeds') {
+          response.end(
+            JSON.stringify([
+              {
+                id: 1,
+                title: 'Good',
+                site_url: 'https://good.example/',
+                feed_url: 'https://good.example/feed.xml',
+              },
+              {
+                id: 2,
+                title: 'Broken',
+                site_url: 'https://broken.example/',
+                feed_url: 'https://broken.example/feed.xml',
+              },
+            ]),
+          );
+          return;
+        }
+        if (request.url?.startsWith('/v1/feeds/2/entries')) {
+          response.end('{"entries":"nope"}');
+          return;
+        }
+        response.end(
+          JSON.stringify({
+            total: 1,
+            entries: [
+              {
+                url: 'https://good.example/post',
+                title: 'Good post',
+                content: '<p>Body</p>',
+                published_at: '2026-12-01T00:00:00.000Z',
+              },
+            ],
+          }),
+        );
+      },
+      async (origin) => {
+        const run = await fetchAccount(
+          { id: 'personal', name: 'Personal', token: 'token' },
+          origin,
+        );
+        assert.equal(run.blogs.length, 1);
+        assert.equal(run.stats.malformedFeeds, 1);
+        assert.equal(run.stats.failedFeeds, 1);
+      },
+    );
+  } finally {
+    console.log = originalLog;
+  }
+  assert.ok(logs.some((line) => /MALFORMED FEED/.test(line) && /Broken/.test(line)));
 });
 
 test('minifluxGet follows a same-origin redirect', async () => {

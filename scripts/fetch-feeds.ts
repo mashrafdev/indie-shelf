@@ -78,6 +78,7 @@ interface FetchTask {
 interface FetchResult extends FetchTask {
   entries: NormalizedEntry[];
   ok: boolean;
+  malformed?: boolean;
 }
 
 interface SiteEntry {
@@ -825,10 +826,65 @@ function isMinifluxEntry(value: unknown): value is MinifluxEntry {
   return typeof value === 'object' && value !== null;
 }
 
-function entriesFromPayload(payload: unknown): MinifluxEntry[] {
-  if (!payload || typeof payload !== 'object' || !('entries' in payload)) return [];
+interface EntriesPage {
+  entries: MinifluxEntry[];
+  rawCount: number;
+  total: number | null;
+  malformed: boolean;
+}
+
+function entriesPageFromPayload(payload: unknown): EntriesPage {
+  if (!payload || typeof payload !== 'object' || !('entries' in payload)) {
+    return { entries: [], rawCount: 0, total: null, malformed: true };
+  }
   const entries = payload.entries;
-  return Array.isArray(entries) ? entries.filter(isMinifluxEntry) : [];
+  if (!Array.isArray(entries)) {
+    return { entries: [], rawCount: 0, total: null, malformed: true };
+  }
+  const total =
+    'total' in payload && typeof payload.total === 'number' && Number.isFinite(payload.total)
+      ? payload.total
+      : null;
+  return {
+    entries: entries.filter(isMinifluxEntry),
+    rawCount: entries.length,
+    total,
+    malformed: false,
+  };
+}
+
+async function fetchFeedEntries(
+  serverUrl: string,
+  authToken: string,
+  feed: MinifluxFeed,
+): Promise<{ entries: NormalizedEntry[]; malformed: boolean }> {
+  const collected: NormalizedEntry[] = [];
+  let rawSeen = 0;
+  let offset = 0;
+
+  while (rawSeen < MAX_ITEMS_PER_BLOG) {
+    const payload = await withRetry(() =>
+      minifluxGet(
+        serverUrl,
+        authToken,
+        `/v1/feeds/${encodeURIComponent(feed.id)}/entries?limit=${ENTRIES_PER_FEED}&offset=${offset}&order=published_at&direction=desc`,
+      ),
+    );
+    const page = entriesPageFromPayload(payload);
+    if (page.malformed) return { entries: collected, malformed: true };
+
+    collected.push(
+      ...page.entries
+        .map(normalizeEntry)
+        .filter((entry): entry is NormalizedEntry => entry !== null),
+    );
+    rawSeen += page.rawCount;
+    if (page.rawCount < ENTRIES_PER_FEED) break;
+    if (page.total !== null && rawSeen >= page.total) break;
+    offset += ENTRIES_PER_FEED;
+  }
+
+  return { entries: collected, malformed: false };
 }
 
 function iconDataFromPayload(payload: unknown): unknown {
@@ -840,6 +896,7 @@ interface AccountRunStats {
   feeds: number;
   sites: number;
   failedFeeds: number;
+  malformedFeeds: number;
   emptySites: number;
   withImage: number;
   articleCount: number;
@@ -852,18 +909,35 @@ interface AccountRun extends AccountFetchResult {
   stats: AccountRunStats;
 }
 
-async function fetchAccount(config: AccountConfig, serverUrl: string): Promise<AccountRun> {
+export async function fetchAccount(config: AccountConfig, serverUrl: string): Promise<AccountRun> {
   const payload = await withRetry(() => minifluxGet(serverUrl, config.token, '/v1/feeds'));
-  const feeds = Array.isArray(payload) ? payload.filter(isMinifluxFeed) : [];
+  if (!Array.isArray(payload)) {
+    throw new Error(`Account ${config.id} returned a malformed feeds payload (expected an array)`);
+  }
+  const feeds = payload.filter(isMinifluxFeed);
+  let malformedFeeds = payload.length - feeds.length;
+  if (malformedFeeds > 0) {
+    console.log(
+      `MALFORMED FEEDS: ${config.id} | ${malformedFeeds} feed record(s) without a numeric id`,
+    );
+  }
   if (!feeds.length) {
-    throw new Error(`Account ${config.id} returned no feeds`);
+    throw new Error(
+      malformedFeeds > 0
+        ? `Account ${config.id} returned a malformed feeds payload (no valid feed records)`
+        : `Account ${config.id} returned no feeds`,
+    );
   }
   console.log(`account ${config.id}: feeds ${feeds.length}`);
 
   const sites = new Map<string, MinifluxFeed[]>();
   for (const feed of feeds) {
     const site = hostOf(feed.site_url) || hostOf(feed.feed_url);
-    if (!site) continue;
+    if (!site) {
+      malformedFeeds += 1;
+      console.log(`MALFORMED FEED: ${config.id} feed ${feed.id} | missing site_url and feed_url`);
+      continue;
+    }
     let siteFeeds = sites.get(site);
     if (!siteFeeds) {
       siteFeeds = [];
@@ -883,16 +957,16 @@ async function fetchAccount(config: AccountConfig, serverUrl: string): Promise<A
 
   const results = await pool(tasks, CONCURRENCY, async ({ site, feed }): Promise<FetchResult> => {
     try {
-      const entriesPayload = await withRetry(() =>
-        minifluxGet(
-          serverUrl,
-          config.token,
-          `/v1/feeds/${encodeURIComponent(feed.id)}/entries?limit=${ENTRIES_PER_FEED}&order=published_at&direction=desc`,
-        ),
-      );
-      const entries = entriesFromPayload(entriesPayload)
-        .map(normalizeEntry)
-        .filter((entry): entry is NormalizedEntry => entry !== null);
+      const { entries, malformed } = await fetchFeedEntries(serverUrl, config.token, feed);
+      if (malformed) {
+        console.log(
+          'MALFORMED FEED:',
+          config.id,
+          String(feed.title || feed.feed_url || feed.id).slice(0, 50),
+          '| entries payload is not an entries array',
+        );
+        return { site, feed, entries: [], ok: false, malformed: true };
+      }
       return { site, feed, entries, ok: true };
     } catch (error) {
       console.log(
@@ -982,8 +1056,14 @@ async function fetchAccount(config: AccountConfig, serverUrl: string): Promise<A
   const iconFeeds = blogRecords.map(({ feed }) => feed);
   posts.sort(byNewest);
 
+  malformedFeeds += results.filter((result) => result.malformed).length;
+
   if (!posts.length) {
-    throw new Error(`Account ${config.id} returned no entries`);
+    throw new Error(
+      malformedFeeds > 0
+        ? `Account ${config.id} returned no entries; ${malformedFeeds} feed(s) were malformed`
+        : `Account ${config.id} returned no entries`,
+    );
   }
 
   // Reuse the same stable per-blog IDs as the page so the reader endpoint and
@@ -1029,6 +1109,7 @@ async function fetchAccount(config: AccountConfig, serverUrl: string): Promise<A
       feeds: feeds.length,
       sites: sites.size,
       failedFeeds: results.filter((result) => !result.ok).length,
+      malformedFeeds,
       emptySites: groups.size - blogs.length,
       withImage: posts.filter((post) => post.image).length,
       articleCount,
@@ -1083,7 +1164,7 @@ async function main(): Promise<void> {
   for (const run of runs) {
     const iconCount = run.blogs.filter((blog) => blog.icon).length;
     console.log(
-      `account ${run.id}: blogs ${run.blogs.length}  posts ${run.posts.length}  icons ${iconCount}  failed feeds ${run.stats.failedFeeds}  empty sites ${run.stats.emptySites}  with image ${run.stats.withImage}`,
+      `account ${run.id}: blogs ${run.blogs.length}  posts ${run.posts.length}  icons ${iconCount}  failed feeds ${run.stats.failedFeeds}  malformed feeds ${run.stats.malformedFeeds}  empty sites ${run.stats.emptySites}  with image ${run.stats.withImage}`,
     );
     console.log(
       `account ${run.id}: articles ${run.stats.articleCount}  html ${(run.stats.articleBytes / 1048576).toFixed(1)} MB`,
