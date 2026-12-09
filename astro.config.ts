@@ -19,7 +19,7 @@ const accounts = ((): ReturnType<typeof loadAccountsSnapshotText> => {
   return loadAccountsSnapshotText(text);
 })();
 const defaultAccount = encodeURIComponent(accounts.defaultId);
-const SITE = 'https://indieshelf.mashrafdev.workers.dev/';
+const SITE = 'https://indieshelf.blog/';
 
 export default defineConfig({
   output: 'static',
