@@ -16,6 +16,14 @@ const { name, class: className, strokeWidth = 1.7 } = Astro.props;
   stroke-linejoin="round"
   aria-hidden="true"
 >
+  {name === 'shelf' && (
+    <>
+      <path d="M5.5 20V9.5"></path>
+      <path d="M10 20V5.5"></path>
+      <path d="M14.5 20 17 6.5"></path>
+      <path d="M3 20.5h18"></path>
+    </>
+  )}
   {name === 'book' && (
     <>
       <path d="M12 6.5C10.5 5 8 4 4 4v14c4 0 6.5 1 8 2.5 1.5-1.5 4-2.5 8-2.5V4c-4 0-6.5 1-8 2.5Z"></path>

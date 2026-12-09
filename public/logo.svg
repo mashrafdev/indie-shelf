@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 64">
+  <rect x="3" y="18" width="7" height="26" fill="#1b1e17"/>
+  <rect x="13" y="13" width="7" height="31" fill="#1b1e17"/>
+  <path d="M24.5 44 L29.5 15.5 L36 17.5 L31 44 Z" fill="#235c40"/>
+  <rect x="0" y="44" width="42" height="4.5" fill="#1b1e17"/>
+  <text x="56" y="41" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="26" font-weight="600" fill="#1b1e17">Indie Shelf</text>
+</svg>
