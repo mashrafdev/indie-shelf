@@ -144,6 +144,7 @@ export interface ArticleFile {
 }
 
 export type IconName =
+  | 'shelf'
   | 'book'
   | 'menu'
   | 'sun'
