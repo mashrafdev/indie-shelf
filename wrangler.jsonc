@@ -2,6 +2,10 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "indieshelf",
   "compatibility_date": "2026-11-29",
+  // The site lives on indieshelf.blog; keep the workers.dev subdomain and
+  // preview URLs off so deploys do not re-enable them.
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": {
     "directory": "./dist",
     // Canonical URLs end in a slash; redirect every other spelling of a
