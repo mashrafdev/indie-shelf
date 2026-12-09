@@ -27,7 +27,7 @@ test.describe('initial render', () => {
     await expect(page.locator('html')).toHaveClass(/\bjs\b/);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       'href',
-      `https://indieshelf.mashrafdev.workers.dev${latestUrl()}`,
+      `https://indieshelf.blog${latestUrl()}`,
     );
     await expect(page.locator('meta[name="description"]')).toHaveAttribute(
       'content',

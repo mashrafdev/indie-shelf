@@ -16,7 +16,7 @@ import {
 } from './account-support.ts';
 import { firstWord, hostOf, toSearchKey, urlKey, waitForDirectory } from './support.ts';
 
-const PRODUCTION_ORIGIN = 'https://indieshelf.mashrafdev.workers.dev';
+const PRODUCTION_ORIGIN = 'https://indieshelf.blog';
 
 function redirectTarget(html: string): string {
   const meta = html.match(/<meta[^>]+http-equiv=["']refresh["'][^>]*>/i)?.[0] ?? '';
